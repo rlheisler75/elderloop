@@ -661,7 +661,14 @@ export default function LandingPage() {
               <span className="text-slate-500 text-xs leading-none mt-0.5">by Loopware Solutions</span>
             </div>
           </div>
-          <p className="text-slate-600 text-xs">© {new Date().getFullYear()} Loopware Solutions LLC · Springfield, Missouri</p>
+          <div className="flex flex-col items-center gap-2">
+            <a href="https://loopwaresolutions.com" target="_blank" rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-slate-400 hover:text-white text-xs font-semibold transition-colors">
+              <img src="/loopware-mark-white.svg" alt="" width="26" height="18" className="block" />
+              A Loopware Solutions product
+            </a>
+            <p className="text-slate-600 text-xs">© {new Date().getFullYear()} Loopware Solutions LLC · Springfield, Missouri</p>
+          </div>
           <div className="flex gap-6 flex-wrap justify-center">
             <button onClick={() => navigate('/login')} className="text-slate-500 hover:text-white text-sm transition-colors">Sign In</button>
             <button onClick={() => navigate('/early-access')} className="text-slate-500 hover:text-white text-sm transition-colors">Request a Demo</button>
