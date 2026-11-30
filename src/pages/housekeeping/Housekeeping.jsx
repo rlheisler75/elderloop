@@ -11,6 +11,7 @@ import { HOUSEKEEPING_STATE_REFS } from '../../lib/housekeepingStateRefs'
 import RegRefBanner from '../../components/ui/RegRefBanner'
 import HousekeepingLinen from './HousekeepingLinen'
 import { parseDay } from '../../lib/dates'
+import { useILLookups, ResidentPicker, ScheduleModal, ScheduleList, WeekView } from './ILSchedules'
 
 // ── Status helpers ─────────────────────────────────────────────
 const IL_STATUSES = [
@@ -107,7 +108,7 @@ function PrintReceipt({ request, orgName, onClose }) {
 }
 
 // ── IL Request Modal ───────────────────────────────────────────
-function ILRequestModal({ request, onClose, onSave, canBill = true }) {
+function ILRequestModal({ request, onClose, onSave, canBill = true, residents = [], housekeepers = [] }) {
   const { profile } = useAuth()
   const isNew = !request
   const [form, setForm] = useState({
@@ -125,6 +126,7 @@ function ILRequestModal({ request, onClose, onSave, canBill = true }) {
     services_performed: request?.services_performed || '',
     completion_notes:   request?.completion_notes   || '',
     billed:          request?.billed          || false,
+    assigned_to:     request?.assigned_to     || '',
   })
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
@@ -142,6 +144,7 @@ function ILRequestModal({ request, onClose, onSave, canBill = true }) {
       duration_hours: form.duration_hours || null,
       actual_hours:   form.actual_hours   || null,
       resident_id:    form.resident_id    || null,
+      assigned_to:    form.assigned_to    || null,
       completed_at: form.status === 'completed' && !request?.completed_at ? new Date().toISOString() : (request?.completed_at || null),
       billed_at: form.billed && !request?.billed_at ? new Date().toISOString() : (request?.billed_at || null),
       updated_at: new Date().toISOString(),
@@ -186,9 +189,21 @@ function ILRequestModal({ request, onClose, onSave, canBill = true }) {
             </div>
           )}
 
+          {request?.schedule_id && (
+            <p className="text-xs text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 rounded-lg px-3 py-2">
+              Part of a recurring schedule. Changes here apply to this visit only.
+            </p>
+          )}
+
           {/* Resident info */}
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Resident</label>
+            {residents.length > 0 && (
+              <div className="mb-2">
+                <ResidentPicker residents={residents} value={form.resident_id}
+                  onPick={r => setForm(f => ({ ...f, resident_id: r.id, resident_name: r.name, unit: r.address || f.unit, phone: r.phone || f.phone }))} />
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
                 <input value={form.resident_name} onChange={e => set('resident_name', e.target.value)}
@@ -202,6 +217,13 @@ function ILRequestModal({ request, onClose, onSave, canBill = true }) {
             <input value={form.phone} onChange={e => set('phone', e.target.value)}
               className="w-full mt-2 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
               placeholder="Phone number" />
+            {housekeepers.length > 0 && (
+              <select value={form.assigned_to} onChange={e => set('assigned_to', e.target.value)}
+                className="w-full mt-2 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100">
+                <option value="">Housekeeper: unassigned</option>
+                {housekeepers.map(h => <option key={h.id} value={h.id}>Housekeeper: {h.first_name} {h.last_name}</option>)}
+              </select>
+            )}
           </div>
 
           {/* Request details */}
@@ -478,6 +500,12 @@ export default function Housekeeping() {
   const [checklistItems, setChecklistItems] = useState([])
   const [inspections, setInspections]       = useState([])
   const [ilRequests, setILRequests]         = useState([])
+  const [ilSchedules, setILSchedules]       = useState([])
+  const [ilView, setILView]                 = useState('week')
+  const [schedModal, setSchedModal]         = useState(null) // null | 'new' | schedule row
+  const { residents: ilResidents, housekeepers } = useILLookups()
+  // Housekeeping staff work IL cleaning; the Administrator only views it (nha_write_guard).
+  const canEditIL = hkRank >= 0 && hkTier !== 'administrator'
   const [loading, setLoading]               = useState(true)
   const [search, setSearch]                 = useState('')
   const [filterStatus, setFilterStatus]     = useState('all')
@@ -496,7 +524,7 @@ export default function Housekeeping() {
 
   async function fetchAll() {
     setLoading(true)
-    const [areasRes, checklistRes, inspRes, ilRes] = await Promise.all([
+    const [areasRes, checklistRes, inspRes, ilRes, schedRes] = await Promise.all([
       supabase.from('inspection_areas').select('*').eq('organization_id', organization.id).eq('is_active', true).order('sort_order'),
       supabase.from('inspection_checklist_items').select('*').eq('organization_id', organization.id).eq('is_active', true).order('sort_order'),
       supabase.from('ltc_inspections')
@@ -506,11 +534,15 @@ export default function Housekeeping() {
       supabase.from('il_cleaning_requests')
         .select('*').eq('organization_id', organization.id)
         .order('created_at', { ascending: false }),
+      supabase.from('il_cleaning_schedules')
+        .select('*').eq('organization_id', organization.id)
+        .order('is_active', { ascending: false }).order('resident_name'),
     ])
     setAreas(areasRes.data || [])
     setChecklistItems(checklistRes.data || [])
     setInspections(inspRes.data || [])
     setILRequests(ilRes.data || [])
+    setILSchedules(schedRes.data || [])
     setLoading(false)
   }
 
@@ -746,6 +778,30 @@ export default function Housekeeping() {
             ))}
           </div>
 
+          <div className="flex gap-1 mb-4 border-b border-slate-200 dark:border-slate-700">
+            {[
+              { key: 'week',      label: 'This Week' },
+              { key: 'schedules', label: `Recurring (${ilSchedules.filter(s => s.is_active).length})` },
+              { key: 'requests',  label: 'All Requests' },
+            ].map(v => (
+              <button key={v.key} onClick={() => setILView(v.key)}
+                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${ilView === v.key ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'}`}>
+                {v.label}
+              </button>
+            ))}
+          </div>
+
+          {ilView === 'week' && (
+            <WeekView visits={ilRequests} housekeepers={housekeepers} canEdit={canEditIL} StatusBadge={StatusBadge}
+              onOpen={r => { setEditILRequest(r); setShowILModal(true) }} onChanged={fetchAll} />
+          )}
+
+          {ilView === 'schedules' && (
+            <ScheduleList schedules={ilSchedules} housekeepers={housekeepers} canEdit={canEditIL}
+              onNew={() => setSchedModal('new')} onEdit={s => setSchedModal(s)} onChanged={fetchAll} />
+          )}
+
+          {ilView === 'requests' && <>
           {/* Controls */}
           <div className="flex flex-wrap gap-2 mb-4">
             <div className="relative flex-1 min-w-48">
@@ -828,6 +884,7 @@ export default function Housekeeping() {
               ))}
             </div>
           )}
+          </>}
         </div>
       )}
 
@@ -841,9 +898,13 @@ export default function Housekeeping() {
           onClose={() => setViewInspection(null)} />
       )}
       {showILModal && (
-        <ILRequestModal request={editILRequest} canBill={canBill}
+        <ILRequestModal request={editILRequest} canBill={canBill} residents={ilResidents} housekeepers={housekeepers}
           onClose={() => { setShowILModal(false); setEditILRequest(null) }}
           onSave={() => { setShowILModal(false); setEditILRequest(null); fetchAll() }} />
+      )}
+      {schedModal && (
+        <ScheduleModal schedule={schedModal === 'new' ? null : schedModal} residents={ilResidents} housekeepers={housekeepers}
+          onClose={() => setSchedModal(null)} onSaved={() => { setSchedModal(null); fetchAll() }} />
       )}
       {printRequest && (
         <PrintReceipt request={printRequest} orgName={organization?.name}
