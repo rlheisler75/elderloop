@@ -9,6 +9,7 @@ import FeedbackModal from '../../components/FeedbackModal'
 import MealOrderModal, { MEAL_TYPES, MEAL_STATUS } from '../../components/MealOrderModal'
 import RSVPButton from '../../components/RSVPButton'
 import PortalMenu from '../../components/dining/PortalMenu'
+import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
 import { residentPlace } from '../../lib/residentPlace'
 import {
   Heart, Bell, MessageSquare, CalendarDays, ChevronRight,
@@ -977,6 +978,7 @@ export default function FamilyPortal() {
     { key: 'messages',     label: 'Messages',     badge: unreadCount },
     { key: 'maintenance',  label: 'Requests',     badge: openWOCount },
     ...(orgModules.includes('dietary') ? [{ key: 'dining', label: 'Dining', badge: null }] : []),
+    ...(orgModules.includes('housekeeping') && selectedResident?.care_level === 'independent' ? [{ key: 'housekeeping', label: 'Housekeeping', badge: null }] : []),
     { key: 'photos',       label: 'Photos',       badge: null },
     { key: 'activities',   label: 'Activities',   badge: null },
     { key: 'chapel',       label: 'Chapel',       badge: liveService ? 1 : null, badgePulse: true },
@@ -1271,6 +1273,12 @@ export default function FamilyPortal() {
                   myWorkOrders={myWorkOrders}
                   onNewRequest={() => setShowMaintenanceModal(true)}
                 />
+              )}
+
+              {/* ── HOUSEKEEPING (Independent Living) ── */}
+              {tab === 'housekeeping' && selectedResident && (
+                <PortalHousekeeping resident={selectedResident} source="family" profile={profile}
+                  orgId={organization?.id || profile?.organization_id} />
               )}
 
               {/* ── DINING ── */}

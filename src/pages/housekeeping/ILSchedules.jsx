@@ -369,9 +369,10 @@ export function ScheduleList({ schedules, housekeepers, canEdit, onNew, onEdit, 
 const mondayOf = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x }
 
 // The week's visits, Monday to Friday, for one housekeeper or everyone.
-export function WeekView({ visits, housekeepers, canEdit, onOpen, onChanged, StatusBadge }) {
+export function WeekView({ visits, housekeepers, canEdit, onOpen, onChanged, StatusBadge, startDate }) {
   const { profile } = useAuth()
-  const [monday, setMonday] = useState(() => mondayOf(new Date()))
+  const [monday, setMonday] = useState(() => mondayOf(startDate ? parseDay(startDate) : new Date()))
+  useEffect(() => { if (startDate) setMonday(mondayOf(parseDay(startDate))) }, [startDate])
   const isHousekeeper = housekeepers.some(h => h.id === profile?.id)
   const [who, setWho] = useState(isHousekeeper ? profile.id : 'all')
   useEffect(() => { if (isHousekeeper) setWho(w => w === 'all' ? profile.id : w) }, [isHousekeeper])
@@ -461,6 +462,11 @@ export function WeekView({ visits, housekeepers, canEdit, onOpen, onChanged, Sta
                           <span className="flex items-center gap-1"><User size={11} />{v.assigned_to ? personName(byId[v.assigned_to]) || 'Assigned' : 'Unassigned'}</span>
                           {v.duration_hours && <span className="flex items-center gap-1"><Clock size={11} />{Number(v.duration_hours)}h est.</span>}
                           {v.request_notes && <span className="italic truncate max-w-xs">{v.request_notes}</span>}
+                          {v.status === 'cancelled' && v.cancelled_by_name && (
+                            <span className={v.late_cancel ? 'text-amber-600 font-semibold' : ''}>
+                              Cancelled by {v.cancelled_by_name}{v.late_cancel ? ' · less than 24 hours ahead' : ''}
+                            </span>
+                          )}
                         </div>
                       </button>
                       <StatusBadge status={v.status} />
@@ -477,6 +483,92 @@ export function WeekView({ visits, housekeepers, canEdit, onOpen, onChanged, Sta
           )
         })}
       </div>
+    </div>
+  )
+}
+
+const MONTH_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const VISIT_CHIP = {
+  pending:     'bg-yellow-50 text-yellow-800 border-yellow-200 dark:bg-yellow-950/50 dark:text-yellow-300 dark:border-yellow-900',
+  booked:      'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900',
+  in_progress: 'bg-brand-50 text-brand-800 border-brand-200',
+  completed:   'bg-green-50 text-green-800 border-green-200 dark:bg-green-950/50 dark:text-green-300 dark:border-green-900',
+  cancelled:   'bg-slate-50 text-slate-400 border-slate-200 line-through dark:bg-slate-800 dark:border-slate-700',
+}
+
+// Whole month of visits, like the Transportation calendar. Clicking a day opens that week.
+export function MonthView({ visits, housekeepers, onOpen, onDayClick }) {
+  const { profile } = useAuth()
+  const now = new Date()
+  const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() })
+  const isHousekeeper = housekeepers.some(h => h.id === profile?.id)
+  const [who, setWho] = useState('all')
+  const byId = Object.fromEntries(housekeepers.map(h => [h.id, h]))
+  const first = new Date(ym.y, ym.m, 1)
+  const daysIn = new Date(ym.y, ym.m + 1, 0).getDate()
+  const cells = [...Array(first.getDay()).fill(null), ...Array.from({ length: daysIn }, (_, i) => i + 1)]
+  const ds = d => `${ym.y}-${pad(ym.m + 1)}-${pad(d)}`
+  const todayIso = isoDay(now)
+  const shown = visits.filter(v => v.booked_date && v.booked_date.startsWith(`${ym.y}-${pad(ym.m + 1)}`))
+    .filter(v => who === 'all' || (who === 'none' ? !v.assigned_to : v.assigned_to === who))
+  const onDay = d => shown.filter(v => v.booked_date === ds(d))
+    .sort((a, b) => (a.booked_time || '99').localeCompare(b.booked_time || '99'))
+  const move = n => setYm(({ y, m }) => { const x = new Date(y, m + n, 1); return { y: x.getFullYear(), m: x.getMonth() } })
+  const active = shown.filter(v => v.status !== 'cancelled')
+  const hours = active.reduce((t, v) => t + Number(v.actual_hours || v.duration_hours || 0), 0)
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <div className="flex items-center gap-1">
+          <button onClick={() => move(-1)} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><ChevronLeft size={16} /></button>
+          <button onClick={() => setYm({ y: now.getFullYear(), m: now.getMonth() })} className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">This month</button>
+          <button onClick={() => move(1)} className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"><ChevronRight size={16} /></button>
+        </div>
+        <span className="font-display font-semibold text-slate-800 dark:text-slate-100">{MONTHS[ym.m]} {ym.y}</span>
+        <span className="text-xs text-slate-400">{active.length} visit{active.length === 1 ? '' : 's'} · {Math.round(hours * 10) / 10}h</span>
+        <div className="flex-1" />
+        <select value={who} onChange={e => setWho(e.target.value)}
+          className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100">
+          <option value="all">Everyone</option>
+          {isHousekeeper && <option value={profile.id}>My visits</option>}
+          <option value="none">Unassigned</option>
+          {housekeepers.filter(h => h.id !== profile?.id).map(h => <option key={h.id} value={h.id}>{personName(h)}</option>)}
+        </select>
+      </div>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <div className="min-w-[700px]">
+            <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
+              {MONTH_DAYS.map(d => <div key={d} className="py-2 text-center text-xs font-semibold text-slate-400 uppercase tracking-wide">{d}</div>)}
+            </div>
+            <div className="grid grid-cols-7">
+              {cells.map((d, i) => {
+                if (!d) return <div key={`e${i}`} className="min-h-[110px] border-b border-r border-slate-50 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-800/30" />
+                const iso = ds(d), list = onDay(d), isToday = iso === todayIso, isPast = iso < todayIso
+                return (
+                  <div key={d} onClick={() => onDayClick?.(iso)}
+                    className={`min-h-[110px] border-b border-r border-slate-100 dark:border-slate-800 p-1.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 ${isToday ? 'bg-brand-50 dark:bg-brand-950/30' : isPast ? 'bg-slate-50/50 dark:bg-slate-800/50' : ''}`}>
+                    <div className={`text-xs font-semibold mb-1 w-6 h-6 flex items-center justify-center rounded-full ${isToday ? 'bg-brand-600 text-white' : isPast ? 'text-slate-400' : 'text-slate-700 dark:text-slate-300'}`}>{d}</div>
+                    <div className="space-y-0.5">
+                      {list.slice(0, 4).map(v => (
+                        <div key={v.id} onClick={e => { e.stopPropagation(); onOpen(v) }}
+                          title={`${v.resident_name}${v.unit ? ' · ' + v.unit : ''}${v.assigned_to ? ' · ' + personName(byId[v.assigned_to]) : ''}${v.late_cancel ? ' · late cancel' : ''}`}
+                          className={`text-xs px-1.5 py-0.5 rounded border truncate hover:opacity-80 ${VISIT_CHIP[v.status] || VISIT_CHIP.booked}`}>
+                          {v.booked_time ? fmtTime(v.booked_time).replace(':00', '').replace(' ', '').toLowerCase() + ' ' : ''}{v.resident_name.split(',')[0]}
+                          {v.late_cancel && ' ⚠'}
+                        </div>
+                      ))}
+                      {list.length > 4 && <div className="text-xs text-slate-400 pl-1">+{list.length - 4} more</div>}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+      <p className="text-xs text-slate-400 mt-2">⚠ = cancelled by the resident or family less than 24 hours ahead.</p>
     </div>
   )
 }

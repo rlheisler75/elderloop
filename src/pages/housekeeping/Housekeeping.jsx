@@ -11,7 +11,7 @@ import { HOUSEKEEPING_STATE_REFS } from '../../lib/housekeepingStateRefs'
 import RegRefBanner from '../../components/ui/RegRefBanner'
 import HousekeepingLinen from './HousekeepingLinen'
 import { parseDay } from '../../lib/dates'
-import { useILLookups, ResidentPicker, ScheduleModal, ScheduleList, WeekView } from './ILSchedules'
+import { useILLookups, ResidentPicker, ScheduleModal, ScheduleList, WeekView, MonthView } from './ILSchedules'
 
 // ── Status helpers ─────────────────────────────────────────────
 const IL_STATUSES = [
@@ -192,6 +192,16 @@ function ILRequestModal({ request, onClose, onSave, canBill = true, residents = 
           {request?.schedule_id && (
             <p className="text-xs text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 rounded-lg px-3 py-2">
               Part of a recurring schedule. Changes here apply to this visit only.
+            </p>
+          )}
+          {request?.cancelled_by_name && request.status === 'cancelled' && (
+            <p className={`text-xs rounded-lg px-3 py-2 ${request.late_cancel
+              ? 'text-amber-800 bg-amber-50 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900'
+              : 'text-slate-600 bg-slate-50 dark:bg-slate-800 dark:text-slate-300'}`}>
+              Cancelled by {request.cancelled_by_name}
+              {request.cancelled_at && ` on ${new Date(request.cancelled_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`}
+              {request.late_cancel && ', less than 24 hours before the visit (a late-cancel charge may apply)'}
+              {request.cancel_reason && `. Reason: ${request.cancel_reason}`}
             </p>
           )}
 
@@ -502,6 +512,7 @@ export default function Housekeeping() {
   const [ilRequests, setILRequests]         = useState([])
   const [ilSchedules, setILSchedules]       = useState([])
   const [ilView, setILView]                 = useState('week')
+  const [weekStart, setWeekStart]           = useState(null)
   const [schedModal, setSchedModal]         = useState(null) // null | 'new' | schedule row
   const { residents: ilResidents, housekeepers } = useILLookups()
   // Housekeeping staff work IL cleaning; the Administrator only views it (nha_write_guard).
@@ -780,7 +791,8 @@ export default function Housekeeping() {
 
           <div className="flex gap-1 mb-4 border-b border-slate-200 dark:border-slate-700">
             {[
-              { key: 'week',      label: 'This Week' },
+              { key: 'week',      label: 'Week' },
+              { key: 'month',     label: 'Month' },
               { key: 'schedules', label: `Recurring (${ilSchedules.filter(s => s.is_active).length})` },
               { key: 'requests',  label: 'All Requests' },
             ].map(v => (
@@ -792,8 +804,14 @@ export default function Housekeeping() {
           </div>
 
           {ilView === 'week' && (
-            <WeekView visits={ilRequests} housekeepers={housekeepers} canEdit={canEditIL} StatusBadge={StatusBadge}
+            <WeekView visits={ilRequests} housekeepers={housekeepers} canEdit={canEditIL} StatusBadge={StatusBadge} startDate={weekStart}
               onOpen={r => { setEditILRequest(r); setShowILModal(true) }} onChanged={fetchAll} />
+          )}
+
+          {ilView === 'month' && (
+            <MonthView visits={ilRequests} housekeepers={housekeepers}
+              onOpen={r => { setEditILRequest(r); setShowILModal(true) }}
+              onDayClick={d => { setWeekStart(d); setILView('week') }} />
           )}
 
           {ilView === 'schedules' && (

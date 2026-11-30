@@ -15,9 +15,10 @@ import {
   CheckCircle2, AlertCircle, Activity, Send,
   ThumbsUp, ThumbsDown, Save, Home, Radio,
   Maximize, Star, Sun, Coffee, Soup, Cookie,
-  MapPin, User, Car
+  MapPin, User, Car, SprayCan,
 } from 'lucide-react'
 import { TripRequestModal, TripRequestList } from '../../components/transportation/TripRequests'
+import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
 import { daysUntil } from '../../lib/dates'
 import { residentPlace } from '../../lib/residentPlace'
 
@@ -475,6 +476,9 @@ export default function ResidentPortal() {
   const todayActivities = activities.filter(a => a.start_date === todayStr)
   const laterActivities = activities.filter(a => a.start_date !== todayStr)
 
+  // IL housekeeping requests, visits and cancelling (20261130_il_cleaning_portal.sql)
+  const hasHousekeeping = (orgModules || []).includes('housekeeping') && resident?.care_level === 'independent'
+
   const TABS = [
     { key: 'home',        label: 'Home',        icon: Home },
     { key: 'maintenance', label: 'Maintenance',  icon: Wrench,         badge: openWOs },
@@ -482,6 +486,7 @@ export default function ResidentPortal() {
     { key: 'activities',  label: 'Activities',   icon: Calendar },
     { key: 'chapel',      label: 'Chapel',       icon: Church },
     hasRides && { key: 'rides', label: 'Rides',      icon: Car, badge: rideRequests.filter(r => r.status === 'pending').length },
+    hasHousekeeping && { key: 'housekeeping', label: 'Housekeeping', icon: SprayCan },
   ].filter(Boolean)
 
   return (
@@ -718,6 +723,11 @@ export default function ResidentPortal() {
                   For emergencies, call the front desk or press your call button.
                 </div>
               </div>
+            )}
+
+            {/* ── HOUSEKEEPING (Independent Living) ── */}
+            {tab === 'housekeeping' && resident && (
+              <PortalHousekeeping resident={resident} source="resident" profile={profile} orgId={orgId} />
             )}
 
             {/* ── RIDES ── */}
