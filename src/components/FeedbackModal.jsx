@@ -3,9 +3,10 @@
 // improvement suggestion to the ElderLoop team (Super Admin → Help & Feedback).
 // Sender, community, and role are stamped server-side by platform_feedback_stamp.
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { APP_VERSION } from '../lib/appVersion'
-import { X, LifeBuoy, Lightbulb, CheckCircle2, AlertCircle, Loader2, Send, MessageSquare, Paperclip } from 'lucide-react'
+import { X, LifeBuoy, Lightbulb, CheckCircle2, AlertCircle, Loader2, Send, MessageSquare, Paperclip, BookOpen, ArrowRight } from 'lucide-react'
 
 // Support contact and privacy statement, reachable from every screen (staff,
 // family and resident portals). PointClickCare's validation requires both inside
@@ -79,7 +80,8 @@ const KINDS = [
   { key: 'suggestion', label: 'I have a suggestion', icon: Lightbulb, hint: 'An idea that would make ElderLoop better for you.' },
 ]
 
-export default function FeedbackModal({ onClose }) {
+// showTraining: staff screens link to the Training Library (/training).
+export default function FeedbackModal({ onClose, showTraining = false }) {
   const [kind, setKind]       = useState('help')
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
@@ -161,6 +163,17 @@ export default function FeedbackModal({ onClose }) {
           </div>
         ) : (
           <div className="px-5 py-4 space-y-4">
+            {showTraining && (
+              <Link to="/training" onClick={onClose}
+                className="group flex items-center gap-3 px-3 py-2.5 rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50 dark:bg-brand-950/40 hover:border-brand-400 transition-colors">
+                <BookOpen size={18} className="text-brand-600 dark:text-brand-400 flex-shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-brand-700 dark:text-brand-300">Training guides</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Step-by-step how-tos for every part of ElderLoop.</span>
+                </span>
+                <ArrowRight size={16} className="text-brand-400 group-hover:translate-x-0.5 transition-transform flex-shrink-0" />
+              </Link>
+            )}
             <div className="grid grid-cols-2 gap-2">
               {KINDS.map(k => {
                 const Icon = k.icon

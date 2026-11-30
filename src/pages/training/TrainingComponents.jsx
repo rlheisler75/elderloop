@@ -1,4 +1,21 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+
+// Where "back" goes from the training pages: a signed-in person returns to their
+// own home screen (the guides are also public, for people who aren't signed in).
+export function useTrainingHome() {
+  const { user, profile, isSuperAdmin, impersonating } = useAuth()
+  if (!user) return { to: '/', label: 'Back to home', signedIn: false }
+  const role = profile?.role
+  const to = role === 'family' ? '/family-portal'
+    : role === 'resident' ? '/resident'
+    : role === 'sales_rep' ? '/rep'
+    : role === 'corporate' ? '/corporate'
+    : (isSuperAdmin && !impersonating) ? '/superadmin'
+    : '/app/dashboard'
+  return { to, label: 'Back to dashboard', signedIn: true }
+}
 
 // narrow: for portrait captures of a single form/modal, so they don't stretch full width
 export function Frame({ src, alt, caption, narrow }) {
@@ -56,16 +73,22 @@ export function SectionBlock({ id, num, title, dek, roleNote, children }) {
 }
 
 export function GuideHeader({ backTo, backLabel }) {
+  const home = useTrainingHome()
   return (
     <div className="bg-brand-950 py-4 px-6">
-      <div className="max-w-5xl mx-auto flex items-center justify-between">
-        <a href="/" className="flex items-center gap-2">
+      <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+        <Link to={home.to} className="flex items-center gap-2">
           <div className="w-7 h-7 bg-brand-600 rounded-lg flex items-center justify-center overflow-hidden">
             <img src="/icon-192.png" alt="ElderLoop" className="w-full h-full object-cover" />
           </div>
           <span className="text-white font-semibold" style={{ fontFamily: '"Playfair Display", serif' }}>ElderLoop</span>
-        </a>
-        <a href={backTo} className="text-brand-300 hover:text-white text-sm transition-colors">{backLabel}</a>
+        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          <Link to={backTo} className="text-brand-300 hover:text-white transition-colors">{backLabel}</Link>
+          {home.signedIn && (
+            <Link to={home.to} className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-medium transition-colors whitespace-nowrap">{home.label}</Link>
+          )}
+        </div>
       </div>
     </div>
   )

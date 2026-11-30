@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useTrainingHome } from './TrainingComponents'
 import { Sparkles, HeartHandshake, ArrowRight, UtensilsCrossed, Stethoscope, Wrench, SprayCan, CalendarDays, Church, Megaphone, MessageSquare, Car, Building2, Package, ShieldCheck, Gauge, Laptop, Contact, Heart, AlertTriangle, CalendarClock, Users, Clock, ClipboardList, KeyRound, Settings, Wallet, Smartphone, ListChecks, HelpCircle, GraduationCap } from 'lucide-react'
 
 const GUIDES = [
@@ -236,18 +237,21 @@ const GUIDES = [
 ]
 
 export default function TrainingHub() {
+  const home = useTrainingHome()
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Header */}
       <div className="bg-brand-950 py-4 px-6">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
+          <Link to={home.to} className="flex items-center gap-2">
             <div className="w-7 h-7 bg-brand-600 rounded-lg flex items-center justify-center overflow-hidden">
               <img src="/icon-192.png" alt="ElderLoop" className="w-full h-full object-cover" />
             </div>
             <span className="text-white font-semibold" style={{ fontFamily: '"Playfair Display", serif' }}>ElderLoop</span>
           </Link>
-          <Link to="/" className="text-brand-300 hover:text-white text-sm transition-colors">← Back to home</Link>
+          <Link to={home.to} className={home.signedIn
+            ? 'px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium transition-colors'
+            : 'text-brand-300 hover:text-white text-sm transition-colors'}>← {home.label}</Link>
         </div>
       </div>
 

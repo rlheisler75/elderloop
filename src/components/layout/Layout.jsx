@@ -391,7 +391,7 @@ export default function Layout() {
         )}
         <main className="flex-1 overflow-y-auto p-6"><ErrorBoundary key={location.pathname}><Outlet /></ErrorBoundary></main>
       </div>
-      {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
+      {showFeedback && <FeedbackModal showTraining onClose={() => setShowFeedback(false)} />}
     </div>
 
   )
