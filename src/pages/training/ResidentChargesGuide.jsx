@@ -8,9 +8,10 @@ const NAV = [
   { id: 'how',     num: '01', label: 'How charges get here' },
   { id: 'prices',  num: '02', label: 'Price List' },
   { id: 'numbers', num: '03', label: 'Billing IDs' },
-  { id: 'review',  num: '04', label: 'Reviewing charges' },
-  { id: 'export',  num: '05', label: 'Exporting to PointClickCare' },
-  { id: 'access',  num: '06', label: 'Who can do what' },
+  { id: 'meters',  num: '04', label: 'Electric meters & moves' },
+  { id: 'review',  num: '05', label: 'Reviewing charges' },
+  { id: 'export',  num: '06', label: 'Exporting to PointClickCare' },
+  { id: 'access',  num: '07', label: 'Who can do what' },
 ]
 
 export default function ResidentChargesGuide() {
@@ -21,7 +22,7 @@ export default function ResidentChargesGuide() {
         eyebrow="ElderLoop Staff Training"
         title="Resident Charges (Billing)"
         dek="One place for every charge to a resident. Departments keep recording their work in their own screens; the business office prices the charges, exports one file for PointClickCare, and marks them billed so nothing is charged twice."
-        chips={['For: Business office, CFO, Org Admins', 'Where: Sidebar → Resident Charges', '4 tabs']}
+        chips={['For: Business office, CFO, Org Admins', 'Where: Sidebar → Resident Charges', '5 tabs']}
       />
 
       <div className="max-w-5xl mx-auto px-6 grid md:grid-cols-[200px_minmax(0,1fr)] gap-10 py-4">
@@ -36,10 +37,11 @@ export default function ResidentChargesGuide() {
               { k: '•', text: <><B>Late cancellations</B>: when a resident or family member cancels a booked cleaning in their portal less than 24 hours ahead, a late-cancel charge is added. Void it if you're not charging for it.</> },
               { k: '•', text: <><B>Central Supply</B>: an item issued to a resident in Central Supply becomes a charge at that item's sale price.</> },
               { k: '•', text: <><B>Transportation</B>: a ride the scheduler marked <B>Bill the resident for this ride</B> becomes a charge once the trip is <B>Completed</B>.</> },
+              { k: '•', text: <><B>Electric meters</B>: each reading of a meter billed to a resident becomes a charge, split between residents who moved in or out during the billing cycle (see <B>Electric meters &amp; moves</B> below).</> },
               { k: '•', text: <><B>Added by hand</B>: anything else, using <B>Add Charge</B> on the Charges tab.</> },
             ]} />
             <P>While a charge isn't billed yet, it follows the department's record: if the housekeeper corrects the hours or the driver adds the odometer readings, the charge updates. If the visit is reopened or the ride is unticked, the charge goes away.</P>
-            <Tip>Meter readings, maintenance billed to a resident, and IL meals will feed this same list as they're added.</Tip>
+            <Tip>Maintenance billed to a resident and IL meals will feed this same list as they're added.</Tip>
           </SectionBlock>
 
           <SectionBlock id="prices" num="02" title="Price List" roleNote="Billing settings"
@@ -67,7 +69,25 @@ export default function ResidentChargesGuide() {
             <Tip warn>Charges for a resident without a billing ID show <B>No resident #</B> in orange, and the PointClickCare file won't export them until it's filled in.</Tip>
           </SectionBlock>
 
-          <SectionBlock id="review" num="04" title="Reviewing charges"
+          <SectionBlock id="meters" num="04" title="Electric meters & moves" roleNote="Billing edit or settings"
+            dek="Meter readings bill themselves. The only thing to tell ElderLoop is when someone moves in or out of a home with a meter.">
+            <Frame src={SHOT('meter-price.png')} alt="Utility meter row on the Price List" caption="The meter row on the Price List: charge code, price and the first readings to bill" />
+            <Steps items={[
+              { k: 1, text: <>One-time setup: on <B>Price List</B>, the <B>Utility meter</B> row holds the charge code (<B>UTE</B> for electric). Leave <B>Price</B> blank to use the rate on each reading. <B>Bill readings taken on or after</B> keeps readings already billed another way from ever becoming charges.</> },
+              { k: 2, text: <>When a resident moves in or out, open <B>Resident Charges → Meter Moves</B>. Every home with a resident-billed meter is listed with who lives there now. Search by address, meter number or name.</> },
+              { k: 3, text: <>Someone moved in: click <B>Move in</B> on the home, search for and pick the resident, and enter the <B>Move-in date</B>. If the person who lived there moved out the same day, leave <B>… moved out the same day</B> ticked so both moves are recorded at once. Click <B>Save</B>.</> },
+              { k: 4, text: <>Someone moved out and the home is empty: click <B>Move out</B>, pick who moved out, enter the date, and click <B>Save</B>.</> },
+              { k: 5, text: <>Click a home to see everyone who has lived there and their dates. Fix a wrong date there and click <B>Save</B>. A blank move-in means they lived there before billing started; a blank move-out means they still live there.</> },
+            ]} />
+            <Frame src={SHOT('meter-move-in.png')} alt="Record a move-in window" caption="A move-in, with the old resident's move-out on the same day" narrow />
+            <Frame src={SHOT('meter-moves.png')} alt="Meter Moves tab" caption="Meter Moves: each home, who lives there, and the move history" />
+            <P>ElderLoop splits each reading the way the business office's spreadsheet did: the days each resident lived there, divided by the days in the billing cycle, rounded to a whole kWh. The cycle is the days between the two readings, not counting either reading day. A move-in counts from the move-in date; a move-out counts up to the day before. Days nobody lived there aren't billed to anyone.</P>
+            <Frame src={SHOT('meter-charges.png')} alt="Prorated meter charges" caption="Charges filtered to Utility meter: Apt 115 split 20 and 10 days of 313 kWh" />
+            <Tip>Each charge says how it was figured, for example <B>20 of 30 days of 313 kWh</B>, so anyone can check it. Record moves as they happen; a move entered after the reading still updates the charge as long as it isn't billed yet.</Tip>
+            <Tip warn>Once a reading's charges are exported, that reading is locked: changing a move date later won't change a bill that's already gone out. To correct one, reopen the export first.</Tip>
+          </SectionBlock>
+
+          <SectionBlock id="review" num="05" title="Reviewing charges"
             dek="The Charges tab lists every charge with its date, resident, description, quantity, price and amount.">
             <Frame src={SHOT('charges.png')} alt="Charges tab" caption="Not billed charges, ready to select and export" />
             <Steps items={[
@@ -81,7 +101,7 @@ export default function ResidentChargesGuide() {
             <Tip>Once you change a charge's quantity or price by hand, later changes in the department screen won't overwrite it.</Tip>
           </SectionBlock>
 
-          <SectionBlock id="export" num="05" title="Exporting to PointClickCare" roleNote="Billing approve"
+          <SectionBlock id="export" num="06" title="Exporting to PointClickCare" roleNote="Billing approve"
             dek="PointClickCare doesn't let outside software post charges directly, so ElderLoop builds the same upload file your PointClickCare import template makes.">
             <Steps items={[
               { k: 1, text: <>On <B>Charges</B>, with <B>Not billed</B> showing, tick the charges to bill or use <B>Select all ready</B>. Charges without a price can't be selected.</> },
@@ -93,22 +113,25 @@ export default function ResidentChargesGuide() {
             <Tip warn>If PointClickCare rejects the upload, open <B>Exports</B> and click <B>Reopen</B> on that export. Its charges go back to Not billed so you can fix them and export again. Only reopen an export that was not posted in PointClickCare, or the charges will be billed twice.</Tip>
           </SectionBlock>
 
-          <SectionBlock id="access" num="06" title="Who can do what"
+          <SectionBlock id="access" num="07" title="Who can do what"
             dek="Org Admins have full access. Anyone else needs a Job Role with Resident Charges permissions (Admin Panel → Job Roles).">
             <Steps items={[
               { k: '•', text: <><B>View</B>: see charges and past exports.</> },
               { k: '•', text: <><B>Create</B>: add a charge by hand.</> },
-              { k: '•', text: <><B>Edit</B>: change quantity or price, or void a charge.</> },
+              { k: '•', text: <><B>Edit</B>: change quantity or price, void a charge, and record meter moves.</> },
               { k: '•', text: <><B>Approve</B>: export charges and mark them billed, or reopen an export.</> },
               { k: '•', text: <><B>Settings</B>: the Price List, charge codes and billing IDs.</> },
             ]} />
-            <P>Department staff never need access here; they keep working in Housekeeping, Central Supply and Transportation. The Administrator can view but not change billing.</P>
+            <P>Department staff never need access here; they keep working in Housekeeping, Central Supply, Transportation and Meters. Meters managers can also record meter moves. The Administrator can view but not change billing.</P>
           </SectionBlock>
 
           <QuickRefTable rows={[
             ['Set a price or charge code', 'Price List → edit the row → Save'],
             ['Bill IL cleanings by the whole hour', 'Price List → IL housekeeping → Hours billed → Round up'],
             ['Bill rides per mile', 'Price List → Transportation → Per → Per mile'],
+            ['Record a move-in', 'Meter Moves → the home → Move in'],
+            ['Record a move-out (home now empty)', 'Meter Moves → the home → Move out'],
+            ['Fix a move date', 'Meter Moves → click the home → change the date → Save'],
             ['Load billing IDs from PointClickCare', 'Resident Numbers → Load from a PointClickCare export (CSV)'],
             ['Fix or waive one charge', 'Charges → click the charge → edit, or Void with a reason'],
             ['Add a one-off charge', 'Charges → Add Charge'],

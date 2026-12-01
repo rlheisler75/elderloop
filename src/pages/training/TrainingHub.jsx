@@ -56,8 +56,8 @@ const GUIDES = [
     to: '/training/resident-charges',
     icon: Receipt,
     title: 'Resident Charges (Billing)',
-    desc: 'For the business office: how charges arrive from Housekeeping, Central Supply and Transportation, the price list and charge codes, billing IDs from PointClickCare, reviewing and voiding charges, and exporting the PointClickCare upload file.',
-    tag: '6 sections',
+    desc: 'For the business office: how charges arrive from Housekeeping, Central Supply, Transportation and electric meters, the price list and charge codes, billing IDs from PointClickCare, recording meter move-ins and move-outs, reviewing and voiding charges, and exporting the PointClickCare upload file.',
+    tag: '7 sections',
   },
   {
     to: '/training/budgets',
