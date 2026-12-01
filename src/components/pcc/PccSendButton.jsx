@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Send } from 'lucide-react'
 import { PCC_STATUS, pccError, fmtStamp, signInMessage } from './pccOutbound'
 import { sendWithPointClickCare } from './pccSignIn'
 import PccSignInButton from './PccSignInButton'
@@ -38,7 +38,19 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
 
   useEffect(() => { if (connected && sourceId) load() }, [connected, sourceId, load])
 
-  if (!connected || !sourceId) return null
+  // Not connected yet: communities with pcc_preview see a greyed-out "coming soon" line instead
+  // (20261201_pcc_preview.sql). Plain text on purpose: PointClickCare's sign-in button is only for
+  // the working sign-in.
+  if (!connected) {
+    if (!organization?.pcc_preview || !sourceId) return null
+    return (
+      <div aria-disabled="true" title="Once your PointClickCare connection is approved, you'll send notes straight to the resident's chart with your own PointClickCare login."
+        className="self-center inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap select-none cursor-default">
+        <Send size={12} /> PointClickCare: coming soon
+      </div>
+    )
+  }
+  if (!sourceId) return null
 
   const isAuthor = authorId && authorId === profile?.id
   const sent = item?.status === 'sent'
