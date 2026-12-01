@@ -87,6 +87,10 @@ export const PERMISSION_MODULES = [
     view: 'See surveys and results', create: 'Build surveys', edit: 'Change surveys', delete: 'Delete surveys' } },
   { key: 'budgets', label: 'Budgets', actions: {
     view: 'See the Budgets page', approve: 'Decide budget change requests', settings: 'Set budgets', costs: 'See budget dollars' } },
+  // 20261130_resident_charges.sql: the business office's billing section
+  { key: 'resident_billing', label: 'Resident Charges', actions: {
+    view: 'See resident charges and exports', create: 'Add a charge by hand', edit: 'Change quantity or price, void a charge',
+    approve: 'Export charges and mark them billed, reopen an export', settings: 'Price list, charge codes, resident numbers' } },
 ]
 
 export const moduleLabel = (key) => PERMISSION_MODULES.find(m => m.key === key)?.label ?? key

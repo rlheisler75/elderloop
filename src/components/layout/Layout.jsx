@@ -5,7 +5,7 @@ import {
   Settings, LogOut, Menu, X, ChevronRight, Megaphone, Home, Church,
   CalendarDays, BookUser, Car, Gauge, Shield, UserCheck, CalendarCheck,
   Stethoscope, HeartHandshake, ClipboardList, AlertTriangle, Clock,
-  Monitor, TrendingUp, Heart, Users, UserCog, Wallet, LifeBuoy, GraduationCap
+  Monitor, TrendingUp, Heart, Users, UserCog, Wallet, LifeBuoy, GraduationCap, Receipt
 } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { Bell } from 'lucide-react'
@@ -103,6 +103,7 @@ const NAV_GROUPS = [
       { to: '/app/security',            label: 'Security',       icon: Shield,          module: 'security' },
       { to: '/app/dietary',             label: 'Dietary',        icon: UtensilsCrossed, module: 'dietary' },
       { to: '/app/budgets',             label: 'Budgets',        icon: Wallet,          module: 'budgets' },
+      { to: '/app/resident-charges',    label: 'Resident Charges', icon: Receipt,       module: 'resident_billing' },
     ],
   },
   {

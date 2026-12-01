@@ -9,7 +9,7 @@ import { supabase } from './supabase'
 export const RESIDENT_COLS = [
   'id', 'organization_id', 'first_name', 'last_name', 'unit', 'building', 'phone', 'is_active',
   'created_at', 'middle_name', 'room', 'photo_url', 'care_level', 'show_in_directory',
-  'profile_id', 'barcode', 'pcc_patient_id', 'sms_opt_in', 'sms_opt_in_at', 'sms_opt_in_by', 'location_id',
+  'profile_id', 'barcode', 'pcc_patient_id', 'sms_opt_in', 'sms_opt_in_at', 'sms_opt_in_by', 'location_id', 'resident_number',
 ].join(',')
 
 // Adds date_of_birth / admission_date the caller may see to each resident row (by id).
