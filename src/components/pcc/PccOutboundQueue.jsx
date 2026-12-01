@@ -1,24 +1,26 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Plug, Check, X, RotateCcw, Send, Loader2, ChevronDown, ChevronRight } from 'lucide-react'
+import { Plug, X, Loader2, ChevronDown, ChevronRight } from 'lucide-react'
 import { PCC_KIND_LABELS, PCC_STATUS, pccError, fmtStamp } from './pccOutbound'
 
-// The PointClickCare outbound queue: everything waiting to be written into PCC,
-// with Approve / Cancel / Retry for the people allowed to approve each kind
-// (pcc_can_approve) and "Send approved now" (send-pcc-outbound Edge Function).
+// The PointClickCare send log (20261201_pcc_author_send.sql). Each Social Services note is
+// sent by its author from the note itself, signing in with their own PointClickCare login,
+// so there is no approval step here. People see their own items; the Social Services
+// Director (and Org Admins) see the whole community's.
 // Used in Admin Panel → PointClickCare and Social Services → PointClickCare.
-// Progress notes only: charges and contact updates were removed 2026-11-17
-// (PointClickCare's API has no endpoint for either).
 
 const FILTERS = [
-  { key: 'open',   label: 'Needs attention', statuses: ['pending', 'approved', 'sending', 'failed'] },
-  { key: 'sent',   label: 'Sent',            statuses: ['sent'] },
-  { key: 'closed', label: 'Cancelled',       statuses: ['cancelled'] },
-  { key: 'all',    label: 'All',             statuses: null },
+  { key: 'open',   label: 'Not sent',  statuses: ['ready', 'sending', 'failed', 'pending', 'approved'] },
+  { key: 'sent',   label: 'Sent',      statuses: ['sent'] },
+  { key: 'closed', label: 'Cancelled', statuses: ['cancelled'] },
+  { key: 'all',    label: 'All',       statuses: null },
 ]
 function Preview({ item }) {
   const p = item.payload || {}
+  if (item.kind === 'progress_note_strikeout') {
+    return <div className="text-xs text-slate-600 dark:text-slate-300">Strikes out PointClickCare note {p.progress_note_id}. Reason: {p.reason}</div>
+  }
   return (
     <div className="text-xs text-slate-600 dark:text-slate-300">
       <div className="text-slate-400 mb-1">{p.note_type} progress note · effective {p.effective_date}{p.author_name ? ` · written by ${p.author_name}` : ''}</div>
@@ -27,7 +29,7 @@ function Preview({ item }) {
   )
 }
 
-export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'Sending to PointClickCare' }) {
+export default function PccOutboundQueue({ kinds = ['progress_note', 'progress_note_strikeout'], title = 'Sent to PointClickCare' }) {
   const { organization, profile } = useAuth()
   const connected = !!organization?.pcc_facility_id?.trim?.()
   const [cancelling, setCancelling]     = useState(null)
@@ -35,10 +37,9 @@ export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'S
   const [filter, setFilter]     = useState('open')
   const [items, setItems]       = useState(null)
   const [names, setNames]       = useState({})
-  const [perms, setPerms]       = useState({ approve: [], queue: [] })
+  const [director, setDirector] = useState(false)
   const [expanded, setExpanded] = useState(null)
   const [busyId, setBusyId]     = useState(null)
-  const [sending, setSending]   = useState(false)
   const [message, setMessage]   = useState(null)
   const kindsKey = kinds.join(',')
 
@@ -50,7 +51,7 @@ export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'S
     const [{ data, error }, { data: p }] = await Promise.all([q, supabase.rpc('pcc_my_permissions')])
     if (error) { setMessage({ type: 'error', text: error.message }); setItems([]); return }
     setItems(data || [])
-    setPerms(p || { approve: [], queue: [] })
+    setDirector(!!p?.strikeout_any)
     const ids = [...new Set((data || []).map(i => i.resident_id).filter(Boolean))]
     if (ids.length) {
       const { data: rs } = await supabase.from('residents').select('id,first_name,last_name').in('id', ids)
@@ -60,60 +61,29 @@ export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'S
 
   useEffect(() => { load() }, [load])
 
-  const decide = async (item, decision, reason = null) => {
+  const cancel = async (item, reason) => {
     setBusyId(item.id); setMessage(null)
-    const { error } = await supabase.rpc('pcc_outbound_decide', { p_id: item.id, p_decision: decision, p_reason: reason })
-    setBusyId(null)
-    setCancelling(null); setCancelReason('')
+    const { error } = await supabase.rpc('pcc_outbound_decide', { p_id: item.id, p_decision: 'cancel', p_reason: reason })
+    setBusyId(null); setCancelling(null); setCancelReason('')
     if (error) setMessage({ type: 'error', text: pccError(error) })
     load()
   }
 
-  const sendNow = async () => {
-    setSending(true); setMessage(null)
-    const { data, error } = await supabase.functions.invoke('send-pcc-outbound', { body: {} })
-    setSending(false)
-    if (error || data?.success === false) setMessage({ type: 'error', text: data?.error || error.message })
-    else {
-      const recovered = data.recovered
-        ? ` ${data.recovered} item${data.recovered === 1 ? ' was' : 's were'} stuck sending and marked Failed: check PointClickCare before retrying.`
-        : ''
-      setMessage({
-        type: data.failed || data.recovered ? 'error' : 'info',
-        text: (data.message || `Sent ${data.sent}${data.failed ? `, ${data.failed} failed` : ''}. ${data.waiting} still waiting.`) + recovered,
-      })
-    }
-    load()
-  }
-
-  const canApprove = (kind) => perms.approve?.includes(kind)
-  // Also offer the button when something has been stuck at "Sending" past the
-  // sender's 15-minute limit, so running it marks those Failed (self-recovery).
-  const stuck = (i) => i.status === 'sending' && Date.now() - new Date(i.updated_at).getTime() > 15 * 60 * 1000
-  const approvedWaiting = (items || []).some(i => (i.status === 'approved' || stuck(i)) && canApprove(i.kind))
-
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6">
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
-        <div>
-          <h3 className="font-display text-lg font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-            <Plug size={17} className="text-brand-600" /> {title}
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Nothing goes into PointClickCare until someone allowed to approve it says so. What you approve is exactly what is sent,
-            and ElderLoop only adds records in PointClickCare; it never changes or deletes them.
+      <div className="mb-4">
+        <h3 className="font-display text-lg font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+          <Plug size={17} className="text-brand-600" /> {title}
+        </h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
+          Each note is sent by the person who wrote it, from the note itself: they press Send to PointClickCare and sign in with
+          their own PointClickCare login, so it posts under their name. ElderLoop doesn't keep their PointClickCare sign-in.
+          A sent note marked entered in error is struck out the same way. {director ? 'You see everyone\'s notes here.' : 'You see your own notes here.'}
+        </p>
+        {!connected && (
+          <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
+            PointClickCare isn't connected for this community yet. Add the PointClickCare Facility ID in Org Settings once the partnership is set up.
           </p>
-          {!connected && (
-            <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">
-              PointClickCare isn't connected for this community yet, so nothing can be queued. Add the PointClickCare Facility ID in Org Settings once the partnership is set up.
-            </p>
-          )}
-        </div>
-        {approvedWaiting && (
-          <button onClick={sendNow} disabled={sending}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white">
-            {sending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Send approved now
-          </button>
         )}
       </div>
 
@@ -127,9 +97,7 @@ export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'S
       </div>
 
       {message && (
-        <div className={`mb-4 px-4 py-2 rounded-lg text-sm border ${message.type === 'error'
-          ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-700 dark:text-red-400'
-          : 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300'}`}>{message.text}</div>
+        <div className="mb-4 px-4 py-2 rounded-lg text-sm border bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900 text-red-700 dark:text-red-400">{message.text}</div>
       )}
 
       {items === null ? (
@@ -139,13 +107,15 @@ export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'S
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {items.map(item => {
-            const s = PCC_STATUS[item.status] || {}
+            const s = item.struck_out_at
+              ? { label: 'Struck out in PointClickCare', cls: PCC_STATUS.cancelled.cls }
+              : (PCC_STATUS[item.status] || {})
             const open = expanded === item.id
-            const mayApprove = canApprove(item.kind)
+            const mayCancel = ['ready', 'failed'].includes(item.status) && (item.created_by === profile?.id || director)
             return (
               <div key={item.id} className="py-3">
                 <div className="flex items-start gap-3">
-                  <button onClick={() => setExpanded(open ? null : item.id)} className="mt-0.5 text-slate-400 hover:text-slate-600" title="Show what will be sent">
+                  <button onClick={() => setExpanded(open ? null : item.id)} className="mt-0.5 text-slate-400 hover:text-slate-600" title="Show what is sent">
                     {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                   </button>
                   <div className="flex-1 min-w-0">
@@ -155,41 +125,31 @@ export default function PccOutboundQueue({ kinds = ['progress_note'], title = 'S
                       <span className={`inline-flex px-2 py-0.5 rounded-full border text-xs font-medium ${s.cls}`}>{s.label}</span>
                     </div>
                     <div className="text-xs text-slate-400 mt-1">
-                      Queued by {item.created_by_name || 'someone'} · {fmtStamp(item.created_at)}
-                      {item.decided_by_name && ` · ${item.status === 'cancelled' ? 'Cancelled' : 'Approved'} by ${item.decided_by_name} · ${fmtStamp(item.decided_at)}`}
-                      {item.sent_at && ` · Sent ${fmtStamp(item.sent_at)}${item.pcc_ref ? ` (PointClickCare note ${item.pcc_ref})` : ''}`}
+                      {item.created_by_name || 'Someone'} · {fmtStamp(item.created_at)}
+                      {item.sent_at && ` · Sent ${fmtStamp(item.sent_at)}${item.pcc_user ? ` as ${item.pcc_user} in PointClickCare` : ''}`}
+                      {item.struck_out_at && ` · Struck out${item.struck_out_by_name ? ` by ${item.struck_out_by_name}` : ''} ${fmtStamp(item.struck_out_at)}`}
+                      {item.decided_by_name && item.status === 'cancelled' && ` · Cancelled by ${item.decided_by_name}`}
                     </div>
                     {item.cancel_reason && <div className="text-xs text-slate-500 mt-1">Reason: {item.cancel_reason}</div>}
                     {item.error && <div className="text-xs text-red-600 dark:text-red-400 mt-1">{item.error}</div>}
+                    {['ready', 'failed'].includes(item.status) && item.created_by === profile?.id && (
+                      <div className="text-xs text-slate-500 mt-1">To send it, open the note in Social Services and press Send to PointClickCare.</div>
+                    )}
                     {open && <div className="mt-3"><Preview item={item} /></div>}
                   </div>
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    {item.status === 'pending' && mayApprove && (
-                      <button onClick={() => decide(item, 'approve')} disabled={busyId === item.id}
-                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-green-600 hover:bg-green-700 text-white disabled:opacity-50">
-                        <Check size={12} /> Approve
-                      </button>
-                    )}
-                    {item.status === 'failed' && mayApprove && (
-                      <button onClick={() => decide(item, 'retry')} disabled={busyId === item.id}
-                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                        <RotateCcw size={12} /> Retry
-                      </button>
-                    )}
-                    {((['pending', 'approved', 'failed'].includes(item.status) && mayApprove) || (item.status === 'pending' && item.created_by === profile?.id)) && cancelling !== item.id ? (
-                      <button onClick={() => { setCancelling(item.id); setCancelReason('') }} disabled={busyId === item.id}
-                        className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-500 hover:text-red-600">
-                        <X size={12} /> Cancel
-                      </button>
-                    ) : null}
-                  </div>
+                  {mayCancel && cancelling !== item.id && (
+                    <button onClick={() => { setCancelling(item.id); setCancelReason('') }} disabled={busyId === item.id}
+                      className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg text-slate-500 hover:text-red-600 flex-shrink-0">
+                      <X size={12} /> Cancel
+                    </button>
+                  )}
                 </div>
                 {cancelling === item.id && (
                   <div className="mt-2 ml-7 flex flex-wrap items-center gap-2">
                     <input autoFocus value={cancelReason} onChange={e => setCancelReason(e.target.value)} maxLength={300}
                       placeholder="Reason (optional)"
                       className="flex-1 min-w-[200px] px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 dark:text-slate-100" />
-                    <button onClick={() => decide(item, 'cancel', cancelReason)} disabled={busyId === item.id}
+                    <button onClick={() => cancel(item, cancelReason)} disabled={busyId === item.id}
                       className="px-3 py-1.5 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50">Cancel this item</button>
                     <button onClick={() => setCancelling(null)} className="px-2 py-1.5 text-xs text-slate-500">Keep it</button>
                   </div>

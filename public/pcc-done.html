@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>PointClickCare - ElderLoop</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8fafc; color: #1e293b; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 28px 32px; max-width: 380px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  p { font-size: 14px; color: #475569; margin: 0 0 16px; line-height: 1.45; }
+  a { color: #1d4ed8; font-size: 14px; }
+</style>
+</head>
+<body>
+<!-- The Sign in with PointClickCare window ends here (pcc-note-signin Edge Function).
+     It tells the ElderLoop window that opened it what happened, then closes. -->
+<div class="card">
+  <h1 id="t">PointClickCare</h1>
+  <p id="m">Finishing up...</p>
+  <a href="/app/social" id="back">Back to ElderLoop</a>
+</div>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search)
+    var result = q.get('result') || 'failed'
+    var titles = { sent: 'Sent to PointClickCare', failed: 'Not sent', cancelled: 'Sign-in cancelled', expired: 'Sign-in expired' }
+    var msgs = { sent: 'Done. You can close this window.', cancelled: 'Nothing was sent.', expired: 'Press Send again in ElderLoop.' }
+    document.getElementById('t').textContent = titles[result] || 'PointClickCare'
+    document.getElementById('m').textContent = q.get('message') || msgs[result] || ''
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: 'pcc-signin', result: result, id: q.get('id'), message: q.get('message') }, location.origin)
+        setTimeout(function () { window.close() }, result === 'sent' ? 600 : 2500)
+      }
+    } catch (e) { /* stay open with the message */ }
+  })()
+</script>
+</body>
+</html>

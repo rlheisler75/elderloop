@@ -1,63 +1,104 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Send, Loader2 } from 'lucide-react'
-import { PCC_STATUS, pccError, fmtStamp } from './pccOutbound'
+import { Loader2 } from 'lucide-react'
+import { PCC_STATUS, pccError, fmtStamp, signInMessage } from './pccOutbound'
+import { sendWithPointClickCare } from './pccSignIn'
+import PccSignInButton from './PccSignInButton'
 
-// "Send to PointClickCare" for one Social Services note. Queues it for approval
-// (pcc_queue_note) and shows where it stands. Hidden until the community has a
-// PointClickCare Facility ID. Props: sourceTable="ss_case_notes|ss_discharge_plans" sourceId
-export default function PccSendButton({ sourceTable, sourceId }) {
-  const { organization } = useAuth()
+// "Send to PointClickCare" for one Social Services note (20261201_pcc_author_send.sql).
+// Only the note's author sends it: pressing Send prepares it (pcc_queue_note) and opens
+// Sign in with PointClickCare; the note is posted straight away under their own
+// PointClickCare account. Once a sent case note is marked entered in error, its author
+// (or the Social Services Director) can strike it out the same way.
+// Hidden until the community has a PointClickCare Facility ID.
+// Props: sourceTable="ss_case_notes|ss_discharge_plans" sourceId authorId enteredInError
+export default function PccSendButton({ sourceTable, sourceId, authorId, enteredInError = false }) {
+  const { organization, profile } = useAuth()
   const connected = !!organization?.pcc_facility_id?.trim?.()
-  const [item, setItem]   = useState(undefined) // undefined = loading, null = none
-  const [busy, setBusy]   = useState(false)
-  const [error, setError] = useState('')
+  const [item, setItem]     = useState(undefined) // the progress_note row; undefined = loading, null = none
+  const [strike, setStrike] = useState(null)      // its strikeout row, if any
+  const [director, setDirector] = useState(false)
+  const [busy, setBusy]     = useState(false)
+  const [error, setError]   = useState('')
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('pcc_outbound')
-      .select('id,status,created_at,created_by_name,decided_by_name,decided_at,sent_at,pcc_ref,error,cancel_reason')
-      .eq('kind', 'progress_note').eq('source_table', sourceTable).eq('source_id', sourceId)
-      .order('created_at', { ascending: false }).limit(1)
-    setItem(data?.[0] || null)
+    const [{ data }, { data: perms }] = await Promise.all([
+      supabase.from('pcc_outbound')
+        .select('id,kind,status,created_at,created_by_name,sent_at,sent_by_name,pcc_user,pcc_ref,error,struck_out_at,struck_out_by_name,original_id')
+        .eq('source_table', sourceTable).eq('source_id', sourceId)
+        .in('status', ['ready', 'sending', 'sent', 'failed'])
+        .order('created_at', { ascending: false }),
+      supabase.rpc('pcc_my_permissions'),
+    ])
+    setItem((data || []).find(r => r.kind === 'progress_note') || null)
+    setStrike((data || []).find(r => r.kind === 'progress_note_strikeout') || null)
+    setDirector(!!perms?.strikeout_any)
   }, [sourceTable, sourceId])
 
   useEffect(() => { if (connected && sourceId) load() }, [connected, sourceId, load])
 
   if (!connected || !sourceId) return null
 
-  const queue = async () => {
-    setBusy(true); setError('')
-    const { error: err } = await supabase.rpc('pcc_queue_note', { p_table: sourceTable, p_id: sourceId })
-    setBusy(false)
-    if (err) setError(pccError(err))
-    else load()
-  }
+  const isAuthor = authorId && authorId === profile?.id
+  const sent = item?.status === 'sent'
+  const struck = !!item?.struck_out_at
 
-  // A note goes once.
-  const open = item && ['pending', 'approved', 'sending'].includes(item.status)
-  const canQueue = !open && item?.status !== 'sent'
-  const s = item && PCC_STATUS[item.status]
+  const run = async (prepare) => {
+    setBusy(true); setError('')
+    const { data: id, error: err } = await prepare()
+    if (err) { setBusy(false); setError(pccError(err)); return }
+    const r = await sendWithPointClickCare(id)
+    setBusy(false)
+    const msg = signInMessage(r)
+    if (msg) setError(msg)
+    load()
+  }
+  const send = () => run(() => supabase.rpc('pcc_queue_note', { p_table: sourceTable, p_id: sourceId }))
+  const strikeOut = () => run(() => supabase.rpc('pcc_queue_strikeout', { p_outbound: item.id }))
+
+  const canSend = isAuthor && !enteredInError && !sent && item?.status !== 'sending'
+  const canStrike = sent && !struck && enteredInError && sourceTable === 'ss_case_notes'
+    && (isAuthor || director) && strike?.status !== 'sending'
+
+  const badge = struck
+    ? { label: 'Struck out in PointClickCare', cls: PCC_STATUS.cancelled.cls,
+        title: `Struck out${item.struck_out_by_name ? ` by ${item.struck_out_by_name}` : ''} · ${fmtStamp(item.struck_out_at)}` }
+    : item && item.status !== 'ready'
+      ? { ...PCC_STATUS[item.status],
+          title: [
+            item.sent_at && `Sent by ${item.sent_by_name || 'the author'}${item.pcc_user ? ` (PointClickCare: ${item.pcc_user})` : ''} · ${fmtStamp(item.sent_at)}`,
+            item.error,
+          ].filter(Boolean).join('\n') }
+      : null
+
+  if (item === undefined) return null
+  if (!badge && !canSend) {
+    return authorId && !isAuthor && !sent
+      ? <span className="text-xs text-slate-400">Only the author can send this to PointClickCare.</span>
+      : null
+  }
 
   return (
     <div className="flex flex-col items-start gap-1">
-      {s && (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium ${s.cls}`}
-          title={[
-            item.created_by_name && `Queued by ${item.created_by_name} · ${fmtStamp(item.created_at)}`,
-            item.decided_by_name && `${item.status === 'cancelled' ? 'Cancelled' : 'Approved'} by ${item.decided_by_name} · ${fmtStamp(item.decided_at)}`,
-            item.sent_at && `Sent ${fmtStamp(item.sent_at)}${item.pcc_ref ? ` · PointClickCare note ${item.pcc_ref}` : ''}`,
-            item.error, item.cancel_reason,
-          ].filter(Boolean).join('\n')}>
-          PointClickCare: {s.label}
+      {badge && (
+        <span className={`inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium ${badge.cls}`} title={badge.title}>
+          PointClickCare: {badge.label}
         </span>
       )}
-      {canQueue && item !== undefined && (
-        <button type="button" onClick={queue} disabled={busy}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-brand-200 dark:border-brand-900 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/40 disabled:opacity-50">
-          {busy ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
-          Send to PointClickCare
-        </button>
+      {(canSend || canStrike) && (
+        <div className="flex flex-col items-start gap-1">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+            {busy && <Loader2 size={12} className="animate-spin" />}
+            {canStrike ? 'Strike this note out in PointClickCare'
+              : item?.status === 'failed' ? 'Send to PointClickCare again' : 'Send to PointClickCare'}
+          </span>
+          <PccSignInButton onClick={canStrike ? strikeOut : send} busy={busy} />
+        </div>
+      )}
+      {strike?.status === 'failed' && !struck && <span className="text-xs text-red-600 dark:text-red-400 max-w-xs">Strikeout not sent: {strike.error}</span>}
+      {(canSend || canStrike) && !busy && !error && (
+        <span className="text-[11px] text-slate-400 max-w-xs">You'll sign in with your own PointClickCare login; it posts under your name.</span>
       )}
       {error && <span className="text-xs text-red-600 dark:text-red-400 max-w-xs">{error}</span>}
     </div>

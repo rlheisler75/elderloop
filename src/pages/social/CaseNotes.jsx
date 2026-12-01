@@ -218,8 +218,8 @@ function CaseNoteModal({ note, residents, orgId, canWrite, onClose, onSaved }) {
               Mark entered in error
             </button>
           )}
-          {!isNew && canWrite && !note.entered_in_error && (
-            <PccSendButton sourceTable="ss_case_notes" sourceId={note.id} />
+          {!isNew && canWrite && (
+            <PccSendButton sourceTable="ss_case_notes" sourceId={note.id} authorId={note.created_by} enteredInError={!!note.entered_in_error} />
           )}
           <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 font-medium">{readOnly ? 'Close' : 'Cancel'}</button>
           {!readOnly && (
