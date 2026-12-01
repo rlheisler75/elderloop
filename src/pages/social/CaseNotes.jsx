@@ -6,6 +6,7 @@ import { useAiSection } from '../../hooks/useAiSection'
 import { daysUntil } from '../../lib/dates'
 import ResidentPicker from '../../components/ui/ResidentPicker'
 import PccSendButton from '../../components/pcc/PccSendButton'
+import PccSendUnsent from '../../components/pcc/PccSendUnsent'
 import { Plus, X, ClipboardList, Search, Loader2, AlertCircle, Check,
          Phone, Users, Mail, MessageSquare, ChevronDown, ShieldCheck, Sparkles } from 'lucide-react'
 
@@ -299,6 +300,7 @@ export default function CaseNotes({ canWrite }) {
             <Plus size={16} /> New Case Note
           </button>
         )}
+        {canWrite && <PccSendUnsent />}
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search notes..."

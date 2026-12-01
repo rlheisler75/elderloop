@@ -30,4 +30,5 @@ export const signInMessage = (r) => ({
   expired: r.message || 'The sign-in expired. Press the button again.',
   closed: 'The PointClickCare window was closed before it finished.',
   redirected: null,
+  partial: r.message || 'Some notes could not be sent.',
 }[r.result] ?? (r.message || 'It could not be sent to PointClickCare.'))

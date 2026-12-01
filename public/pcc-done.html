@@ -25,7 +25,7 @@
   (function () {
     var q = new URLSearchParams(location.search)
     var result = q.get('result') || 'failed'
-    var titles = { sent: 'Sent to PointClickCare', failed: 'Not sent', cancelled: 'Sign-in cancelled', expired: 'Sign-in expired' }
+    var titles = { sent: 'Sent to PointClickCare', partial: 'Some notes sent', failed: 'Not sent', cancelled: 'Sign-in cancelled', expired: 'Sign-in expired' }
     var msgs = { sent: 'Done. You can close this window.', cancelled: 'Nothing was sent.', expired: 'Press Send again in ElderLoop.' }
     document.getElementById('t').textContent = titles[result] || 'PointClickCare'
     document.getElementById('m').textContent = q.get('message') || msgs[result] || ''

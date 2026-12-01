@@ -6,6 +6,7 @@ import { Plus, X, LogOut, Search, Loader2, AlertCircle, Check,
 import { SOCIAL_STATE_REFS } from '../../lib/socialStateRefs'
 import RegRefBanner from '../../components/ui/RegRefBanner'
 import PccSendButton from '../../components/pcc/PccSendButton'
+import PccSendUnsent from '../../components/pcc/PccSendUnsent'
 import { daysUntil } from '../../lib/dates'
 import ResidentPicker from '../../components/ui/ResidentPicker'
 
@@ -300,6 +301,7 @@ export default function DischargePlanning({ canWrite }) {
             <Plus size={16} /> New Discharge Plan
           </button>
         )}
+        {canWrite && <PccSendUnsent />}
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search resident..."

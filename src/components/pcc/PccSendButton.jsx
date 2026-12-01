@@ -58,9 +58,12 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
 
   const run = async (prepare) => {
     setBusy(true); setError('')
-    const { data: id, error: err } = await prepare()
-    if (err) { setBusy(false); setError(pccError(err)); return }
-    const r = await sendWithPointClickCare(id)
+    // The sign-in window opens first, then the note is prepared (keeps pop-up blockers happy).
+    const r = await sendWithPointClickCare(async () => {
+      const { data: id, error: err } = await prepare()
+      if (err) throw new Error(pccError(err))
+      return id
+    })
     setBusy(false)
     const msg = signInMessage(r)
     if (msg) setError(msg)

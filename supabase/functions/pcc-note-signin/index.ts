@@ -1,13 +1,13 @@
-// Sign in with PointClickCare, then post one progress note (or strike one out) under the
+// Sign in with PointClickCare, then post progress notes (or strike one out) under the
 // signed-in person's own PointClickCare account. PointClickCare approved POST Progress
 // Notes and PATCH Strikeout Progress Notes for validation on 2026-12-01; because the
 // staff who write these notes have PointClickCare logins, PointClickCare requires
 // 3-legged OAuth for them (Sign In With PointClickCare + OpenID).
 //
 // Flow (20261201_pcc_author_send.sql):
-//   1. The author presses Send (or Strike out). The app calls pcc_queue_note /
+//   1. The author presses Send (or Strike out, or Send my unsent notes). The app calls pcc_queue_note /
 //      pcc_queue_strikeout, which checks they're allowed and prepares a pcc_outbound row
-//      (status 'ready'), then POSTs { outbound_id, return_origin } here with their
+//      (status 'ready'), then POSTs { outbound_ids, return_origin } here with their
 //      ElderLoop session. We check it again, store a one-time state + PKCE verifier
 //      (pcc_oauth_states, 10 minutes) and return PointClickCare's sign-in address.
 //   2. The app opens that address in a small window. After they sign in, PointClickCare
@@ -57,6 +57,7 @@ const STRIKEOUT_METHOD = env('PCC_STRIKEOUT_METHOD', 'PATCH')
 const USE_PKCE = env('PCC_OAUTH_PKCE') === 'true'
 const SITE_URL = env('SITE_URL', 'https://elderloop.xyz').replace(/\/$/, '')
 const STUCK_MINUTES = 15
+const MAX_PER_SIGNIN = 25 // notes sent with one sign-in
 
 // Where the sign-in window may return to.
 const allowedOrigins = () => new Set([
@@ -155,7 +156,8 @@ Deno.serve(async (req: Request) => {
   const configured = !!(env('PCC_CLIENT_ID') && env('PCC_CLIENT_SECRET'))
   const writesOn = env('PCC_WRITES_ENABLED') === 'true'
 
-  // ── Step 1: start a sign-in for one prepared item ───────────────────────────
+  // ── Step 1: start a sign-in for one or more prepared items ──────────────────
+  // Body: { outbound_ids: string[] } (several notes, one sign-in) or { outbound_id }.
   if (req.method === 'POST') {
     try {
       const asCaller = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
@@ -166,36 +168,41 @@ Deno.serve(async (req: Request) => {
       const { data: mfaOk } = await asCaller.rpc('mfa_ok')
       if (!mfaOk) return json({ success: false, error: 'Two-factor sign-in required' }, 403)
 
-      const { outbound_id, return_origin } = await req.json().catch(() => ({}))
-      const origin = String(return_origin ?? '').replace(/\/$/, '')
+      const body = await req.json().catch(() => ({}))
+      const ids: string[] = [...new Set((Array.isArray(body.outbound_ids) ? body.outbound_ids : [body.outbound_id]).filter(Boolean).map(String))]
+      const origin = String(body.return_origin ?? '').replace(/\/$/, '')
       if (!allowedOrigins().has(origin)) return json({ success: false, error: 'Unknown return address' }, 400)
+      if (!ids.length) return json({ success: false, error: 'Nothing to send' }, 400)
+      if (ids.length > MAX_PER_SIGNIN) return json({ success: false, error: `Send at most ${MAX_PER_SIGNIN} at a time.` }, 400)
 
-      // Read it as the caller first (RLS), then load the full row.
-      const { data: visible } = await asCaller.from('pcc_outbound').select('id').eq('id', outbound_id).maybeSingle()
-      if (!visible) return json({ success: false, error: 'Not found' }, 404)
-      const { data: item } = await admin.from('pcc_outbound').select('*').eq('id', outbound_id).single()
-      if (!item || item.created_by !== user.id) {
-        return json({ success: false, error: 'Only the person who prepared this can sign in and send it.' }, 403)
+      // Read them as the caller first (RLS), then load the full rows.
+      const { data: visible } = await asCaller.from('pcc_outbound').select('id').in('id', ids)
+      if ((visible ?? []).length !== ids.length) return json({ success: false, error: 'Not found' }, 404)
+      const { data: items } = await admin.from('pcc_outbound').select('*').in('id', ids)
+      if (!items?.length || items.some(i => i.created_by !== user.id)) {
+        return json({ success: false, error: 'Only the person who prepared these can sign in and send them.' }, 403)
       }
-      if (item.status !== 'ready') return json({ success: false, error: 'This is not waiting to be sent.' }, 409)
+      if (items.some(i => i.status !== 'ready')) return json({ success: false, error: 'Some of these are not waiting to be sent.' }, 409)
+      const orgId = items[0].organization_id
+      if (items.some(i => i.organization_id !== orgId)) return json({ success: false, error: 'Not allowed' }, 403)
 
       // Self-recovery: anything of this community stuck in 'sending' is marked failed
       // (never re-sent automatically; it may already be in PointClickCare).
       await admin.from('pcc_outbound').update({
         status: 'failed', updated_at: new Date().toISOString(),
         error: 'Sending was interrupted. Check the resident in PointClickCare before sending again, so it isn\'t added twice.',
-      }).eq('organization_id', item.organization_id).eq('status', 'sending')
+      }).eq('organization_id', orgId).eq('status', 'sending')
         .lt('updated_at', new Date(Date.now() - STUCK_MINUTES * 60000).toISOString())
 
       if (!configured || !writesOn) {
         return json({
           success: false, configured, writes_enabled: writesOn,
           error: !configured
-            ? 'PointClickCare isn\'t connected yet. Your note is saved in ElderLoop; send it once the connection is set up.'
-            : 'Sending to PointClickCare is switched off until the integration is verified in the sandbox. Your note is saved in ElderLoop.',
+            ? 'PointClickCare isn\'t connected yet. Your notes are saved in ElderLoop; send them once the connection is set up.'
+            : 'Sending to PointClickCare is switched off until the integration is verified in the sandbox. Your notes are saved in ElderLoop.',
         }, 409)
       }
-      const { data: org } = await admin.from('organizations').select('pcc_org_uuid, pcc_facility_id, phi_allowed').eq('id', item.organization_id).single()
+      const { data: org } = await admin.from('organizations').select('pcc_org_uuid, pcc_facility_id, phi_allowed').eq('id', orgId).single()
       if (!org?.phi_allowed || !org?.pcc_org_uuid || !org?.pcc_facility_id) {
         return json({ success: false, error: 'This community needs health data on and its PointClickCare Facility ID and Org UUID entered first.' }, 400)
       }
@@ -205,7 +212,7 @@ Deno.serve(async (req: Request) => {
       const challenge = b64url(await sha256(verifier))
       await admin.from('pcc_oauth_states').delete().lt('expires_at', new Date().toISOString())
       const { error: stErr } = await admin.from('pcc_oauth_states').insert({
-        state, outbound_id: item.id, user_id: user.id, organization_id: item.organization_id,
+        state, outbound_id: ids[0], outbound_ids: ids, user_id: user.id, organization_id: orgId,
         code_verifier: verifier, return_origin: origin,
       })
       if (stErr) throw stErr
@@ -235,30 +242,32 @@ Deno.serve(async (req: Request) => {
     const { data: rows } = await admin.from('pcc_oauth_states').delete().eq('state', state).select('*')
     const st = rows?.[0]
     if (!st) return done(SITE_URL, 'expired', undefined, 'This sign-in link was already used or has expired. Press Send again.')
+    const ids: string[] = st.outbound_ids?.length ? st.outbound_ids : [st.outbound_id]
     if (new Date(st.expires_at).getTime() < Date.now()) {
-      return done(st.return_origin, 'expired', st.outbound_id, 'The sign-in took too long. Press Send again.')
+      return done(st.return_origin, 'expired', ids[0], 'The sign-in took too long. Press Send again.')
     }
-    const fail = async (msg: string) => {
-      await admin.from('pcc_outbound').update({ status: 'failed', error: msg.slice(0, 1000), updated_at: new Date().toISOString() })
-        .eq('id', st.outbound_id).in('status', ['ready', 'sending'])
-      return done(st.return_origin, 'failed', st.outbound_id, msg)
+    const now = () => new Date().toISOString()
+    const failAll = async (msg: string) => {
+      await admin.from('pcc_outbound').update({ status: 'failed', error: msg.slice(0, 1000), updated_at: now() })
+        .in('id', ids).in('status', ['ready', 'sending'])
+      return done(st.return_origin, 'failed', ids[0], msg)
     }
     if (q.get('error')) {
-      // Signing in was cancelled or refused: leave the item ready so they can try again.
-      return done(st.return_origin, 'cancelled', st.outbound_id, 'PointClickCare sign-in was cancelled. Nothing was sent.')
+      // Signing in was cancelled or refused: leave the items ready so they can try again.
+      return done(st.return_origin, 'cancelled', ids[0], 'PointClickCare sign-in was cancelled. Nothing was sent.')
     }
-    if (!configured || !writesOn) return fail('Sending to PointClickCare is switched off.')
+    if (!configured || !writesOn) return await failAll('Sending to PointClickCare is switched off.')
 
-    // Claim the item so it can only go once.
+    // Claim the items so each can only go once.
     const { data: claimed } = await admin.from('pcc_outbound')
-      .update({ status: 'sending', attempts: 1, updated_at: new Date().toISOString() })
-      .eq('id', st.outbound_id).eq('status', 'ready').eq('created_by', st.user_id).select('*')
-    const item = claimed?.[0]
-    if (!item) return done(st.return_origin, 'failed', st.outbound_id, 'This was already sent or cancelled.')
+      .update({ status: 'sending', attempts: 1, updated_at: now() })
+      .in('id', ids).eq('status', 'ready').eq('created_by', st.user_id).select('*')
+    const items = (claimed ?? []).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
+    if (!items.length) return done(st.return_origin, 'failed', ids[0], 'These were already sent or cancelled.')
 
     let accessToken = '', refreshToken = ''
     try {
-      const { data: org } = await admin.from('organizations').select('pcc_org_uuid').eq('id', item.organization_id).single()
+      const { data: org } = await admin.from('organizations').select('pcc_org_uuid').eq('id', st.organization_id).single()
       const tokRes = await fetch(TOKEN, {
         method: 'POST',
         headers: { 'Authorization': basicAuth(), 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -282,46 +291,64 @@ Deno.serve(async (req: Request) => {
       const { data: who } = await admin.from('profiles').select('first_name, last_name').eq('id', st.user_id).single()
       const sentByName = [who?.first_name, who?.last_name].filter(Boolean).join(' ') || null
       const orgPath = `/api/public/preview1/orgs/${encodeURIComponent(org!.pcc_org_uuid)}`
-      const p = item.payload ?? {}
-      const now = () => new Date().toISOString()
 
-      if (item.kind === 'progress_note') {
-        const r = await pccCall(accessToken, 'POST', `${orgPath}/progress-notes`, {
-          patientId: Number(p.pcc_patient_id) || p.pcc_patient_id,
-          noteType: cleanNoteType(p.note_type),
-          effectiveDate: utcDateTime(p.effective_date),
-          externalId: item.id,          // PointClickCare refuses a second note with the same one (409)
-          isEncounterNote: false,       // PointClickCare defaults to true; these are not encounter notes
-          sections: [{ name: 'Note', value: p.text }],
-        })
-        const ref = String(r?.progressNoteId ?? r?.id ?? r?.location ?? 'created')
-        await admin.from('pcc_outbound').update({
-          status: 'sent', pcc_ref: ref, sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName,
-          pcc_user: pccUser, error: null, updated_at: now(),
-        }).eq('id', item.id)
-        if (item.source_id && ['ss_case_notes', 'ss_discharge_plans'].includes(item.source_table)) {
-          await admin.from(item.source_table).update({ documented_in_emr: true, pcc_document_id: ref }).eq('id', item.source_id)
+      // Post them one after another. A refused sign-in role or rate limit stops the rest
+      // (they're marked failed with the reason); any other error fails only that note.
+      let sent = 0, failed = 0, stopReason = ''
+      for (const item of items) {
+        if (stopReason) {
+          await admin.from('pcc_outbound').update({ status: 'failed', error: stopReason, updated_at: now() }).eq('id', item.id)
+          failed++; continue
         }
-      } else if (item.kind === 'progress_note_strikeout') {
-        const path = STRIKEOUT_PATH
-          .replace('{orgUuid}', encodeURIComponent(org!.pcc_org_uuid))
-          .replace('{progressNoteId}', encodeURIComponent(String(p.progress_note_id)))
-        await pccCall(accessToken, STRIKEOUT_METHOD, path, { strikeOutReason: String(p.reason ?? 'Entered in error').slice(0, 250) })
-        await admin.from('pcc_outbound').update({
-          status: 'sent', sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName, pcc_user: pccUser,
-          error: null, updated_at: now(),
-        }).eq('id', item.id)
-        if (item.original_id) {
-          await admin.from('pcc_outbound').update({ struck_out_at: now(), struck_out_by_name: sentByName, updated_at: now() })
-            .eq('id', item.original_id)
+        try {
+          const p = item.payload ?? {}
+          if (item.kind === 'progress_note') {
+            const r = await pccCall(accessToken, 'POST', `${orgPath}/progress-notes`, {
+              patientId: Number(p.pcc_patient_id) || p.pcc_patient_id,
+              noteType: cleanNoteType(p.note_type),
+              effectiveDate: utcDateTime(p.effective_date),
+              externalId: item.id,          // PointClickCare refuses a second note with the same one (409)
+              isEncounterNote: false,       // PointClickCare defaults to true; these are not encounter notes
+              sections: [{ name: 'Note', value: p.text }],
+            })
+            const ref = String(r?.progressNoteId ?? r?.id ?? r?.location ?? 'created')
+            await admin.from('pcc_outbound').update({
+              status: 'sent', pcc_ref: ref, sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName,
+              pcc_user: pccUser, error: null, updated_at: now(),
+            }).eq('id', item.id)
+            if (item.source_id && ['ss_case_notes', 'ss_discharge_plans'].includes(item.source_table)) {
+              await admin.from(item.source_table).update({ documented_in_emr: true, pcc_document_id: ref }).eq('id', item.source_id)
+            }
+          } else if (item.kind === 'progress_note_strikeout') {
+            const path = STRIKEOUT_PATH
+              .replace('{orgUuid}', encodeURIComponent(org!.pcc_org_uuid))
+              .replace('{progressNoteId}', encodeURIComponent(String(p.progress_note_id)))
+            await pccCall(accessToken, STRIKEOUT_METHOD, path, { strikeOutReason: String(p.reason ?? 'Entered in error').slice(0, 250) })
+            await admin.from('pcc_outbound').update({
+              status: 'sent', sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName, pcc_user: pccUser,
+              error: null, updated_at: now(),
+            }).eq('id', item.id)
+            if (item.original_id) {
+              await admin.from('pcc_outbound').update({ struck_out_at: now(), struck_out_by_name: sentByName, updated_at: now() })
+                .eq('id', item.original_id)
+            }
+          } else {
+            throw new Error('Unknown item')
+          }
+          sent++
+        } catch (e) {
+          const msg = String((e as Error).message ?? e)
+          await admin.from('pcc_outbound').update({ status: 'failed', error: msg.slice(0, 1000), updated_at: now() }).eq('id', item.id)
+          failed++
+          if (/\((401|403)\)|too many requests/i.test(msg)) stopReason = `Not sent: ${msg}`
         }
-      } else {
-        throw new Error('Unknown item')
       }
-      return done(st.return_origin, 'sent', item.id)
+      if (!failed) return done(st.return_origin, 'sent', ids[0], items.length > 1 ? `Sent ${sent} notes to PointClickCare.` : undefined)
+      if (!sent) return done(st.return_origin, 'failed', ids[0], items.length > 1 ? `None of the ${failed} could be sent. Open them to see why.` : undefined)
+      return done(st.return_origin, 'partial', ids[0], `Sent ${sent} of ${items.length}. ${failed} could not be sent; open them to see why.`)
     } catch (e) {
       console.error('pcc-note-signin callback', e)
-      return await fail(String((e as Error).message ?? e))
+      return await failAll(String((e as Error).message ?? e))
     } finally {
       // Never keep PointClickCare access: revoke both tokens as soon as we're done.
       for (const [token, hint] of [[refreshToken, 'refresh_token'], [accessToken, 'access_token']]) {
