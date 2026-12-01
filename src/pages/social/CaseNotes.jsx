@@ -6,6 +6,7 @@ import { useAiSection } from '../../hooks/useAiSection'
 import { daysUntil } from '../../lib/dates'
 import ResidentPicker from '../../components/ui/ResidentPicker'
 import PccSendButton from '../../components/pcc/PccSendButton'
+import EmrChartedField from '../../components/pcc/EmrChartedField'
 import PccSendUnsent from '../../components/pcc/PccSendUnsent'
 import { Plus, X, ClipboardList, Search, Loader2, AlertCircle, Check,
          Phone, Users, Mail, MessageSquare, ChevronDown, ShieldCheck, Sparkles } from 'lucide-react'
@@ -200,16 +201,7 @@ function CaseNoteModal({ note, residents, orgId, canWrite, onClose, onSaved }) {
             )}
           </div>
 
-          <div className="flex items-start gap-2.5 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl">
-            <button onClick={() => !readOnly && set('documented_in_emr', !form.documented_in_emr)} disabled={readOnly}
-              className={`mt-0.5 w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${form.documented_in_emr ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${form.documented_in_emr ? 'translate-x-5' : ''}`} />
-            </button>
-            <div>
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><ShieldCheck size={13} className="text-slate-400" /> Also documented in EMR</div>
-              <div className="text-xs text-slate-400 mt-0.5">Flag if this same contact is also charted in PointClickCare / MatrixCare, so this stays a quick internal log rather than duplicate charting.</div>
-            </div>
-          </div>
+          <EmrChartedField value={form.documented_in_emr} onChange={v => set('documented_in_emr', v)} readOnly={readOnly} sentId={note?.pcc_document_id} what="contact" />
         </div>
 
         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 flex-shrink-0">
@@ -220,7 +212,7 @@ function CaseNoteModal({ note, residents, orgId, canWrite, onClose, onSaved }) {
             </button>
           )}
           {!isNew && canWrite && (
-            <PccSendButton sourceTable="ss_case_notes" sourceId={note.id} authorId={note.created_by} enteredInError={!!note.entered_in_error} />
+            <PccSendButton sourceTable="ss_case_notes" sourceId={note.id} authorId={note.created_by} enteredInError={!!note.entered_in_error} alreadyCharted={!!form.documented_in_emr && !note?.pcc_document_id} />
           )}
           <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 font-medium">{readOnly ? 'Close' : 'Cancel'}</button>
           {!readOnly && (

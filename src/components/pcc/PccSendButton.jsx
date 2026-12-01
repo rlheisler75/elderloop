@@ -13,7 +13,8 @@ import PccSignInButton from './PccSignInButton'
 // (or the Social Services Director) can strike it out the same way.
 // Hidden until the community has a PointClickCare Facility ID.
 // Props: sourceTable="ss_case_notes|ss_discharge_plans" sourceId authorId enteredInError
-export default function PccSendButton({ sourceTable, sourceId, authorId, enteredInError = false }) {
+// alreadyCharted (the author ticked "I already charted this in PointClickCare": no Send)
+export default function PccSendButton({ sourceTable, sourceId, authorId, enteredInError = false, alreadyCharted = false }) {
   const { organization, profile } = useAuth()
   const connected = !!organization?.pcc_facility_id?.trim?.()
   const [item, setItem]     = useState(undefined) // the progress_note row; undefined = loading, null = none
@@ -72,7 +73,7 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
   const send = () => run(() => supabase.rpc('pcc_queue_note', { p_table: sourceTable, p_id: sourceId }))
   const strikeOut = () => run(() => supabase.rpc('pcc_queue_strikeout', { p_outbound: item.id }))
 
-  const canSend = isAuthor && !enteredInError && !sent && item?.status !== 'sending'
+  const canSend = isAuthor && !enteredInError && !alreadyCharted && !sent && item?.status !== 'sending'
   const canStrike = sent && !struck && enteredInError && sourceTable === 'ss_case_notes'
     && (isAuthor || director) && strike?.status !== 'sending'
 
@@ -89,7 +90,7 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
 
   if (item === undefined) return null
   if (!badge && !canSend) {
-    return authorId && !isAuthor && !sent
+    return authorId && !isAuthor && !sent && !alreadyCharted
       ? <span className="text-xs text-slate-400">Only the author can send this to PointClickCare.</span>
       : null
   }

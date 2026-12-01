@@ -6,6 +6,7 @@ import { Plus, X, LogOut, Search, Loader2, AlertCircle, Check,
 import { SOCIAL_STATE_REFS } from '../../lib/socialStateRefs'
 import RegRefBanner from '../../components/ui/RegRefBanner'
 import PccSendButton from '../../components/pcc/PccSendButton'
+import EmrChartedField from '../../components/pcc/EmrChartedField'
 import PccSendUnsent from '../../components/pcc/PccSendUnsent'
 import { daysUntil } from '../../lib/dates'
 import ResidentPicker from '../../components/ui/ResidentPicker'
@@ -191,21 +192,12 @@ function DischargeModal({ plan, residents, orgId, canWrite, onClose, onSaved }) 
               placeholder="Final summary of the discharge plan and outcome..." className={inputCls + ' resize-none'} />
           </div>
 
-          <div className="flex items-start gap-2.5 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl">
-            <button onClick={() => !readOnly && set('documented_in_emr', !form.documented_in_emr)} disabled={readOnly}
-              className={`mt-0.5 w-11 h-6 rounded-full transition-colors relative flex-shrink-0 ${form.documented_in_emr ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
-              <span className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${form.documented_in_emr ? 'translate-x-5' : ''}`} />
-            </button>
-            <div>
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300 flex items-center gap-1.5"><ShieldCheck size={13} className="text-slate-400" /> Also documented in EMR</div>
-              <div className="text-xs text-slate-400 mt-0.5">Flag if the formal discharge summary is also charted in PointClickCare / MatrixCare.</div>
-            </div>
-          </div>
+          <EmrChartedField value={form.documented_in_emr} onChange={v => set('documented_in_emr', v)} readOnly={readOnly} sentId={plan?.pcc_document_id} what="discharge" />
         </div>
 
         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 flex-shrink-0">
           {!isNew && canWrite && (
-            <div className="mr-auto"><PccSendButton sourceTable="ss_discharge_plans" sourceId={plan.id} authorId={plan.created_by} /></div>
+            <div className="mr-auto"><PccSendButton sourceTable="ss_discharge_plans" sourceId={plan.id} authorId={plan.created_by} alreadyCharted={!!form.documented_in_emr && !plan?.pcc_document_id} /></div>
           )}
           <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 font-medium">{readOnly ? 'Close' : 'Cancel'}</button>
           {!readOnly && (
