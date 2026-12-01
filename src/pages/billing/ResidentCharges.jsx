@@ -13,6 +13,7 @@ export const SOURCES = {
   il_cleaning:    { label: 'IL housekeeping', cls: 'bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300' },
   il_late_cancel: { label: 'Late cancel',     cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' },
   supply:         { label: 'Central Supply',  cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' },
+  transportation: { label: 'Transportation',  cls: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300' },
   manual:         { label: 'Added by hand',   cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
 }
 const STATUS = {
@@ -468,6 +469,7 @@ function PriceListTab({ items, canEdit, reload }) {
     il_cleaning: 'Each completed IL housekeeping visit. Per hour uses the actual hours on the visit.',
     il_late_cancel: 'A resident or family cancelled a booked visit less than 24 hours ahead. Leave blank or turn off if you don\'t charge for it.',
     supply: 'Central Supply items issued to a resident. The price comes from each item\'s sale price; set the charge code here.',
+    transportation: 'Rides marked "Bill the resident" on the trip, once Completed. Per mile uses the trip\'s odometer readings.',
     manual: 'A preset for charges added by hand.',
   }
   async function save(r) {
@@ -501,7 +503,8 @@ function PriceListTab({ items, canEdit, reload }) {
               <div><label className={label}>Per</label>
                 <select value={r.unit} disabled={!canEdit || r.source === 'il_late_cancel'} onChange={e => set(r.id, 'unit', e.target.value)} className={input}>
                   {r.source === 'il_cleaning' && <><option value="hour">Hour</option><option value="visit">Visit</option></>}
-                  {r.source !== 'il_cleaning' && <option value="each">Each</option>}
+                  {r.source === 'transportation' && <><option value="trip">Flat rate per trip</option><option value="mile">Per mile</option></>}
+                  {!['il_cleaning', 'transportation'].includes(r.source) && <option value="each">Each</option>}
                 </select></div>
             </> : <div className="col-span-2 text-xs text-slate-400 pb-2">Priced per item in Central Supply</div>}
           </div>

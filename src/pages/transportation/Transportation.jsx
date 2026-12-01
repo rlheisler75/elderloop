@@ -520,6 +520,8 @@ function TripModal({ trip, fromRequest, vehicles, residents, absences = [], defa
     actual_return:    trip?.actual_return    || '',
     mileage_start:    trip?.mileage_start    || '',
     mileage_end:      trip?.mileage_end      || '',
+    // Billed to the resident through Resident Charges once Completed (20261201_transportation_billing.sql)
+    billable:         trip?.billable         || false,
     notes:            trip?.notes            || [fromRequest?.needs && `Needs: ${fromRequest.needs}`, fromRequest?.notes].filter(Boolean).join('\n'),
     // Who asked for the trip: typed (phone/paper requests) or copied from an in-app request
     requested_by:      trip?.requested_by      || fromRequest?.requested_by      || null,
@@ -704,6 +706,24 @@ function TripModal({ trip, fromRequest, vehicles, residents, absences = [], defa
               </div>
             </div>
           )}
+
+          {/* Billable ride: becomes a Resident Charges row when the trip is Completed */}
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <label className={`flex items-start gap-2.5 ${readOnly || trip?.billed_at ? '' : 'cursor-pointer'}`}>
+              <input type="checkbox" checked={!!form.billable} disabled={readOnly || !!trip?.billed_at}
+                onChange={e => set('billable', e.target.checked)} className="w-4 h-4 mt-0.5 rounded text-brand-600" />
+              <span>
+                <span className="block text-sm font-medium text-slate-700 dark:text-slate-200">Bill the resident for this ride</span>
+                <span className="block text-xs text-slate-400 mt-0.5">
+                  {trip?.billed_at
+                    ? `Billed ${new Date(trip.billed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} through Resident Charges.`
+                    : !form.resident_id
+                      ? 'Choose the resident from the list so the charge goes to their account.'
+                      : 'When the trip is marked Completed it goes to Resident Charges, at the flat or per-mile rate set there. Per mile uses the odometer readings below.'}
+                </span>
+              </span>
+            </label>
+          </div>
 
           {/* Actuals / Trip Log */}
           {(showActuals || !isNew) && (
@@ -1157,6 +1177,11 @@ export default function Transportation() {
                         {t.mileage_start && t.mileage_end && (
                           <div className="text-xs text-green-600 mt-1 font-medium">
                             {t.mileage_end - t.mileage_start} miles
+                          </div>
+                        )}
+                        {t.billable && (
+                          <div className={`text-xs mt-1 font-medium ${t.billed_at ? 'text-green-600' : 'text-amber-600'}`}>
+                            {t.billed_at ? '$ Billed' : '$ Billable ride'}
                           </div>
                         )}
                         {t.notes && <div className="text-xs text-slate-400 italic mt-1">{t.notes}</div>}
