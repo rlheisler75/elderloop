@@ -43,6 +43,62 @@ function exportRows(charges, numbers) {
       Number(c.quantity), Number(c.unit_price ?? 0).toFixed(2), Number(c.amount ?? 0).toFixed(2), SOURCES[c.source]?.label || c.source, c.id]),
   ]
 }
+// PointClickCare charge import, matching Maranatha's "PCC Import Template.xls" (Settings sheet +
+// its CreateFlatFile macro, 2026-11-30): one line per charge, no header, CRLF line ends. For each
+// field in order the macro pads the line with spaces up to the field's start column, then appends
+// the formatted value; it never pads after a value, so with the two therapy modifiers empty each
+// line ends at column 239. Quantity is Format "00000000" (negative "0000000", which VBA writes as
+// "-" + 7 digits) and Unit Price "00000.00" (negative "-" + "0000.00"); date MM/dd/yyyy.
+// Values are cut to their field width so a long code can't push later fields out of place.
+// A quantity that isn't a whole number (e.g. 1.5 hours) goes as quantity 1 at the full amount, so
+// the total is exact (the macro would round the quantity instead).
+const PCC_FIELDS = [
+  { key: 'patient', start: 38,  end: 52 },
+  { key: 'code',    start: 86,  end: 100 },
+  { key: 'qty',     start: 131, end: 138 },
+  { key: 'price',   start: 139, end: 146 },
+  { key: 'date',    start: 165, end: 174 },
+  { key: 'mod1',    start: 238, end: 239 },   // Therapy Modifier #1 (unused)
+  { key: 'mod2',    start: 240, end: 241 },   // Therapy Modifier #2 (unused)
+]
+const vbNum = (n, digits, decimals) => {
+  const body = Math.abs(n).toFixed(decimals).padStart(digits + (decimals ? decimals + 1 : 0), '0')
+  return n < 0 ? '-' + body.slice(1) : body   // negative section has one digit fewer + the minus sign
+}
+export function pccFile(charges, numbers) {
+  return charges.map(c => {
+    const q = Number(c.quantity)
+    const whole = Number.isInteger(q) && q !== 0
+    const qty = whole ? q : 1
+    const price = whole ? Number(c.unit_price ?? 0) : Number(c.amount ?? 0)
+    const vals = {
+      patient: numbers[c.resident_id] || '',
+      code: c.charge_code || '',
+      qty: vbNum(qty, 8, 0),
+      price: vbNum(price, 5, 2),
+      date: usDate(c.service_date),
+      mod1: '', mod2: '',
+    }
+    let row = ''
+    for (const fld of PCC_FIELDS) {
+      if (row.length < fld.start - 1) row += ' '.repeat(fld.start - 1 - row.length)
+      row += String(vals[fld.key]).slice(0, fld.end - fld.start + 1)
+    }
+    return row
+  }).join('\r\n') + '\r\n'
+}
+function downloadText(name, text) {
+  const blob = new Blob([text], { type: 'text/plain' })
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
+// Saves an export in the chosen format: 'pcc' (PointClickCare import .txt) or 'csv'.
+function saveExport(format, base, charges, numbers) {
+  if (format === 'csv') download(`${base}.csv`, exportRows(charges, numbers))
+  else downloadText(`${base}-pointclickcare.txt`, pccFile(charges, numbers))
+}
+const FORMATS = [{ key: 'pcc', label: 'PointClickCare import file' }, { key: 'csv', label: 'Spreadsheet (CSV)' }]
+
 function parseCSV(text) {
   const rows = []; let row = [], cell = '', q = false
   for (let i = 0; i < text.length; i++) {
@@ -227,6 +283,7 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
   const [open, setOpen] = useState(null) // charge | 'new'
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
+  const [format, setFormat] = useState('pcc')
   const numbers = useMemo(() => Object.fromEntries(residents.map(r => [r.id, r.resident_number])), [residents])
 
   const list = charges.filter(c =>
@@ -238,16 +295,21 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
   const total = chosen.reduce((t, c) => t + Number(c.amount || 0), 0)
   const unpriced = list.filter(c => c.status === 'pending' && c.amount == null).length
   const noNumber = chosen.filter(c => !numbers[c.resident_id]).length
+  const noCode = chosen.filter(c => !c.charge_code).length
   const toggle = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   async function exportSelected() {
     if (!chosen.length) return
+    if (format === 'pcc' && (noNumber || noCode)) {
+      setMsg({ ok: false, text: `PointClickCare needs a billing ID and a charge code on every line. ${noNumber ? `${noNumber} selected charge${noNumber === 1 ? ' is' : 's are'} for residents with no billing ID (Resident Numbers tab). ` : ''}${noCode ? `${noCode} ${noCode === 1 ? 'has' : 'have'} no charge code (Price List, or open the charge).` : ''}` })
+      return
+    }
     if (noNumber && !confirm(`${noNumber} of the selected charges are for residents with no resident number. Export anyway?`)) return
     setBusy(true); setMsg(null)
     const { data: batchId, error } = await supabase.rpc('billing_export', { p_ids: chosen.map(c => c.id), p_note: null })
     if (error) { setBusy(false); setMsg({ ok: false, text: error.message }); return }
     const { data: batch } = await supabase.from('charge_batches').select('batch_no').eq('id', batchId).single()
-    download(`resident-charges-export-${batch?.batch_no ?? ''}-${iso(new Date())}.csv`, exportRows(chosen, numbers))
+    saveExport(format, `resident-charges-export-${batch?.batch_no ?? ''}-${iso(new Date())}`, chosen, numbers)
     setBusy(false); setSel(new Set())
     setMsg({ ok: true, text: `Export #${batch?.batch_no} downloaded: ${chosen.length} charges, ${money(total)}. They're marked billed.` })
     reload()
@@ -290,6 +352,9 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
           </label>
           <span className="text-slate-500">{chosen.length} selected · {money(total)}</span>
           <div className="flex-1" />
+          <select value={format} onChange={e => setFormat(e.target.value)} className="px-2 py-1.5 border border-slate-200 rounded-lg text-sm bg-white dark:bg-slate-800 dark:border-slate-700">
+            {FORMATS.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
+          </select>
           <button onClick={exportSelected} disabled={!chosen.length || busy}
             className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white rounded-lg font-medium">
             <Download size={15} /> {busy ? 'Exporting…' : 'Export & mark billed'}
@@ -347,11 +412,11 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
 function ExportsTab({ batches, residents, perms, reload }) {
   const numbers = useMemo(() => Object.fromEntries(residents.map(r => [r.id, r.resident_number])), [residents])
   const [busy, setBusy] = useState(null)
-  async function again(b) {
+  async function again(b, format) {
     setBusy(b.id)
     const { data } = await supabase.from('resident_charges').select('*').eq('batch_id', b.id).order('resident_name').order('service_date')
     setBusy(null)
-    download(`resident-charges-export-${b.batch_no}-${b.created_at.slice(0, 10)}.csv`, exportRows(data || [], numbers))
+    saveExport(format, `resident-charges-export-${b.batch_no}-${b.created_at.slice(0, 10)}`, data || [], numbers)
   }
   async function reopen(b) {
     if (!confirm(`Reopen export #${b.batch_no}? Its ${b.charge_count} charges go back to Not billed so they can be fixed and exported again. Only do this if the file was not posted in PointClickCare.`)) return
@@ -379,7 +444,8 @@ function ExportsTab({ batches, residents, perms, reload }) {
               <td className="px-3 py-2 text-right font-semibold">{money(b.total)}</td>
               <td className="px-3 py-2 text-right whitespace-nowrap">
                 {!b.reopened_at && <>
-                  <button onClick={() => again(b)} disabled={busy === b.id} className="p-1.5 text-slate-400 hover:text-brand-600" title="Download again"><Download size={15} /></button>
+                  <button onClick={() => again(b, 'pcc')} disabled={busy === b.id} className="px-2 py-1 text-xs text-slate-500 hover:text-brand-600" title="Download the PointClickCare import file again">PointClickCare file</button>
+                  <button onClick={() => again(b, 'csv')} disabled={busy === b.id} className="px-2 py-1 text-xs text-slate-500 hover:text-brand-600" title="Download as a spreadsheet">CSV</button>
                   {perms.approve && <button onClick={() => reopen(b)} disabled={busy === b.id} className="p-1.5 text-slate-400 hover:text-red-600" title="Reopen"><RotateCcw size={15} /></button>}
                 </>}
               </td>
@@ -407,7 +473,7 @@ function PriceListTab({ items, canEdit, reload }) {
   async function save(r) {
     setSaving(r.id); setError('')
     const { error: err } = await supabase.from('charge_items').update({
-      label: r.label.trim(), charge_code: r.charge_code?.trim() || null, unit: r.unit,
+      label: r.label.trim(), charge_code: r.charge_code?.trim() || null, unit: r.unit, rounding: r.rounding || 'exact',
       price: r.price === '' || r.price == null ? null : Number(r.price), is_active: r.is_active, updated_at: new Date().toISOString(),
     }).eq('id', r.id)
     setSaving(null)
@@ -439,6 +505,17 @@ function PriceListTab({ items, canEdit, reload }) {
                 </select></div>
             </> : <div className="col-span-2 text-xs text-slate-400 pb-2">Priced per item in Central Supply</div>}
           </div>
+          {r.source === 'il_cleaning' && r.unit === 'hour' && (
+            <div className="mt-3 max-w-xs">
+              <label className={label}>Hours billed</label>
+              <select value={r.rounding || 'exact'} disabled={!canEdit} onChange={e => set(r.id, 'rounding', e.target.value)} className={input}>
+                <option value="exact">Exact hours (1.5 hours = 1.5)</option>
+                <option value="up">Round up to the next hour (1.5 = 2)</option>
+                <option value="down">Round down (1.5 = 1, never less than 1)</option>
+                <option value="nearest">Nearest hour (1.25 = 1, 1.5 = 2)</option>
+              </select>
+            </div>
+          )}
           {canEdit && (
             <div className="flex items-center justify-between mt-3">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={r.is_active} onChange={e => set(r.id, 'is_active', e.target.checked)} /> In use</label>
@@ -509,7 +586,7 @@ function NumbersTab({ residents, canEdit, reload }) {
     <div className="space-y-4">
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4">
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          The resident number from PointClickCare goes on every exported charge. <strong>{missing}</strong> of {active.length} active residents don't have one yet.
+          The billing ID from PointClickCare (the ID column on the business office sheets, e.g. 932) goes on every exported charge. <strong>{missing}</strong> of {active.length} active residents don't have one yet.
         </p>
         {canEdit && (
           <label className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg cursor-pointer">
