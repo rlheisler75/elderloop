@@ -6,14 +6,16 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Receipt, Download, X, Plus, Search, Upload, AlertTriangle, CheckCircle2, RotateCcw, Hash, Tag } from 'lucide-react'
+import { Receipt, Download, X, Plus, Search, Upload, AlertTriangle, CheckCircle2, RotateCcw, Hash, Tag, Gauge } from 'lucide-react'
 import { parseDay } from '../../lib/dates'
+import MeterMoves from './MeterMoves'
 
 export const SOURCES = {
   il_cleaning:    { label: 'IL housekeeping', cls: 'bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300' },
   il_late_cancel: { label: 'Late cancel',     cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' },
   supply:         { label: 'Central Supply',  cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' },
   transportation: { label: 'Transportation',  cls: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300' },
+  meter:          { label: 'Utility meter',   cls: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' },
   manual:         { label: 'Added by hand',   cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
 }
 const STATUS = {
@@ -470,12 +472,13 @@ function PriceListTab({ items, canEdit, reload }) {
     il_late_cancel: 'A resident or family cancelled a booked visit less than 24 hours ahead. Leave blank or turn off if you don\'t charge for it.',
     supply: 'Central Supply items issued to a resident. The price comes from each item\'s sale price; set the charge code here.',
     transportation: 'Rides marked "Bill the resident" on the trip, once Completed. Per mile uses the trip\'s odometer readings.',
+    meter: 'Each meter reading, split by move-in and move-out dates (Meter Moves tab). Leave the price blank to use the rate on the reading.',
     manual: 'A preset for charges added by hand.',
   }
   async function save(r) {
     setSaving(r.id); setError('')
     const { error: err } = await supabase.from('charge_items').update({
-      label: r.label.trim(), charge_code: r.charge_code?.trim() || null, unit: r.unit, rounding: r.rounding || 'exact',
+      label: r.label.trim(), charge_code: r.charge_code?.trim() || null, unit: r.unit, rounding: r.rounding || 'exact', bill_from: r.bill_from || null,
       price: r.price === '' || r.price == null ? null : Number(r.price), is_active: r.is_active, updated_at: new Date().toISOString(),
     }).eq('id', r.id)
     setSaving(null)
@@ -499,15 +502,23 @@ function PriceListTab({ items, canEdit, reload }) {
             <div className="col-span-2"><label className={label}>Name on the charge</label><input value={r.label} disabled={!canEdit} onChange={e => set(r.id, 'label', e.target.value)} className={input} /></div>
             <div><label className={label}>Charge code</label><input value={r.charge_code || ''} disabled={!canEdit} onChange={e => set(r.id, 'charge_code', e.target.value)} className={input} /></div>
             {r.source !== 'supply' ? <>
-              <div><label className={label}>Price</label><input type="number" step="0.01" min="0" value={r.price ?? ''} disabled={!canEdit} onChange={e => set(r.id, 'price', e.target.value)} className={input} placeholder="Not set" /></div>
+              <div><label className={label}>Price</label><input type="number" step="0.01" min="0" value={r.price ?? ''} disabled={!canEdit} onChange={e => set(r.id, 'price', e.target.value)} className={input} placeholder={r.source === 'meter' ? 'Rate on the reading' : 'Not set'} /></div>
               <div><label className={label}>Per</label>
                 <select value={r.unit} disabled={!canEdit || r.source === 'il_late_cancel'} onChange={e => set(r.id, 'unit', e.target.value)} className={input}>
                   {r.source === 'il_cleaning' && <><option value="hour">Hour</option><option value="visit">Visit</option></>}
                   {r.source === 'transportation' && <><option value="trip">Flat rate per trip</option><option value="mile">Per mile</option></>}
-                  {!['il_cleaning', 'transportation'].includes(r.source) && <option value="each">Each</option>}
+                  {r.source === 'meter' && <option value="usage">Per unit used (kWh)</option>}
+                  {!['il_cleaning', 'transportation', 'meter'].includes(r.source) && <option value="each">Each</option>}
                 </select></div>
             </> : <div className="col-span-2 text-xs text-slate-400 pb-2">Priced per item in Central Supply</div>}
           </div>
+          {r.source === 'meter' && (
+            <div className="mt-3 max-w-xs">
+              <label className={label}>Bill readings taken on or after</label>
+              <input type="date" value={r.bill_from || ''} disabled={!canEdit} onChange={e => set(r.id, 'bill_from', e.target.value)} className={input} />
+              <p className="text-xs text-slate-400 mt-1">Earlier readings were billed another way and never become charges.</p>
+            </div>
+          )}
           {r.source === 'il_cleaning' && r.unit === 'hour' && (
             <div className="mt-3 max-w-xs">
               <label className={label}>Hours billed</label>
@@ -693,6 +704,7 @@ export default function ResidentCharges() {
     { key: 'exports', label: 'Exports', icon: Download },
     { key: 'prices',  label: 'Price List', icon: Tag },
     { key: 'numbers', label: 'Resident Numbers', icon: Hash },
+    ...(items.some(i => i.source === 'meter') ? [{ key: 'moves', label: 'Meter Moves', icon: Gauge }] : []),
   ]
   return (
     <div className="max-w-6xl mx-auto">
@@ -721,6 +733,7 @@ export default function ResidentCharges() {
         {tab === 'exports' && <ExportsTab batches={batches} residents={residents} perms={perms} reload={load} />}
         {tab === 'prices'  && <PriceListTab items={items} canEdit={perms.settings} reload={load} />}
         {tab === 'numbers' && <NumbersTab residents={residents} canEdit={perms.settings || isAdmin} reload={load} />}
+        {tab === 'moves'   && <MeterMoves residents={residents} canEdit={perms.settings || perms.edit || isAdmin} onChanged={load} />}
       </>}
     </div>
   )
