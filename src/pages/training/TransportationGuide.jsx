@@ -10,6 +10,7 @@ const NAV = [
   { id: 'sheet',      num: '05', label: 'Trip Sheet' },
   { id: 'requests',   num: '06', label: 'Ride Requests' },
   { id: 'driversout', num: '07', label: 'Drivers Out' },
+  { id: 'billing',    num: '08', label: 'Billable rides' },
 ]
 
 export default function TransportationGuide() {
@@ -123,6 +124,17 @@ export default function TransportationGuide() {
             <Tip>Only the Transportation Manager, an Org Admin, or a super admin can add or remove a Driver Out notice; everyone else on staff can see them. Residents and families never see them in their portals. Keep the note practical; don’t include medical or personal reasons for the time off.</Tip>
           </SectionBlock>
 
+          <SectionBlock id="billing" num="08" title="Billable rides"
+            dek="Some rides are billed to the resident. Tick the box when you schedule the trip, and the business office takes it from there.">
+            <Frame src={SHOT('trip-billable.png')} alt="Bill the resident checkbox on the trip form" caption="The Bill the resident for this ride box at the bottom of the trip form" />
+            <Steps items={[
+              { k: 1, text: <>Pick the resident from the list (the charge goes to their account), then tick <b className="text-slate-900">Bill the resident for this ride</b>.</> },
+              { k: 2, text: <>After the ride, set the status to <b className="text-slate-900">Completed</b>. If your community bills per mile, enter the <b className="text-slate-900">Mileage Start</b> and <b className="text-slate-900">Mileage End</b> odometer readings in the Trip Log.</> },
+              { k: 3, text: <>The ride goes to <a href="/training/resident-charges" className="text-brand-700 font-semibold hover:underline">Resident Charges</a> at the flat or per-mile rate the business office set. The trip card shows <b className="text-slate-900">$ Billable ride</b>, then <b className="text-slate-900">$ Billed</b> once it's been billed, and the box locks.</> },
+            ]} />
+            <Tip>Untick the box or change the status before it's billed and the charge comes off automatically. A ride cancelled or marked No Show is never charged.</Tip>
+          </SectionBlock>
+
           <QuickRefTable rows={[
             ['See every trip for a month at a glance', 'Month View'],
             ['See this week’s trips day by day', 'Work Week or Week'],
@@ -133,6 +145,7 @@ export default function TransportationGuide() {
             ['Log actual pickup/return time and mileage', 'Open trip → Status → In Progress/Completed'],
             ['Find a specific past or future trip', 'All Trips → search'],
             ['Print a driver roster for the day', 'Day View → Trip Sheet → Print Sheet'],
+            ['Bill the resident for a ride', 'Schedule Trip → Bill the resident for this ride'],
           ]} />
 
           <GuideFooter label="Transportation Module" />

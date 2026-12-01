@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTrainingHome } from './TrainingComponents'
-import { Sparkles, HeartHandshake, ArrowRight, UtensilsCrossed, Stethoscope, Wrench, SprayCan, CalendarDays, Church, Megaphone, MessageSquare, Car, Building2, Package, ShieldCheck, Gauge, Laptop, Contact, Heart, AlertTriangle, CalendarClock, Users, Clock, ClipboardList, KeyRound, Settings, Wallet, Smartphone, ListChecks, HelpCircle, GraduationCap } from 'lucide-react'
+import { Sparkles, HeartHandshake, ArrowRight, UtensilsCrossed, Stethoscope, Wrench, SprayCan, CalendarDays, Church, Megaphone, MessageSquare, Car, Building2, Package, ShieldCheck, Gauge, Laptop, Contact, Heart, AlertTriangle, CalendarClock, Users, Clock, ClipboardList, KeyRound, Settings, Wallet, Smartphone, ListChecks, HelpCircle, GraduationCap, Receipt } from 'lucide-react'
 
 const GUIDES = [
   {
@@ -53,6 +53,13 @@ const GUIDES = [
     tag: '5 sections',
   },
   {
+    to: '/training/resident-charges',
+    icon: Receipt,
+    title: 'Resident Charges (Billing)',
+    desc: 'For the business office: how charges arrive from Housekeeping, Central Supply and Transportation, the price list and charge codes, billing IDs from PointClickCare, reviewing and voiding charges, and exporting the PointClickCare upload file.',
+    tag: '6 sections',
+  },
+  {
     to: '/training/budgets',
     icon: Wallet,
     title: 'Budgets',
@@ -98,8 +105,8 @@ const GUIDES = [
     to: '/training/housekeeping',
     icon: SprayCan,
     title: 'Housekeeping',
-    desc: 'LTC room and common-area inspection checklists, booking, completing, and billing independent living cleaning requests (including ones from the portals), and logging linen loss.',
-    tag: '3 sections',
+    desc: 'LTC room and common-area inspection checklists, independent living cleanings (one-off and recurring schedules, week and month calendars, requests and cancellations from the portals), and logging linen loss.',
+    tag: '6 sections',
   },
   {
     to: '/training/activities',
@@ -140,8 +147,8 @@ const GUIDES = [
     to: '/training/transportation',
     icon: Car,
     title: 'Transportation',
-    desc: 'Medical transport scheduling by month or day, ride requests from Nursing and IL residents, the trip log for actual times and mileage, and printing a daily driver trip sheet.',
-    tag: '6 sections',
+    desc: 'Medical transport scheduling by month or day, ride requests from Nursing and IL residents, the trip log for actual times and mileage, a daily driver trip sheet, drivers out, and billable rides.',
+    tag: '8 sections',
   },
   {
     to: '/training/property-management',
@@ -189,8 +196,8 @@ const GUIDES = [
     to: '/training/portal',
     icon: Smartphone,
     title: 'Family & Resident Portal',
-    desc: 'Written for families and IL residents: signing in, updates and messages, maintenance and meal requests, activities and chapel, requesting a ride, text messages, and privacy.',
-    tag: '6 sections',
+    desc: 'Written for families and IL residents: signing in, updates and messages, maintenance and meal requests, activities and chapel, requesting a ride, housekeeping schedules and cancelling, text messages, and privacy.',
+    tag: '7 sections',
   },
   {
     to: '/training/family',

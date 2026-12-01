@@ -4,8 +4,11 @@ const SHOT = (name) => `/training/housekeeping/${name}`
 
 const NAV = [
   { id: 'ltc', num: '01', label: 'LTC Inspections' },
-  { id: 'il',  num: '02', label: 'Independent Living' },
-  { id: 'linen', num: '03', label: 'Linen' },
+  { id: 'il',  num: '02', label: 'Independent Living visits' },
+  { id: 'recurring', num: '03', label: 'Recurring cleanings' },
+  { id: 'calendar', num: '04', label: 'Week & Month' },
+  { id: 'portal', num: '05', label: 'Residents & families' },
+  { id: 'linen', num: '06', label: 'Linen' },
 ]
 
 export default function HousekeepingGuide() {
@@ -15,7 +18,7 @@ export default function HousekeepingGuide() {
       <GuideMasthead
         eyebrow="ElderLoop Staff Training"
         title="Housekeeping"
-        dek="A working guide to the Housekeeping module — routine room and common-area inspections, booking, completing, and billing independent living cleaning requests, and tracking linen loss."
+        dek="A working guide to the Housekeeping module — routine room and common-area inspections, independent living cleanings (one-off and recurring, with week and month calendars), and tracking linen loss."
         chips={['For: Housekeeping staff, Supervisors, Managers', 'Where: Sidebar → Housekeeping', '3 tabs']}
       />
 
@@ -39,24 +42,58 @@ export default function HousekeepingGuide() {
             <Tip>Housekeepers record and edit their own inspections. Supervisors can correct anyone's. Only the Housekeeping Manager sets up areas and checklists or deletes an inspection.</Tip>
           </SectionBlock>
 
-          <SectionBlock id="il" num="02" title="Independent Living"
-            dek="Cleaning requests from independent-living residents — from the initial ask through booking, completion, and billing — with a printable receipt at the end.">
+          <SectionBlock id="il" num="02" title="Independent Living visits"
+            dek="One-off cleaning requests from independent-living residents, from the first ask through booking and completion, with a printable receipt at the end. Housekeeping → Independent Living → All Requests.">
             <Frame src={SHOT('il-requests.png')} alt="Independent Living requests list" caption="Pending, Booked, and Unbilled counts at a glance" />
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">How to use it</h3>
             <Steps items={[
-              { k: 1, text: <>Click <b className="text-slate-900">New Request</b> and take down the resident's name, unit, phone, and what they're asking for.</> },
+              { k: 1, text: <>Click <b className="text-slate-900">New Request</b> and search for the resident. Picking them fills in their address and phone. Choose the <b className="text-slate-900">Housekeeper</b> if you know who will go.</> },
               { k: 2, text: <>Move status from <b className="text-slate-900">Pending</b> to <b className="text-slate-900">Booked</b> once you've scheduled it — a Booking Details panel appears for the date, time, and estimated hours.</> },
               { k: 3, text: <>Move to <b className="text-slate-900">Completed</b> after the job is done — a Completion Report panel appears for actual hours worked, services performed, and completion notes.</> },
-              { k: 4, text: <>Check <b className="text-slate-900">Marked as billed</b> once invoiced — until then, a completed job shows an orange <b className="text-slate-900">Unbilled</b> tag so nothing falls through the cracks.</> },
+              { k: 4, text: <>That's it for billing: a completed visit goes to <a href="/training/resident-charges" className="text-brand-700 font-semibold hover:underline">Resident Charges</a> on its own, using the actual hours. The business office bills it from there, and the visit then shows as billed here.</> },
             ]} />
-            <Frame src={SHOT('il-request-modal.png')} alt="Cleaning request form with Completed status selected" caption="Selecting Completed reveals the Completion Report section" />
             <Frame src={SHOT('print-receipt-modal.png')} alt="Cleaning receipt preview" caption="A completed request's printable receipt" />
             <Tip>The print icon only appears once a request is marked Completed — it prints a simple receipt with the resident, date, hours, and services performed, ready to hand over or file.</Tip>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Requests from the portals</h3>
-            <p className="text-[15px] text-slate-700 mb-6">When an IL resident or a family member picks <b className="text-slate-900">Housekeeping</b> on a maintenance request in their portal, it lands here as a Pending request, tagged <b className="text-slate-900">🏠 Resident</b> or <b className="text-slate-900">👨‍👩‍👧 Family</b>. They see its status in their portal as you book and complete it. Marking a visit billed is for Supervisors and above.</p>
           </SectionBlock>
 
-          <SectionBlock id="linen" num="03" title="Linen"
+          <SectionBlock id="recurring" num="03" title="Recurring cleanings"
+            dek="Residents who have their home cleaned on a regular schedule. Set it up once and the visits book themselves about eight weeks ahead.">
+            <Frame src={SHOT('il-recurring.png')} alt="Recurring schedules list" caption="Every regular cleaning, who does it, and when it started" />
+            <Steps items={[
+              { k: 1, text: <>Open <b className="text-slate-900">Independent Living → Recurring</b> and click <b className="text-slate-900">New Schedule</b>.</> },
+              { k: 2, text: <>Search for the resident and pick the <b className="text-slate-900">Housekeeper</b>.</> },
+              { k: 3, text: <>Choose how it <b className="text-slate-900">Repeats</b>: daily (Monday to Friday), weekly, twice a week, every 2 weeks, twice a month, monthly, or yearly. Then pick the day or days, and for monthly patterns which week (1st, 2nd, 3rd, 4th or Last).</> },
+              { k: 4, text: <>Set the time, estimated hours, start date, an optional end date, and notes that should go on every visit. The summary at the bottom reads the schedule back to you, for example <i>Every Tuesday and Thursday at 10:30 AM</i>.</> },
+              { k: 5, text: <>Click <b className="text-slate-900">Create Schedule</b>. The visits appear on the Week and Month views right away.</> },
+            ]} />
+            <Frame src={SHOT('il-schedule-modal.png')} alt="Recurring cleaning form" caption="A twice-a-week schedule for one resident" narrow />
+            <Tip>Editing a schedule replaces the upcoming visits that are still only booked; visits already done, started or cancelled stay as they are. <b className="text-slate-900">Pause</b> stops a schedule and removes its upcoming booked visits; <b className="text-slate-900">Resume</b> books them again. Holidays aren't skipped automatically, so skip those visits by hand.</Tip>
+          </SectionBlock>
+
+          <SectionBlock id="calendar" num="04" title="Week & Month"
+            dek="See who's going where. Week is the day-by-day list a housekeeper works from; Month is the whole calendar.">
+            <Frame src={SHOT('il-week.png')} alt="Week view" caption="The week's visits by day, with the housekeeper, hours and notes" />
+            <Steps items={[
+              { k: '•', text: <><b className="text-slate-900">Week</b> opens on your own visits if you're a housekeeper. Use the list at the top right to see <b className="text-slate-900">Everyone</b>, <b className="text-slate-900">Unassigned</b>, or one housekeeper, and the arrows to move between weeks.</> },
+              { k: '•', text: <>Click a visit to open it and mark it Completed with the actual hours. The <b className="text-slate-900">⊘</b> button skips just that visit (it shows as Cancelled); the rest of the schedule stays the same.</> },
+              { k: '•', text: <><b className="text-slate-900">Print</b> gives a sheet for the week, with a Done column to tick off.</> },
+              { k: '•', text: <><b className="text-slate-900">Month</b> shows every visit on a calendar with the month's visit count and hours. Click a visit to open it, or a day to jump to that week. A ⚠ marks a visit the resident or family cancelled less than 24 hours ahead.</> },
+            ]} />
+            <Frame src={SHOT('il-month.png')} alt="Month view" caption="A whole month of visits; click a day to open that week" />
+          </SectionBlock>
+
+          <SectionBlock id="portal" num="05" title="Residents & families"
+            dek="Independent Living residents and their families have a Housekeeping tab in their portal.">
+            <Frame src={SHOT('portal-housekeeping.png')} alt="Housekeeping tab in the family portal" caption="What a resident or family member sees: the regular schedule and upcoming cleanings" narrow />
+            <Steps items={[
+              { k: '•', text: <>They can <b className="text-slate-900">Request a Cleaning</b>. It arrives in All Requests as Pending, tagged <b className="text-slate-900">🏠 Resident</b> or <b className="text-slate-900">👨‍👩‍👧 Family</b>; book it as usual and it shows as Scheduled in their portal.</> },
+              { k: '•', text: <>They see their regular schedule and upcoming visits, and can <b className="text-slate-900">Cancel</b> one visit. The assigned housekeeper (or, if no one is assigned, the Housekeeping supervisors) gets a bell.</> },
+              { k: '•', text: <>Cancelling a booked visit less than 24 hours ahead is flagged as a <b className="text-slate-900">late cancel</b>: they're warned it may be charged, the visit shows who cancelled and why, and a late-cancel charge goes to Resident Charges for the office to bill or void.</> },
+            ]} />
+            <Tip>Residents and families never see staff notes, hours or billing. They only see the date, time, estimated length and status.</Tip>
+          </SectionBlock>
+
+          <SectionBlock id="linen" num="06" title="Linen"
             dek="Log linen pulled from service so replacement cost is tied to loss. With the Budgets add-on, the tab also shows linen and chemical cost per occupied room day.">
             <Frame src={SHOT('linen.png')} alt="Linen tab" caption="Linen and chemical cost per occupied room day, the loss rate, and a six-month trend" />
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">How to use it</h3>
@@ -75,7 +112,12 @@ export default function HousekeepingGuide() {
             ['Schedule a booked cleaning', 'Open the request → set status to Booked'],
             ['Record hours and services after a job', 'Open the request → set status to Completed'],
             ['Print a receipt for a resident', 'Independent Living → print icon on a completed request'],
-            ['See what still needs to be billed', 'Independent Living → Unbilled stat tile'],
+            ['Set up a regular cleaning', 'Independent Living → Recurring → New Schedule'],
+            ['See this week’s visits', 'Independent Living → Week (My visits or Everyone)'],
+            ['See the whole month', 'Independent Living → Month'],
+            ['Skip one visit of a schedule', 'Week → ⊘ on the visit'],
+            ['Print the week for a housekeeper', 'Week → choose the housekeeper → Print'],
+            ['Bill a completed visit', 'Nothing to do here: it goes to Resident Charges'],
             ['Log torn or lost linen', 'Linen → Log discarded linen'],
             ['See a past inspection in full', 'LTC Inspections → click a row in the Inspection Log'],
           ]} />
