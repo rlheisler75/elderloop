@@ -3,10 +3,13 @@
 // way Maranatha's business office prorated on the meter spreadsheet: the cycle is the days between
 // two readings (not counting either reading day); a move-in counts from the move-in date, a move-out
 // up to the day before it. Vacant days aren't billed. Billed readings never change.
+// Since 20261203_lease_meter_moves.sql each meter is linked to its Property Management home
+// (meters.il_unit_id) and saving a lease there writes the move here (lease_id). A move changed
+// by hand here is marked hand_edited and later lease edits leave it alone.
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Search, X, LogIn, LogOut, Gauge, ChevronDown, ChevronRight, Trash2 } from 'lucide-react'
+import { Search, X, LogIn, LogOut, Gauge, ChevronDown, ChevronRight, Trash2, Home, FileText } from 'lucide-react'
 import { parseDay } from '../../lib/dates'
 
 const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
@@ -121,7 +124,15 @@ function HistoryRow({ o, canEdit, billed, onSaved }) {
   return (
     <div className="py-2">
       <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-center text-sm">
-        <span className="text-slate-700 dark:text-slate-200">{o.resident_name}</span>
+        <span className="text-slate-700 dark:text-slate-200">
+          {o.resident_name}
+          {o.lease_id && (
+            <span title={o.hand_edited ? 'Linked to a lease, but changed here, so lease edits no longer change it' : 'Kept in step with the lease in Property Management'}
+              className="ml-2 inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">
+              <FileText size={10} /> {o.hand_edited ? 'Lease, changed here' : 'From lease'}
+            </span>
+          )}
+        </span>
         <input type="date" value={mi} disabled={!canEdit} onChange={e => setMi(e.target.value)} className="px-2 py-1 border border-slate-200 rounded text-xs dark:bg-slate-800 dark:border-slate-700" title="Moved in (blank = before billing started)" />
         <input type="date" value={mo} disabled={!canEdit} onChange={e => setMo(e.target.value)} className="px-2 py-1 border border-slate-200 rounded text-xs dark:bg-slate-800 dark:border-slate-700" title="Moved out (blank = still lives here)" />
         <span className="flex gap-1">
@@ -144,12 +155,24 @@ export default function MeterMoves({ residents, canEdit, onChanged }) {
   const [onlyMoves, setOnlyMoves] = useState(false)
   const [open, setOpen] = useState(null)
   const [modal, setModal] = useState(null)
+  const [homes, setHomes] = useState([])
+  const [linkErr, setLinkErr] = useState('')
   const today = todayIso()
+  useEffect(() => {
+    if (!canEdit) return
+    supabase.rpc('meter_unit_options').then(({ data }) => setHomes(data || []))
+  }, [canEdit])
+  const homeLabel = h => h ? `${h.unit_number}${h.building ? ' · ' + h.building : ''}` : ''
+  async function linkHome(meterId, unitId) {
+    setLinkErr('')
+    const { error } = await supabase.rpc('meter_link_unit', { p_meter: meterId, p_unit: unitId || null })
+    if (error) setLinkErr(error.message); else refresh()
+  }
 
   const load = useCallback(async () => {
     if (!organization) return
     const [m, o, t, s] = await Promise.all([
-      supabase.from('meters').select('id, organization_id, meter_number, unit, building, resident_name, utility_type_id, is_active')
+      supabase.from('meters').select('id, organization_id, meter_number, unit, building, resident_name, utility_type_id, is_active, il_unit_id')
         .eq('organization_id', organization.id).eq('billing_type', 'revenue').eq('is_active', true).order('unit'),
       supabase.from('meter_occupancies').select('*').eq('organization_id', organization.id).order('move_in', { nullsFirst: true }),
       supabase.from('utility_types').select('id, name, unit').eq('organization_id', organization.id),
@@ -197,7 +220,15 @@ export default function MeterMoves({ residents, canEdit, onChanged }) {
       <p className="text-sm text-slate-500">
         Record when someone moves in or out of a home with a meter. Each reading is split by the days each resident lived there,
         and the days nobody lived there aren't billed. Readings already billed never change.
+        Leases in Property Management fill these in for you: the tenant moves in on the lease start date and out on its move-out date.
       </p>
+      {linkErr && <div className="px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{linkErr}</div>}
+      {canEdit && meters.some(m => !m.il_unit_id) && (
+        <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-amber-800 dark:text-amber-300 text-sm">
+          {meters.filter(m => !m.il_unit_id).length} meter{meters.filter(m => !m.il_unit_id).length === 1 ? ' isn’t' : 's aren’t'} linked to a home in Property Management, so leases can’t update {meters.filter(m => !m.il_unit_id).length === 1 ? 'it' : 'them'}.
+          Open the meter below and pick its home.
+        </div>
+      )}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative flex-1 min-w-[220px]"><Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search address, meter or resident" className={`${input} pl-8`} /></div>
@@ -220,6 +251,7 @@ export default function MeterMoves({ residents, canEdit, onChanged }) {
                   <span>
                     <span className="font-medium text-slate-800 dark:text-slate-100">{m.unit || m.building || 'Meter'}</span>
                     <span className="text-xs text-slate-400 ml-2">{types[m.utility_type_id]?.name} · {m.meter_number}</span>
+                    {canEdit && !m.il_unit_id && <span className="text-[11px] text-amber-600 ml-2">no home linked</span>}
                     <span className="block text-sm text-slate-600 dark:text-slate-300">
                       {cur.length ? cur.map(o => o.resident_name + (o.move_in ? ` (in ${fmt(o.move_in)})` : '') + (o.move_out ? ` (out ${fmt(o.move_out)})` : '')).join(' · ')
                         : <span className="text-amber-600">Vacant</span>}
@@ -239,6 +271,17 @@ export default function MeterMoves({ residents, canEdit, onChanged }) {
               </div>
               {isOpen && (
                 <div className="mt-3 ml-6 pl-3 border-l-2 border-slate-100 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-2 mb-2 text-sm">
+                    <Home size={14} className="text-slate-400" />
+                    <span className="text-slate-500">Home in Property Management:</span>
+                    {canEdit ? (
+                      <select value={m.il_unit_id || ''} onChange={e => linkHome(m.id, e.target.value)}
+                        className="px-2 py-1 border border-slate-200 rounded text-sm dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 max-w-xs">
+                        <option value="">Not linked</option>
+                        {homes.map(h => <option key={h.id} value={h.id}>{homeLabel(h)}</option>)}
+                      </select>
+                    ) : <span className="text-slate-700 dark:text-slate-200">{m.il_unit_id ? 'Linked' : 'Not linked'}</span>}
+                  </div>
                   <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2 text-[11px] uppercase tracking-wide text-slate-400"><span>Resident</span><span>Moved in</span><span>Moved out</span><span /></div>
                   {os.length ? os.map(o => <HistoryRow key={o.id + (o.updated_at || '')} o={o} canEdit={canEdit} billed={billedOcc.has(o.id)} onSaved={refresh} />)
                     : <div className="text-sm text-slate-400 py-2">Nobody recorded for this meter.</div>}

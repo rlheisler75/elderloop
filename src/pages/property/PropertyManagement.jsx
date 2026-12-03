@@ -380,6 +380,7 @@ function LeaseForm({ lease, units, tenants, orgId, onSave, onClose }) {
     const { unit: _u, tenant: _t, ...cols } = form
     const p = { ...cols, organization_id: orgId,
       end_date: form.end_date || null,
+      termination_date: form.status === 'terminated' ? (form.termination_date || null) : null,
       mgmt_signed_by: profile?.id,
     }
     const { error } = lease?.id
@@ -429,6 +430,15 @@ function LeaseForm({ lease, units, tenants, orgId, onSave, onClose }) {
         <Field label="End Date">
           <input className={inputCls} type="date" value={form.end_date} onChange={e=>set('end_date',e.target.value)} />
         </Field>
+        {form.status === 'terminated' && (
+          <Field label="Move-out Date">
+            <input className={inputCls} type="date" value={form.termination_date || ''} onChange={e=>set('termination_date',e.target.value)} />
+          </Field>
+        )}
+        <p className="col-span-2 -mt-2 text-xs text-slate-400">
+          Utility billing follows this lease: the tenant moves in on the start date{form.status === 'terminated' ? ' and out on the move-out date' : ''} for
+          the home's resident-billed meters (Resident Charges → Meter Moves). Drafts don't count.
+        </p>
         <Field label="Monthly Rent" required>
           <input className={inputCls} type="number" value={form.monthly_rent} onChange={e=>set('monthly_rent',e.target.value)} placeholder="$0.00" />
         </Field>
