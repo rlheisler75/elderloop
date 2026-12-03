@@ -21,6 +21,11 @@ export function AuthProvider({ children }) {
   const [superAdmin, setSuperAdmin]   = useState(false)
    const [loading, setLoading]         = useState(true)
   const loadedUserRef = useRef(null) // whose profile is loaded; token refreshes for them skip the reload
+  // Who is on the two-factor screen (MfaGate). Their token refreshes skip the reload too:
+  // reloading unmounted TotpEnroll, which threw away the QR code just scanned and made a
+  // new one, so every code was "invalid" (Linda, Maranatha, 2026-12-03: 9 QR codes in
+  // 8 minutes, each replaced when she switched to her authenticator app and back).
+  const mfaUserRef = useRef(null)
   const [suspended, setSuspended]     = useState(false)
   const [impersonating, setImpersonating] = useState(false)
   const [emergencyUntil, setEmergencyUntil] = useState(null) // NHA Emergency Edit expiry (ISO)
@@ -63,7 +68,7 @@ export function AuthProvider({ children }) {
         // Coming back to the tab refreshes the token (TOKEN_REFRESHED, and supabase-js also
         // re-emits SIGNED_IN on focus). For the person already loaded, don't reload: the
         // loading screen unmounts the page and wipes any form in progress.
-        if (session?.user && session.user.id === loadedUserRef.current
+        if (session?.user && (session.user.id === loadedUserRef.current || session.user.id === mfaUserRef.current)
             && ['TOKEN_REFRESHED', 'SIGNED_IN', 'USER_UPDATED', 'INITIAL_SESSION'].includes(event)) {
           return
         }
@@ -78,6 +83,7 @@ export function AuthProvider({ children }) {
         }
         else {
           loadedUserRef.current = null
+          mfaUserRef.current = null
           setProfile(null); setOrg(null); setOrgModules([]); setMfaStep(null); setMfaStatus(null)
           setSuperAdmin(false); setLoading(false)
         }
@@ -98,11 +104,14 @@ export function AuthProvider({ children }) {
       ])
       setMfaStatus(status || null)
       if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
+        mfaUserRef.current = userId
         setMfaStep('challenge'); setLoading(false); return
       }
       if (status?.required && !status?.enrolled) {
+        mfaUserRef.current = userId
         setMfaStep('enroll'); setLoading(false); return
       }
+      mfaUserRef.current = null
       setMfaStep(null)
     } catch (e) {
       console.error('Two-factor check failed:', e)   // the database still enforces it
