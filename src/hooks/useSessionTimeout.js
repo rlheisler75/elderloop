@@ -40,7 +40,8 @@ export function setIdleLimit(uid, minutes) {
 function limitMs(user) {
   let saved = memLimit
   try { saved = JSON.parse(localStorage.getItem(LIMIT_KEY) || 'null') || memLimit } catch { /* blocked */ }
-  return saved?.uid === user?.id && saved.ms > 0 ? saved.ms : IDLE_TIMEOUT_MS
+  // No one signed in (signage screens, login page) or a limit saved for someone else: the default.
+  return user?.id && saved && saved.uid === user.id && saved.ms > 0 ? saved.ms : IDLE_TIMEOUT_MS
 }
 // "30 minutes", "1 hour", "8 hours"
 export function describeLimit(ms) {

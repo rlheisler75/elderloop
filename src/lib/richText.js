@@ -62,7 +62,10 @@ function cleanStyles(root, { strict = false } = {}) {
 export function sanitizeHtml(html, opts) {
   const frag = DOMPurify.sanitize(html || '', {
     ALLOWED_TAGS: TAGS, ALLOWED_ATTR: ATTRS, RETURN_DOM_FRAGMENT: true,
-    ALLOWED_URI_REGEXP: /^(https?:|mailto:|tel:)/i,
+    // DOMPurify tests EVERY attribute value against this, not just links, so it must
+    // also pass values with no scheme (colspan="2", align="center", size="5", #f59e0b).
+    // Same shape as DOMPurify's default, with only https / http / mailto / tel schemes.
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
   })
   cleanStyles(frag, opts)
   const div = document.createElement('div')
