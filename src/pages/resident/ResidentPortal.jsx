@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { RichBody } from '../../components/RichText'
 import { supabase } from '../../lib/supabase'
 import { RESIDENT_COLS, withResidentDates } from '../../lib/residentPrivate'
 import { useAuth } from '../../context/AuthContext'
@@ -651,7 +652,7 @@ export default function ResidentPortal() {
                         </div>
                       )}
                       <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm mb-1 break-words">{a.title}</div>
-                      <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed whitespace-pre-wrap break-words">{a.body}</p>
+                      <RichBody value={a.body} className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed" />
                       <div className="text-xs text-slate-400 mt-2">
                         {new Date(a.starts_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                       </div>

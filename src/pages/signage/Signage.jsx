@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
+import { RichBody } from '../../components/RichText'
+import { htmlToText } from '../../lib/richText'
 import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
@@ -238,6 +240,7 @@ function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
   const cat  = getCat(slide.category)
   const Icon = cat.icon
   const bg   = slide.bg_custom ? { background: slide.bg_custom } : null
+  const longBody = htmlToText(slide.body || '').length > 160
 
   return (
     <div className={`fixed inset-0 flex flex-col overflow-hidden select-none ${!bg ? `bg-gradient-to-br ${cat.bg}` : ''}`}
@@ -263,44 +266,43 @@ function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
 
       {/* Content */}
       {slide.image_url ? (
-        <div className="flex-1 flex items-center px-12 gap-14 relative z-10">
+        <div className="flex-1 min-h-0 flex items-center px-12 py-8 gap-14 relative z-10">
           <div className="flex-shrink-0 w-2/5 h-full max-h-[70vh] rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 bg-black/20 flex items-center justify-center">
             <img src={slide.image_url} alt={slide.title} className="max-w-full max-h-full object-contain" />
           </div>
-          <div className="flex-1 flex flex-col justify-center">
-            <div className="flex items-center gap-3 mb-6">
+          <div className="flex-1 min-w-0 min-h-0 max-h-full flex flex-col justify-center">
+            <div className="flex items-center gap-3 mb-6 flex-shrink-0">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center"
                 style={{ background: accent + '22', border: `2px solid ${accent}44` }}>
                 <Icon size={24} style={{ color: accent }} />
               </div>
               <div className="text-base tracking-widest uppercase font-sans font-medium" style={{ color: accent }}>{cat.label}</div>
             </div>
-            <h1 className="text-white font-bold leading-tight mb-6"
+            <h1 className="text-white font-bold leading-tight mb-6 flex-shrink-0"
               style={{ fontFamily: '"Playfair Display", serif',
-                fontSize: slide.title.length > 40 ? '2.75rem' : slide.title.length > 25 ? '3.5rem' : '4.5rem' }}>
+                fontSize: (slide.title.length > 40 || longBody) ? '2.75rem' : slide.title.length > 25 ? '3.5rem' : '4.5rem' }}>
               {slide.title}
             </h1>
-            {slide.body && <p className="text-white/70 text-xl leading-relaxed font-sans font-light">{slide.body}</p>}
+            {slide.body && <RichBody key={slide.id} value={slide.body} className="text-white/80 leading-relaxed font-sans font-light" fit fontSize={28} />}
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center px-16 relative z-10">
-          <div className="flex items-center gap-3 mb-8">
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-16 py-8 relative z-10">
+          <div className="flex items-center gap-3 mb-8 flex-shrink-0">
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center"
               style={{ background: accent + '22', border: `2px solid ${accent}44` }}>
               <Icon size={32} style={{ color: accent }} />
             </div>
             <div className="text-xl tracking-widest uppercase font-sans font-medium" style={{ color: accent }}>{cat.label}</div>
           </div>
-          <h1 className="text-white text-center font-bold leading-tight mb-8"
+          <h1 className="text-white text-center font-bold leading-tight mb-8 flex-shrink-0"
             style={{ fontFamily: '"Playfair Display", serif',
-              fontSize: slide.title.length > 40 ? '3.5rem' : slide.title.length > 25 ? '4.5rem' : '6rem' }}>
+              fontSize: (slide.title.length > 40 || longBody) ? '3.5rem' : slide.title.length > 25 ? '4.5rem' : '6rem' }}>
             {slide.title}
           </h1>
           {slide.body && (
-            <p className="text-white/70 text-center text-2xl leading-relaxed max-w-4xl font-sans font-light">
-              {slide.body}
-            </p>
+            <RichBody key={slide.id} value={slide.body} fit fontSize={32}
+              className="text-white/80 text-center leading-relaxed max-w-5xl w-full font-sans font-light" />
           )}
         </div>
       )}

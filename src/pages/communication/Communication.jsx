@@ -1,5 +1,7 @@
 // src/pages/communication/Communication.jsx
 import { useState, useEffect, useRef } from 'react'
+import { RichBody, RichTextEditor } from '../../components/RichText'
+import { htmlToText } from '../../lib/richText'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useTierAccess } from '../../hooks/useTierAccess'
@@ -82,7 +84,7 @@ function AnnouncementCard({ item, canEdit, canDelete, onEdit, onDelete }) {
             </div>
           )}
         </div>
-        {item.body && <p className="text-slate-600 dark:text-slate-300 text-sm mt-1.5 leading-relaxed">{item.body}</p>}
+        {item.body && <RichBody value={item.body} className="text-slate-600 dark:text-slate-300 text-sm mt-1.5 leading-relaxed" />}
         {item.image_url && (
           <img src={item.image_url} alt="" className="mt-3 rounded-xl w-full max-h-48 object-cover border border-slate-100 dark:border-slate-800" />
         )}
@@ -156,7 +158,7 @@ function AnnouncementModal({ item, onClose, onSave }) {
     setSaving(true)
     const payload = {
       title:           form.title.trim(),
-      body:            form.body.trim() || null,
+      body:            htmlToText(form.body).trim() ? form.body.trim() : null,
       category:        form.category,
       pinned:          form.pinned,
       starts_at:       form.starts_at || new Date().toISOString(),
@@ -191,7 +193,7 @@ function AnnouncementModal({ item, onClose, onSave }) {
           {error && <div className="px-4 py-2 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-lg text-red-700 dark:text-red-400 text-sm">{error}</div>}
 
           <AiMessageWriter kind="announcement" audience="board"
-            title={form.title} body={form.body} category={form.category}
+            title={form.title} body={htmlToText(form.body)} category={form.category}
             onApply={({ title, body, category }) => setForm(f => ({ ...f, title, body, category: category || f.category }))} />
 
           {/* Title */}
@@ -222,9 +224,8 @@ function AnnouncementModal({ item, onClose, onSave }) {
           {/* Body */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Message</label>
-            <textarea value={form.body} onChange={e => setField('body', e.target.value)} rows={3}
-              className="w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
-              placeholder="Optional message body..." />
+            <RichTextEditor value={form.body} onChange={v => setField('body', v)}
+              placeholder="Optional message. Line breaks, spacing, bold, lists and sizes show on the screens and portals." />
           </div>
 
           {/* Photo Upload */}
@@ -386,7 +387,7 @@ export default function Communication() {
   const scheduled = announcements.filter(a =>  isScheduled(a))
 
   const applyFilters = (list) => list.filter(a => {
-    const matchSearch = !search || a.title.toLowerCase().includes(search.toLowerCase()) || a.body?.toLowerCase().includes(search.toLowerCase())
+    const matchSearch = !search || a.title.toLowerCase().includes(search.toLowerCase()) || htmlToText(a.body).toLowerCase().includes(search.toLowerCase())
     const matchCat    = filterCat === 'all' || a.category === filterCat
     return matchSearch && matchCat
   })

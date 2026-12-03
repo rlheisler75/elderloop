@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { RichBody } from '../../components/RichText'
 import { createClient } from '@supabase/supabase-js'
 import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
@@ -386,12 +387,12 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
               opacity: 0.18,
             }} />
           )}
-          <div style={{ position: 'relative', zIndex: 1 }}>
+          <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', maxHeight: '100%', minHeight: 0 }}>
             <span style={{ ...styles.tag, background: tag.bg, color: tag.text }}>
               {tag.label}
             </span>
             <h1 style={styles.slideTitle}>{slide?.title}</h1>
-            {slide?.body && <p style={styles.slideBody}>{slide.body}</p>}
+            {slide?.body && <RichBody key={slide.title} value={slide.body} style={styles.slideBody} fit fontSize={18} />}
             {slide?.meta && <p style={styles.slideMeta}>{slide.meta}</p>}
           </div>
           <div style={styles.slideCounter}>
@@ -510,7 +511,7 @@ const styles = {
     textShadow: '0 1px 3px rgba(0,0,0,0.4)',
   },
   slideBody: {
-    fontSize: 16, color: 'rgba(255,255,255,0.65)',
+    alignSelf: 'stretch', color: 'rgba(255,255,255,0.65)',
     lineHeight: 1.65, maxWidth: 680,
   },
   slideMeta: {
