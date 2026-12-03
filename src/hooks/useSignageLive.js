@@ -7,7 +7,7 @@
 // - screens run for weeks, so every 5 minutes it checks for a new deploy and
 //   reloads the page to pick up new code
 import { useEffect, useRef } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabasePublic as supabase } from '../lib/supabasePublic'   // never the saved sign-in
 
 const POLL_MS = 60 * 1000
 const DEPLOY_CHECK_MS = 5 * 60 * 1000

@@ -7,6 +7,7 @@ import SessionTimeoutModal from '../components/SessionTimeoutModal'
 import { tierFor as tierForProfile, NHA_WRITABLE_MODULES, MODULE_DEPARTMENTS } from '../lib/accessTiers'
 import { BUDGET_DEPARTMENT_KEYS } from '../lib/budgets'
 import { resolveAccent, DEFAULT_CELEBRATIONS } from '../lib/appreciationWeeks'
+import { isPublicScreenPath } from '../lib/publicScreens'
 
 const AuthContext = createContext({})
 
@@ -57,7 +58,8 @@ export function AuthProvider({ children }) {
     // before anything loads (HIPAA auto-logoff; see useSessionTimeout).
     checkIdleAtStartup().then(timedOut => {
       if (cancelled) return
-      if (timedOut) navigate('/login?reason=timeout', { replace: true })
+      // A signage / TV screen stays put: the leftover sign-in is gone, the screen never needed it.
+      if (timedOut && !isPublicScreenPath(window.location.pathname)) navigate('/login?reason=timeout', { replace: true })
       supabase.auth.getSession().then(({ data: { session } }) => {
         setUser(session?.user ?? null)
         if (session?.user) checkMfaThenLoad(session.user.id)
@@ -224,7 +226,7 @@ export function AuthProvider({ children }) {
   // ── Session timeout (HIPAA auto-logoff) ───────────────────────
   const { showWarning, timeLeft, limitLabel, extendSession, doLogout } = useSessionTimeout({
     user,
-    onTimeout: () => navigate('/login?reason=timeout'),
+    onTimeout: () => { if (!isPublicScreenPath(window.location.pathname)) navigate('/login?reason=timeout') },
   })
 
   // ── Access tiers (see src/lib/accessTiers.js) ─────────────────────────────
@@ -432,7 +434,7 @@ export function AuthProvider({ children }) {
       {children}
 
       {/* HIPAA session timeout warning modal */}
-      {showWarning && (
+      {showWarning && !isPublicScreenPath(window.location.pathname) && (
         <SessionTimeoutModal
           timeLeft={timeLeft}
           limitLabel={limitLabel}

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabasePublic as supabase } from '../../lib/supabasePublic'   // never the saved sign-in
 import { RichBody } from '../../components/RichText'
 import { htmlToText } from '../../lib/richText'
 import useSignageLive from '../../hooks/useSignageLive'

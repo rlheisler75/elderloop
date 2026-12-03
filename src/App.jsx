@@ -132,6 +132,7 @@ const trainingRoutes = [
 import TV            from './pages/tv/TV'
 import Signage       from './pages/signage/Signage'
 import SignageScreen from './pages/signage/SignageScreen'
+import { isPublicScreenPath } from './lib/publicScreens'
 import FamilyPortal  from './pages/family/FamilyPortal'
 import ResidentPortal from './pages/resident/ResidentPortal'
 import EarlyAccess   from './pages/landing/EarlyAccess'
@@ -255,6 +256,22 @@ export default function App() {
   // MfaGate and the role branches below: each of those replaced it mid-change, so
   // it was rebuilt from scratch, lost "Password Updated" and showed the form again.
   if (pathname === '/reset-password') return <Lazy><ResetPassword /></Lazy>
+
+  // Signage and TV screens are public and never depend on who is signed in on that
+  // browser (Robert, 2026-12-03: "the signage screens should be outside of a sign-in").
+  // Before this, a lobby TV someone had signed in on showed the loading screen, the
+  // two-factor screen or a portal redirect instead of the signage. Their data comes from
+  // lib/supabasePublic.js, which never sends the saved sign-in.
+  if (isPublicScreenPath(pathname)) {
+    return (
+      <Routes>
+        <Route path="/tv/:slug" element={<TV />} />
+        <Route path="/signage"  element={<Signage />} />
+        <Route path="/s/:code"  element={<SignageScreen />} />
+        <Route path="/:code"    element={<SignageScreen />} />
+      </Routes>
+    )
+  }
 
   if (loading) return (
     <div className="flex h-screen items-center justify-center bg-brand-950">

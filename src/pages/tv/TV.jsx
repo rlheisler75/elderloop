@@ -1,15 +1,14 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { RichBody } from '../../components/RichText'
-import { createClient } from '@supabase/supabase-js'
+import { supabasePublic } from '../../lib/supabasePublic'
 import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
 
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-)
+// Shared sign-in-free client (see lib/supabasePublic.js). Its own createClient used to read
+// the browser's saved sign-in too.
+const supabase = supabasePublic
 
 const SLIDE_DURATION = 10000 // 10 seconds per slide
 

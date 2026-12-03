@@ -7,7 +7,7 @@
 // wired the other way round from the labels in SignageScreens.jsx.
 import { useEffect, useState } from 'react'
 import { useParams, Navigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabasePublic as supabase } from '../../lib/supabasePublic'   // never the saved sign-in
 import Signage from './Signage'
 import TV from '../tv/TV'
 
