@@ -49,7 +49,7 @@ export default function ResidentChargesGuide() {
             <Frame src={SHOT('price-list.png')} alt="Price List tab" caption="Each row sets the name, charge code, price and unit for one kind of charge" />
             <Steps items={[
               { k: 1, text: <>Open <B>Resident Charges → Price List</B>.</> },
-              { k: 2, text: <>Enter the <B>Charge code</B> exactly as PointClickCare has it (for example <B>UTE</B> for electric). PointClickCare rejects lines without one.</> },
+              { k: 2, text: <>Enter the <B>Charge code</B> exactly as PointClickCare has it (for example <B>UTE</B> for electric). Codes are your community’s own, so ask your business office for the list. PointClickCare rejects lines without one, and the Price List warns about any row in use that has no code.</> },
               { k: 3, text: <>Set the <B>Price</B> and what it's <B>Per</B>: IL housekeeping per <B>Hour</B> or per <B>Visit</B>; transportation as a <B>Flat rate per trip</B> or <B>Per mile</B> (miles come from the odometer readings on the trip).</> },
               { k: 4, text: <>For hourly housekeeping, pick <B>Hours billed</B>: exact hours, <B>round up to the next hour</B> (1.5 hours bills as 2), round down, or nearest hour.</> },
               { k: 5, text: <>Click <B>Save</B>. Every charge that isn't billed yet picks up the new price and code, unless someone set its price by hand.</> },
@@ -73,7 +73,7 @@ export default function ResidentChargesGuide() {
             dek="Meter readings bill themselves. The only thing to tell ElderLoop is when someone moves in or out of a home with a meter.">
             <Frame src={SHOT('meter-price.png')} alt="Utility meter row on the Price List" caption="The meter row on the Price List: charge code, price and the first readings to bill" />
             <Steps items={[
-              { k: 1, text: <>One-time setup: on <B>Price List</B>, the <B>Utility meter</B> row holds the charge code (<B>UTE</B> for electric). Leave <B>Price</B> blank to use the rate on each reading. <B>Bill readings taken on or after</B> keeps readings already billed another way from ever becoming charges.</> },
+              { k: 1, text: <>One-time setup: on <B>Price List</B>, the <B>Utility meter</B> row holds the charge code (<B>UTE</B> for electric). Leave <B>Price</B> blank to use the rate on each reading. <B>Bill readings taken on or after</B> keeps readings already billed another way from ever becoming charges. If you bill a <B>Minimum charge</B>, enter it there (0 = none), with its own <B>Minimum charge code</B> if it has one: a resident whose usage costs less pays the minimum instead, and a move-in or move-out month gets the same share of the minimum as of the usage.</> },
               { k: 2, text: <>When a resident moves in or out, open <B>Resident Charges → Meter Moves</B>. Every home with a resident-billed meter is listed with who lives there now. Search by address, meter number or name.</> },
               { k: 3, text: <>Someone moved in: click <B>Move in</B> on the home, search for and pick the resident, and enter the <B>Move-in date</B>. If the person who lived there moved out the same day, leave <B>… moved out the same day</B> ticked so both moves are recorded at once. Click <B>Save</B>.</> },
               { k: 4, text: <>Someone moved out and the home is empty: click <B>Move out</B>, pick who moved out, enter the date, and click <B>Save</B>.</> },
@@ -129,6 +129,7 @@ export default function ResidentChargesGuide() {
             ['Set a price or charge code', 'Price List → edit the row → Save'],
             ['Bill IL cleanings by the whole hour', 'Price List → IL housekeeping → Hours billed → Round up'],
             ['Bill rides per mile', 'Price List → Transportation → Per → Per mile'],
+            ['Set a utility minimum charge', 'Price List → the meter row → Minimum charge → Save'],
             ['Record a move-in', 'Meter Moves → the home → Move in'],
             ['Record a move-out (home now empty)', 'Meter Moves → the home → Move out'],
             ['Fix a move date', 'Meter Moves → click the home → change the date → Save'],

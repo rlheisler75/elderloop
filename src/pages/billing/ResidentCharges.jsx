@@ -480,6 +480,7 @@ function PriceListTab({ items, canEdit, reload }) {
     const { error: err } = await supabase.from('charge_items').update({
       label: r.label.trim(), charge_code: r.charge_code?.trim() || null, unit: r.unit, rounding: r.rounding || 'exact', bill_from: r.bill_from || null,
       price: r.price === '' || r.price == null ? null : Number(r.price), is_active: r.is_active, updated_at: new Date().toISOString(),
+      ...(r.source === 'meter' ? { minimum_amount: Number(r.minimum_amount) || 0, minimum_code: r.minimum_code?.trim() || null } : {}),
     }).eq('id', r.id)
     setSaving(null)
     if (err) setError(err.message); else reload()
@@ -491,7 +492,16 @@ function PriceListTab({ items, canEdit, reload }) {
   return (
     <div className="space-y-3">
       {error && <div className="px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{error}</div>}
-      <p className="text-sm text-slate-500">New prices and charge codes fill in every charge that isn't billed yet, unless its price was set by hand.</p>
+      <p className="text-sm text-slate-500">Charge codes are your community's own codes from PointClickCare. New prices and charge codes fill in every charge that isn't billed yet, unless its price was set by hand.</p>
+      {(() => {
+        const missing = items.filter(r => r.is_active && !r.charge_code?.trim())
+        return missing.length > 0 && (
+          <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-amber-800 dark:text-amber-300 text-sm">
+            {missing.length === 1 ? '1 charge in use has' : `${missing.length} charges in use have`} no charge code: {missing.map(r => r.label).join(', ')}.
+            Add a code, or turn off "In use" if you don't bill for it.
+          </div>
+        )
+      })()}
       {rows.map(r => (
         <div key={r.id} className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 ${r.is_active ? '' : 'opacity-60'}`}>
           <div className="flex items-center gap-2 mb-3">
@@ -517,6 +527,18 @@ function PriceListTab({ items, canEdit, reload }) {
               <label className={label}>Bill readings taken on or after</label>
               <input type="date" value={r.bill_from || ''} disabled={!canEdit} onChange={e => set(r.id, 'bill_from', e.target.value)} className={input} />
               <p className="text-xs text-slate-400 mt-1">Earlier readings were billed another way and never become charges.</p>
+            </div>
+          )}
+          {r.source === 'meter' && (
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+              <div><label className={label}>Minimum charge ($)</label>
+                <input type="number" step="0.01" min="0" value={r.minimum_amount ?? 0} disabled={!canEdit} onChange={e => set(r.id, 'minimum_amount', e.target.value)} className={input} /></div>
+              <div><label className={label}>Minimum charge code</label>
+                <input value={r.minimum_code || ''} disabled={!canEdit} onChange={e => set(r.id, 'minimum_code', e.target.value)} className={input} placeholder={r.charge_code || 'Same code'} /></div>
+              <p className="col-span-2 sm:col-span-3 text-xs text-slate-400 pb-2">
+                0 = no minimum. If a resident's usage costs less, they're billed the minimum instead, under this code (blank = the code above).
+                Move-in and move-out months get the same share of the minimum as of the usage.
+              </p>
             </div>
           )}
           {r.source === 'il_cleaning' && r.unit === 'hour' && (
