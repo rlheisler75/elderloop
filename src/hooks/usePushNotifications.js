@@ -11,7 +11,7 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 export function usePushNotifications(profileId) {
-  const [permission, setPermission] = useState(Notification?.permission || 'default')
+  const [permission, setPermission] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'default'))   // iPhone browsers have no Notification at all; ?. doesn't guard an undeclared name
   const [subscribed, setSubscribed] = useState(false)
   const [loading,    setLoading]    = useState(false)
   const [supported,  setSupported]  = useState(false)

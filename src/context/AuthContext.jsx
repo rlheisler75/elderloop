@@ -103,7 +103,12 @@ export function AuthProvider({ children }) {
         supabase.rpc('my_mfa_status'),
       ])
       setMfaStatus(status || null)
-      if (aal?.nextLevel === 'aal2' && aal?.currentLevel !== 'aal2') {
+      // aal.nextLevel comes from the account copy saved in this browser, which still shows
+      // no authenticator when one was added on another device after this sign-in (Linda,
+      // Maranatha, 2026-12-03: set up on a PC, her iPhone then skipped the code screen and
+      // the database hid her profile, so the dashboard loaded forever). The database's
+      // own answer (my_mfa_status.enrolled) counts too.
+      if (aal?.currentLevel !== 'aal2' && (aal?.nextLevel === 'aal2' || status?.enrolled)) {
         mfaUserRef.current = userId
         setMfaStep('challenge'); setLoading(false); return
       }
