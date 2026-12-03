@@ -55,7 +55,7 @@ export default function Login() {
   // is what counts: the sign-in guard's own redirect to /login can land after the
   // timeout redirect and drop ?reason=timeout.
   const [timeoutFlag] = useState(() => {
-    try { return sessionStorage.getItem('elderloop_timed_out') === '1' } catch { return false }
+    try { return sessionStorage.getItem('elderloop_timed_out') || '' } catch { return '' }
   })
   useEffect(() => { try { sessionStorage.removeItem('elderloop_timed_out') } catch { /* blocked */ } }, [])
   const timedOut = timeoutFlag || searchParams.get('reason') === 'timeout'
@@ -159,7 +159,7 @@ export default function Login() {
             {/* Session timeout notice */}
             {timedOut && !error && (
               <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
-                Your session expired after 30 minutes of inactivity. Please sign in again.
+                Your session expired after {timeoutFlag && timeoutFlag !== '1' ? timeoutFlag : '30 minutes'} of inactivity. Please sign in again.
               </div>
             )}
 

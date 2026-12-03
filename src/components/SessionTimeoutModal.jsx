@@ -1,6 +1,6 @@
 import { Clock, LogOut } from 'lucide-react'
 
-export default function SessionTimeoutModal({ timeLeft, onExtend, onLogout }) {
+export default function SessionTimeoutModal({ timeLeft, limitLabel = '30 minutes', onExtend, onLogout }) {
   const minutes   = Math.floor(timeLeft / 60)
   const seconds   = timeLeft % 60
   const formatted = `${minutes}:${String(seconds).padStart(2, '0')}`
@@ -22,7 +22,7 @@ export default function SessionTimeoutModal({ timeLeft, onExtend, onLogout }) {
         <div className="px-6 py-5">
           <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-4">
             For the security of resident information, your session will automatically
-            sign out after 30 minutes of inactivity.
+            sign out after {limitLabel} of inactivity.
           </p>
 
           {/* Countdown */}
@@ -57,7 +57,7 @@ export default function SessionTimeoutModal({ timeLeft, onExtend, onLogout }) {
 
         <div className="px-6 pb-4">
           <p className="text-xs text-slate-400 text-center">
-            HIPAA requires automatic sign-out after 30 minutes of inactivity.
+            Your community sets this time in Admin Panel → Settings.
           </p>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-// HIPAA auto-logoff: sign out after 30 minutes with no activity.
+// HIPAA auto-logoff: sign out after a community-chosen idle time (30 minutes unless set).
 //
 // The idle clock is a saved "last active" time (localStorage, shared by every tab),
 // not a countdown in one tab. A countdown alone never fired when the browser was
@@ -9,9 +9,46 @@ import { supabase } from '../lib/supabase'
 // sign-in came back with a fresh 30 minutes (Robert, 2026-11-26: "its not timeing
 // out the logins"). Now the app checks the saved time when it opens, every second
 // while open, and when the computer wakes or the tab comes back.
-export const IDLE_TIMEOUT_MS   = 30 * 60 * 1000  // 30 minutes
+export const IDLE_TIMEOUT_MS   = 30 * 60 * 1000  // 30 minutes: the default, and the HIPAA default
 const WARNING_BEFORE_MS        =  2 * 60 * 1000  // warn 2 minutes before
 const STAMP_KEY                = 'elderloop_last_activity'
+const LIMIT_KEY                = 'elderloop_idle_limit'   // { uid, ms }: this person's idle time
+
+// Each community picks its idle times (Robert, 2026-12-03: "HIPAA = 30 min, non-HIPAA
+// departments 8 hours"): organizations.session_timeout_phi_min for staff in a department
+// that works with resident health information (session_phi_departments), and
+// session_timeout_other_min for staff whose departments are all outside that list.
+// Org Admins, Administrators, super admins, portal users and staff with no department
+// always get the HIPAA time.
+export const DEFAULT_PHI_DEPARTMENTS = ['nursing', 'dietary', 'administration', 'activities',
+  'social_services', 'hr', 'payroll', 'marketing', 'transportation']
+export function idleMinutesFor({ role, org, departments = [] }) {
+  const phi = org?.session_timeout_phi_min || 30
+  const other = org?.session_timeout_other_min || 30
+  if (!org || role !== 'staff' || !departments.length) return phi
+  const phiDepts = Array.isArray(org.session_phi_departments) ? org.session_phi_departments : DEFAULT_PHI_DEPARTMENTS
+  return departments.some(d => phiDepts.includes(d)) ? phi : other
+}
+
+// Saved once the person's profile loads, so the check when the app reopens (before
+// anything loads) uses their time too.
+let memLimit = null
+export function setIdleLimit(uid, minutes) {
+  memLimit = { uid, ms: minutes * 60 * 1000 }
+  try { localStorage.setItem(LIMIT_KEY, JSON.stringify(memLimit)) } catch { /* blocked */ }
+}
+function limitMs(user) {
+  let saved = memLimit
+  try { saved = JSON.parse(localStorage.getItem(LIMIT_KEY) || 'null') || memLimit } catch { /* blocked */ }
+  return saved?.uid === user?.id && saved.ms > 0 ? saved.ms : IDLE_TIMEOUT_MS
+}
+// "30 minutes", "1 hour", "8 hours"
+export function describeLimit(ms) {
+  const min = Math.round(ms / 60000)
+  if (min % 60) return `${min} minute${min === 1 ? '' : 's'}`
+  const h = min / 60
+  return `${h} hour${h === 1 ? '' : 's'}`
+}
 
 const ACTIVITY_EVENTS = ['mousedown', 'mousemove', 'keydown', 'touchstart', 'wheel', 'click', 'focus']
 
@@ -36,17 +73,17 @@ function lastActivity(user) {
   }
   return saved || Date.parse(user?.last_sign_in_at || '') || 0
 }
-const msLeft = user => IDLE_TIMEOUT_MS - (Date.now() - lastActivity(user))
+const msLeft = user => limitMs(user) - (Date.now() - lastActivity(user))
 
 // Ends only this device's session (the default 'global' also signed the person out on
 // their other devices; see signOut() in AuthContext).
-export async function endIdleSession(note) {
+export async function endIdleSession(note, label = '30 minutes') {
   try {
     await supabase.rpc('log_audit_event', { p_action: 'AUTO_LOGOFF', p_notes: note })
   } catch (_) { /* non-blocking — don't let audit failure block sign-out */ }
   try {
     localStorage.removeItem('elderloop_super_admin_org')
-    sessionStorage.setItem('elderloop_timed_out', '1')   // the login page says why (Login.jsx)
+    sessionStorage.setItem('elderloop_timed_out', label)   // the login page says why (Login.jsx)
   } catch { /* blocked */ }
   await supabase.auth.signOut({ scope: 'local' })
 }
@@ -58,7 +95,8 @@ export function checkIdleAtStartup() {
   startupCheck ??= (async () => {
     const { data: { session } } = await supabase.auth.getSession()
     if (!session?.user || msLeft(session.user) > 0) return false
-    await endIdleSession('Signed out when the app was reopened: no activity for 30 minutes')
+    const label = describeLimit(limitMs(session.user))
+    await endIdleSession(`Signed out when the app was reopened: no activity for ${label}`, label)
     return true
   })().catch(e => { console.error('Idle check failed:', e); return false })
   return startupCheck
@@ -74,12 +112,13 @@ export function useSessionTimeout({ user, onTimeout }) {
   userRef.current = user
   onTimeoutRef.current = onTimeout
 
-  const doLogout = useCallback(async (note = 'Session timed out after 30 minutes of inactivity') => {
+  const doLogout = useCallback(async (note) => {
     if (loggingOutRef.current) return
     loggingOutRef.current = true
     warningRef.current = false
     setTimeLeft(null)
-    try { await endIdleSession(note) }
+    const label = describeLimit(limitMs(userRef.current))
+    try { await endIdleSession(note || `Session timed out after ${label} of inactivity`, label) }
     finally { loggingOutRef.current = false }
     onTimeoutRef.current?.()
   }, [])
@@ -138,6 +177,7 @@ export function useSessionTimeout({ user, onTimeout }) {
   return {
     showWarning: timeLeft != null,
     timeLeft: timeLeft ?? 0,
+    limitLabel: describeLimit(limitMs(user)),
     extendSession,
     doLogout: () => doLogout('Signed out from the session-expiring warning'),
   }

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { PROFILE_COLS, withPrivateField } from '../lib/profilePrivate'
-import { useSessionTimeout, checkIdleAtStartup, markActivity } from '../hooks/useSessionTimeout'
+import { useSessionTimeout, checkIdleAtStartup, markActivity, idleMinutesFor, setIdleLimit } from '../hooks/useSessionTimeout'
 import SessionTimeoutModal from '../components/SessionTimeoutModal'
 import { tierFor as tierForProfile, NHA_WRITABLE_MODULES, MODULE_DEPARTMENTS } from '../lib/accessTiers'
 import { BUDGET_DEPARTMENT_KEYS } from '../lib/budgets'
@@ -164,6 +164,8 @@ export function AuthProvider({ children }) {
       const storedOrgId = isSA ? localStorage.getItem('elderloop_super_admin_org') : null
       const orgIdToLoad = storedOrgId || prof?.organization_id
 
+      // No community (ElderLoop support): the HIPAA idle time.
+      if (prof && !orgIdToLoad) setIdleLimit(userId, idleMinutesFor({ role: prof.role, org: null }))
       if (orgIdToLoad) {
         const [orgRes, modsRes, deptRolesRes, jobPermsRes, thresholdsRes] = await Promise.all([
           supabase.from('organizations').select('*').eq('id', orgIdToLoad).single(),
@@ -189,6 +191,11 @@ export function AuthProvider({ children }) {
         setOrg(org)
         setOrgModules(modsRes.data?.filter(m => m.is_enabled !== false).map(m => m.module_key) || [])
         setDepartmentRoles(deptRolesRes.data || [])
+        // This person's idle sign-out time from the community setting (Admin Panel → Settings).
+        if (prof) {
+          const depts = [...new Set([...(deptRolesRes.data || []).map(d => d.department), prof.department].filter(Boolean))]
+          setIdleLimit(userId, idleMinutesFor({ role: isSA ? 'super_admin' : prof.role, org, departments: depts }))
+        }
         setPermissions(new Set((jobPermsRes.data || []).map(p => `${p.module_key}|${p.action}`)))
         setThresholds(Object.fromEntries((thresholdsRes.data || []).map(t => [t.module_key, t])))
         if (storedOrgId) setImpersonating(true)
@@ -201,7 +208,7 @@ export function AuthProvider({ children }) {
   }
 
   // ── Session timeout (HIPAA auto-logoff) ───────────────────────
-  const { showWarning, timeLeft, extendSession, doLogout } = useSessionTimeout({
+  const { showWarning, timeLeft, limitLabel, extendSession, doLogout } = useSessionTimeout({
     user,
     onTimeout: () => navigate('/login?reason=timeout'),
   })
@@ -414,6 +421,7 @@ export function AuthProvider({ children }) {
       {showWarning && (
         <SessionTimeoutModal
           timeLeft={timeLeft}
+          limitLabel={limitLabel}
           onExtend={extendSession}
           onLogout={doLogout}
         />

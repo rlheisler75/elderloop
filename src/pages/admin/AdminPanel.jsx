@@ -23,6 +23,7 @@ import { CreditCard, Sparkles, Lock, ShieldCheck, ShieldAlert, RotateCcw, PartyP
 import { planAllowsModule, PHI_MODULES } from '../../lib/planModules'
 import { ALL_STATES } from '../../lib/complianceStates'
 import { DepartmentLevelEditor, getOrgDepartments } from '../staff/StaffManagement'
+import { DEFAULT_PHI_DEPARTMENTS } from '../../hooks/useSessionTimeout'
 
 // Account type is only the kind of login. A staff member's job is their department &
 // level (DepartmentLevelEditor); what they can do is their Job Roles (UserAccessPanel).
@@ -814,6 +815,88 @@ function ApprovalThresholds({ org, onSaved }) {
   )
 }
 
+// ── Idle sign-out (organizations.session_timeout_*) ─────────────
+// Robert, 2026-12-03: "make the time out for elderloop selectable for the facility in
+// the settings, maybe HIPAA = 30 min, non-HIPAA departments 8 hours". Staff in a ticked
+// department get the HIPAA time; staff whose departments are all unticked get the other
+// time. Org Admins, the Administrator, portal logins and staff with no department always
+// get the HIPAA time (useSessionTimeout idleMinutesFor). Limits match the check constraints.
+const PHI_CHOICES   = [5, 10, 15, 20, 30, 45, 60]
+const OTHER_CHOICES = [5, 10, 15, 20, 30, 45, 60, 120, 240, 360, 480, 600, 720]
+const minLabel = m => m < 60 ? m + " minutes" : (m / 60) + (m === 60 ? " hour" : " hours")
+function IdleSignOut({ org, onSaved }) {
+  const initDepts = () => Array.isArray(org.session_phi_departments) ? org.session_phi_departments : DEFAULT_PHI_DEPARTMENTS
+  const [phi, setPhi] = useState(org.session_timeout_phi_min ?? 30)
+  const [other, setOther] = useState(org.session_timeout_other_min ?? 30)
+  const [depts, setDepts] = useState(initDepts)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState(null)
+  useEffect(() => {
+    setPhi(org.session_timeout_phi_min ?? 30); setOther(org.session_timeout_other_min ?? 30); setDepts(initDepts())
+  }, [org.id, org.session_timeout_phi_min, org.session_timeout_other_min, JSON.stringify(org.session_phi_departments)]) // eslint-disable-line
+
+  const dirty = phi !== (org.session_timeout_phi_min ?? 30) || other !== (org.session_timeout_other_min ?? 30)
+    || JSON.stringify([...depts].sort()) !== JSON.stringify([...initDepts()].sort())
+  const toggle = k => setDepts(d => d.includes(k) ? d.filter(x => x !== k) : [...d, k])
+  const save = async () => {
+    setSaving(true); setMsg(null)
+    const { error } = await supabase.from("organizations").update({
+      session_timeout_phi_min: phi, session_timeout_other_min: other, session_phi_departments: depts,
+    }).eq("id", org.id)
+    setSaving(false)
+    if (error) { setMsg({ type: "error", text: error.message }); return }
+    setMsg({ type: "success", text: "Saved. Takes effect at each person's next sign-in or page reload." }); onSaved?.()
+  }
+
+  const selCls = "w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6">
+      <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100">Idle Sign-out</h3>
+      <p className="text-sm text-slate-500 mt-1 mb-4">How long ElderLoop waits with no activity before signing someone out.
+        HIPAA expects a short time for anyone who works with resident health information.</p>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="idle-phi" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Health-information departments</label>
+          <select id="idle-phi" value={phi} onChange={e => setPhi(Number(e.target.value))} className={selCls}>
+            {PHI_CHOICES.map(m => <option key={m} value={m}>{minLabel(m)}</option>)}
+          </select>
+          <p className="text-xs text-slate-400 mt-1">Also Org Admins, the Administrator, portal logins and staff with no department.</p>
+        </div>
+        <div>
+          <label htmlFor="idle-other" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">All other departments</label>
+          <select id="idle-other" value={other} onChange={e => setOther(Number(e.target.value))} className={selCls}>
+            {OTHER_CHOICES.map(m => <option key={m} value={m}>{minLabel(m)}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="mt-4">
+        <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Departments that work with resident health information</p>
+        <div className="flex flex-wrap gap-2">
+          {getOrgDepartments(org).map(d => {
+            const on = depts.includes(d.key)
+            return (
+              <button key={d.key} type="button" onClick={() => toggle(d.key)} aria-pressed={on}
+                className={"px-3 py-1.5 rounded-full text-xs font-medium border transition-colors " + (on
+                  ? "bg-brand-600 border-brand-600 text-white"
+                  : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50")}>
+                {d.label}
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-xs text-slate-400 mt-2">Someone in several departments gets the HIPAA time if any of them is ticked.</p>
+      </div>
+      <div className="flex items-center gap-3 mt-4">
+        <button onClick={save} disabled={saving || !dirty}
+          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors">
+          {saving ? "Saving..." : "Save Idle Sign-out"}
+        </button>
+        {msg && <span className={"text-sm " + (msg.type === "error" ? "text-red-600" : "text-green-600")}>{msg.text}</span>}
+      </div>
+    </div>
+  )
+}
+
 // ── Main Admin Panel ───────────────────────────────────────────
 export default function AdminPanel() {
   const { profile, organization, isSuperAdmin, refreshModules, canManagePlatform } = useAuth()
@@ -1106,6 +1189,7 @@ export default function AdminPanel() {
           </div>
 
           <ApprovalThresholds org={selectedOrg} onSaved={fetchAll} />
+          <IdleSignOut org={selectedOrg} onSaved={fetchAll} />
 
           {/* Modules */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6">
