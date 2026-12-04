@@ -70,15 +70,17 @@ export default function ResidentChargesGuide() {
           </SectionBlock>
 
           <SectionBlock id="meters" num="04" title="Electric meters & moves" roleNote="Billing edit or settings"
-            dek="Meter readings bill themselves. The only thing to tell ElderLoop is when someone moves in or out of a home with a meter.">
-            <Frame src={SHOT('meter-price.png')} alt="Utility meter row on the Price List" caption="The meter row on the Price List: charge code, price and the first readings to bill" />
+            dek="Meter readings bill themselves. ElderLoop only needs to know who lived behind each meter, and leases in Property Management tell it most of that on their own.">
+            <Frame src={SHOT('meter-price.png')} alt="Utility meter row on the Price List" caption="The meter row on the Price List: charge code, price, the first readings to bill, and an optional minimum charge" />
             <Steps items={[
               { k: 1, text: <>One-time setup: on <B>Price List</B>, the <B>Utility meter</B> row holds the charge code (<B>UTE</B> for electric). Leave <B>Price</B> blank to use the rate on each reading. <B>Bill readings taken on or after</B> keeps readings already billed another way from ever becoming charges. If you bill a <B>Minimum charge</B>, enter it there (0 = none), with its own <B>Minimum charge code</B> if it has one: a resident whose usage costs less pays the minimum instead, and a move-in or move-out month gets the same share of the minimum as of the usage.</> },
-              { k: 2, text: <>When a resident moves in or out, open <B>Resident Charges → Meter Moves</B>. Every home with a resident-billed meter is listed with who lives there now. Search by address, meter number or name.</> },
-              { k: 3, text: <>Someone moved in: click <B>Move in</B> on the home, search for and pick the resident, and enter the <B>Move-in date</B>. If the person who lived there moved out the same day, leave <B>… moved out the same day</B> ticked so both moves are recorded at once. Click <B>Save</B>.</> },
-              { k: 4, text: <>Someone moved out and the home is empty: click <B>Move out</B>, pick who moved out, enter the date, and click <B>Save</B>.</> },
-              { k: 5, text: <>Click a home to see everyone who has lived there and their dates. Fix a wrong date there and click <B>Save</B>. A blank move-in means they lived there before billing started; a blank move-out means they still live there.</> },
+              { k: 2, text: <>Leases fill in moves for you. Each meter is linked to its home in Property Management, and saving a lease there records the primary tenant moving in on the lease start date. When a lease is set to <B>Terminated</B>, its <B>Move-out Date</B> becomes the move-out. A new lease on the same home ends the previous resident's stay on the new start date. These moves are marked <B>From lease</B> on Meter Moves. Draft leases, and leases where the tenant doesn't pay the electric, don't record a move.</> },
+              { k: 3, text: <>For anything a lease doesn't cover, open <B>Resident Charges → Meter Moves</B>. Every home with a resident-billed meter is listed with who lives there now. Search by address, meter number or name.</> },
+              { k: 4, text: <>Someone moved in: click <B>Move in</B> on the home, search for and pick the resident, and enter the <B>Move-in date</B>. If the person who lived there moved out the same day, leave <B>… moved out the same day</B> ticked so both moves are recorded at once. Click <B>Save</B>.</> },
+              { k: 5, text: <>Someone moved out and the home is empty: click <B>Move out</B>, pick who moved out, enter the date, and click <B>Save</B>.</> },
+              { k: 6, text: <>Click a home to see everyone who has lived there and their dates. Fix a wrong date there and click <B>Save</B>. A blank move-in means they lived there before billing started; a blank move-out means they still live there. A move from a lease that you change here shows <B>Lease, changed here</B>, and later lease edits leave it alone.</> },
             ]} />
+            <Tip>A meter that isn't linked to a home says <B>no home linked</B>, and leases can't update it. Click the home and pick it under <B>Home in Property Management</B>.</Tip>
             <Frame src={SHOT('meter-move-in.png')} alt="Record a move-in window" caption="A move-in, with the old resident's move-out on the same day" narrow />
             <Frame src={SHOT('meter-moves.png')} alt="Meter Moves tab" caption="Meter Moves: each home, who lives there, and the move history" />
             <P>ElderLoop splits each reading the way the business office's spreadsheet did: the days each resident lived there, divided by the days in the billing cycle, rounded to a whole kWh. The cycle is the days between the two readings, not counting either reading day. A move-in counts from the move-in date; a move-out counts up to the day before. Days nobody lived there aren't billed to anyone.</P>
@@ -130,7 +132,9 @@ export default function ResidentChargesGuide() {
             ['Bill IL cleanings by the whole hour', 'Price List → IL housekeeping → Hours billed → Round up'],
             ['Bill rides per mile', 'Price List → Transportation → Per → Per mile'],
             ['Set a utility minimum charge', 'Price List → the meter row → Minimum charge → Save'],
-            ['Record a move-in', 'Meter Moves → the home → Move in'],
+            ['Record a move-in', 'Save the lease in Property Management, or Meter Moves → the home → Move in'],
+            ['Record a move-out from a lease', 'Property Management → lease → Terminated → Move-out Date'],
+            ['Link a meter to its home', 'Meter Moves → click the home → Home in Property Management'],
             ['Record a move-out (home now empty)', 'Meter Moves → the home → Move out'],
             ['Fix a move date', 'Meter Moves → click the home → change the date → Save'],
             ['Load billing IDs from PointClickCare', 'Resident Numbers → Load from a PointClickCare export (CSV)'],

@@ -52,6 +52,7 @@ export default function TwoFactorGuide() {
               { k: 4, text: <>Type the 6-digit code the app now shows for ElderLoop and click <b className="text-slate-900">Turn on</b>. You're done. Settings shows <b className="text-slate-900">On</b>.</> },
             ]} />
             <Tip warn>If the code doesn't match, wait for the next code and try again. Codes only work for about 30 seconds. If it keeps failing, check that your phone's clock is set automatically.</Tip>
+            <Tip>Setting up on the same phone you'll use for the codes? It's fine to switch to the authenticator app and back: the QR code stays the same. If you scanned codes during earlier attempts that didn't finish, delete those old ElderLoop entries from the app and use the newest one. If ElderLoop is already open on another phone or computer when you turn two-factor on, reload it there: it asks for the 6-digit code instead of loading.</Tip>
           </SectionBlock>
 
           <SectionBlock id="daily" num="03" title="Signing in each day"

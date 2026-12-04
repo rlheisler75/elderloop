@@ -64,6 +64,7 @@ export default function PropertyGuide() {
               { k: 4, text: <>Made a posting mistake? Click the <b className="text-slate-900">×</b> next to any ledger entry to void it — voided entries drop out of the balance but stay on record.</> },
             ]} />
             <Tip>Charges (rent, late fees, damage charges) push the balance up; payments, credits, and refunds bring it down — the balance banner turns red when a tenant owes money.</Tip>
+            <Tip>Leases also tell electric billing who lives in each home. When the tenant pays the electric, saving the lease records them moving in on the start date. Setting a lease to <b className="text-slate-900">Terminated</b> with a <b className="text-slate-900">Move-out Date</b> records the move-out. The business office sees these in <b className="text-slate-900">Resident Charges → Meter Moves</b>, so keep start dates and move-out dates accurate. Draft leases don't count.</Tip>
           </SectionBlock>
 
           <SectionBlock id="keys" num="04" title="Keys"
@@ -107,6 +108,7 @@ export default function PropertyGuide() {
             ['Make tenants of all IL residents', 'Tenants tab → Add IL residents'],
             ['Move a new resident in', 'Add Tenant, then New Lease'],
             ['Record a rent payment', 'Leases tab → $ icon → Post Entry'],
+            ['Record a move-out for electric billing', 'Leases tab → edit → Terminated → Move-out Date'],
             ['Issue or return a key', 'Keys tab → Issue Key / checkmark icon'],
             ['Document a move-in or move-out condition', 'Walkthroughs tab → New Walkthrough'],
             ['Send walkthrough repairs to Maintenance', 'Walkthrough card → Create work order'],

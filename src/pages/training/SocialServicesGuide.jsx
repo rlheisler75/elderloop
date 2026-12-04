@@ -69,7 +69,7 @@ export default function SocialServicesGuide() {
               { k: 2, text: <>Write what was discussed or observed in <b className="text-slate-900">Summary</b>. Add duration if useful for your records.</> },
               { k: 3, text: <>Toggle <b className="text-slate-900">Follow-up needed</b> and set a date if something needs a second touch.</> },
             ]} />
-            <Tip><b className="text-slate-900">Also documented in EMR</b> is a manual flag so your team knows a contact is already charted in PointClickCare or MatrixCare, and this entry is just the quick internal log, not a duplicate of the official chart. Once your community is connected to PointClickCare, you can send the note there instead of charting it twice: see <a href="#pcc" className="text-brand-600 underline">Sending to PointClickCare</a> below. ElderLoop turns the flag on for you when PointClickCare accepts the note. Set a follow-up date and you'll get a push notification the morning it's due — see the note at the end of the Goals section below for how that works.</Tip>
+            <Tip><b className="text-slate-900">Also documented in EMR</b> is a manual flag so your team knows a contact is already charted in PointClickCare or MatrixCare, and this entry is just the quick internal log, not a duplicate of the official chart. Once your community is connected to PointClickCare, this becomes <b className="text-slate-900">I already charted this in PointClickCare</b>, and you can send the note there instead of charting it twice: see <a href="#pcc" className="text-brand-600 underline">Sending to PointClickCare</a> below. Set a follow-up date and you'll get a push notification the morning it's due — see the note at the end of the Goals section below for how that works.</Tip>
           </SectionBlock>
 
           <SectionBlock id="goals" num="04" title="Goals"
@@ -179,20 +179,24 @@ export default function SocialServicesGuide() {
           </SectionBlock>
 
           <SectionBlock id="pcc" num="11" title="Sending to PointClickCare" roleNote="Communities connected to PointClickCare"
-            dek="Send a case note or discharge plan into the resident's PointClickCare chart as a progress note, so it's charted once. Nothing goes to PointClickCare until a Social Services Supervisor, Director, or Org Admin approves it.">
+            dek="Send your case note or discharge plan into the resident's PointClickCare chart as a progress note, so it's charted once. You send your own notes, signed in with your own PointClickCare login.">
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Sending a note</h3>
             <Steps items={[
               { k: 1, text: <>Save the case note or discharge plan first, then open it again.</> },
-              { k: 2, text: <>Click <b className="text-slate-900">Send to PointClickCare</b> at the bottom. The note now shows <b className="text-slate-900">Waiting for approval</b>, and the people who approve notes get a bell.</> },
-              { k: 3, text: <>You get a bell when it's approved, cancelled, or in PointClickCare. Hover over the status on the note to see who approved it and when.</> },
+              { k: 2, text: <>Under <b className="text-slate-900">Send to PointClickCare</b>, click <b className="text-slate-900">Sign in with PointClickCare</b>. A PointClickCare window opens: sign in with your own PointClickCare username and password.</> },
+              { k: 3, text: <>The note posts to the resident's chart under your name, and the window closes. The note now shows <b className="text-slate-900">PointClickCare: In PointClickCare</b>. Hover over it to see who sent it and when.</> },
             ]} />
-            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Approving</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Several notes at once</h3>
             <Steps items={[
-              { k: 1, text: <>Open the <b className="text-slate-900">PointClickCare</b> tab in Social Services. <b className="text-slate-900">Needs attention</b> lists everything waiting.</> },
-              { k: 2, text: <>Click the arrow next to an item to read <b className="text-slate-900">exactly what will be sent</b>. That text is frozen when the note is queued.</> },
-              { k: 3, text: <><b className="text-slate-900">Approve</b> it, or <b className="text-slate-900">Cancel</b> it with a reason. Approved items go out with <b className="text-slate-900">Send approved now</b>. If sending fails, the error shows on the item and you can <b className="text-slate-900">Retry</b>.</> },
+              { k: 1, text: <>On Case Notes or Discharge Planning, click <b className="text-slate-900">Send N unsent to PointClickCare</b>. It lists your own notes that aren't in PointClickCare yet.</> },
+              { k: 2, text: <>Tick the ones to send and sign in once. They're all posted under your PointClickCare login.</> },
             ]} />
-            <Tip>Each note can be sent once. If someone edits a note after it was queued, ElderLoop won't let it be approved: cancel it and send the note again so PointClickCare gets the current wording. Notes marked entered in error can't be sent. The resident must be linked to PointClickCare (Import Residents → Sync Now); if they aren't, the button says so.</Tip>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Already charted, or a mistake</h3>
+            <Steps items={[
+              { k: '•', text: <>If you typed the note straight into PointClickCare, tick <b className="text-slate-900">I already charted this in PointClickCare</b> on the note. ElderLoop then won't send it or list it as unsent, so it's never charted twice.</> },
+              { k: '•', text: <>If a note you sent was wrong, mark it entered in error in ElderLoop, then click <b className="text-slate-900">Sign in with PointClickCare</b> under <b className="text-slate-900">Strike this note out in PointClickCare</b>. The author can do this, and so can the Social Services Director when the author isn't available.</> },
+            ]} />
+            <Tip>Only the person who wrote a note can send it; other people see "Only the author can send this to PointClickCare." ElderLoop never keeps your PointClickCare login: you sign in each time you send. The resident must be linked to PointClickCare (Import Residents → Sync Now). Every send is listed on the <b className="text-slate-900">PointClickCare</b> tab in Social Services and in Admin Panel → PointClickCare. Until your community is connected, notes show a greyed-out <b className="text-slate-900">PointClickCare: coming soon</b> label.</Tip>
           </SectionBlock>
 
           <QuickRefTable rows={[
@@ -209,8 +213,9 @@ export default function SocialServicesGuide() {
             ['Refer a resident to an outside agency', 'Resources → Log Referral'],
             ['See who’s overdue for their annual review', 'Social Profiles badge, or Director Dashboard'],
             ['Check my caseload or team workload', 'Director Dashboard → Caseload Summary'],
-            ['Send a note to PointClickCare', 'Open the saved note → Send to PointClickCare'],
-            ['Approve notes for PointClickCare', 'PointClickCare tab → Approve'],
+            ['Send a note to PointClickCare', 'Open the saved note → Sign in with PointClickCare'],
+            ['Send several of your notes at once', 'Case Notes → Send N unsent to PointClickCare'],
+            ['Mark a note already charted in PointClickCare', 'Open the note → I already charted this in PointClickCare'],
           ]} />
 
           <GuideFooter label="Social Services Module" />

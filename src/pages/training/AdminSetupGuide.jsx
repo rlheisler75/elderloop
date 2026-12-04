@@ -59,7 +59,7 @@ export default function AdminSetupGuide() {
             dek="The community's details and which modules appear in the sidebar.">
             <Steps items={[
               { k: 1, text: <>Open <B>Admin Panel → Org Settings</B> and click <B>Edit</B>.</> },
-              { k: 2, text: <>Set the <B>Organization Name</B>, <B>Phone</B>, <B>Website</B>, and upload a <B>Community Logo</B> (square works best). The logo appears in the sidebar and on printouts.</> },
+              { k: 2, text: <>Set the <B>Organization Name</B>, the address (<B>Street Address</B>, <B>City</B>, <B>State</B>, <B>ZIP Code</B>), <B>Phone</B> and <B>Website</B>, and upload a <B>Community Logo</B> (square works best). The logo appears in the sidebar and on printouts. The ZIP code is also where the weather page on Digital Signage gets its forecast.</> },
               { k: 3, text: <>Choose the <B>Regulatory State</B> the community is licensed under. It drives the state-specific citations in Maintenance → Compliance.</> },
               { k: 4, text: <>Under <B>Enabled Modules</B>, click modules on or off. Off modules disappear from everyone's sidebar.</> },
               { k: 5, text: <>Click <B>Save Settings</B>. The sidebar updates right away.</> },
@@ -71,6 +71,10 @@ export default function AdminSetupGuide() {
             <H3>Approval thresholds</H3>
             <P>
               On the same tab, set the amounts above which the Administrator approves first: <B>purchase order or vendor job over ($)</B> (default $1,000) and <B>overtime per employee per week over (hours)</B> (default 8). Click <B>Save Thresholds</B>.
+            </P>
+            <H3>Idle sign-out</H3>
+            <P>
+              ElderLoop signs people out after a stretch with no activity. On the same tab, <B>Idle Sign-out</B> sets how long. <B>Health-information departments</B> can be 5 to 60 minutes (HIPAA expects a short time). <B>All other departments</B> can be up to 12 hours, which suits a maintenance or front-desk computer. Tick the <B>Departments that work with resident health information</B>. Someone in several departments gets the health-information time if any of theirs is ticked. Org Admins, the Administrator, portal logins and staff with no department always get the health-information time. Click <B>Save Idle Sign-out</B>. A change applies at each person's next sign-in or page reload. Both times start at 30 minutes.
             </P>
             <Tip>PointClickCare Facility ID is optional. Fill it in only if the community uses PointClickCare; it enables a Sync Now button when importing residents.</Tip>
           </SectionBlock>
@@ -177,19 +181,22 @@ export default function AdminSetupGuide() {
           </SectionBlock>
 
           <SectionBlock id="pcc" num="11" title="PointClickCare" roleNote="Org Admin"
-            dek="Connect the community to PointClickCare, bring residents in, and approve what ElderLoop sends back.">
+            dek="Connect the community to PointClickCare, bring residents in, and see what has been sent.">
             <Steps items={[
               { k: 1, text: <>Enter the <B>PointClickCare Facility ID</B> and <B>PointClickCare Org UUID</B> in <B>Org Settings</B>. Until they're there, none of the PointClickCare buttons appear.</> },
               { k: 2, text: <>Bring residents in with <B>Lists & Pick Lists → Residents → Import from CSV/Excel → Sync Now</B>. That links each resident to their PointClickCare record, which they need before anything can be sent for them.</> },
-              { k: 3, text: <><B>Admin Panel → PointClickCare</B> lists the Social Services progress notes waiting to go to PointClickCare. Approve, cancel, or retry them there, or <B>Send approved now</B>.</> },
+              { k: 3, text: <><B>Admin Panel → PointClickCare</B> is the log of Social Services progress notes sent to PointClickCare: who sent each one, when, and any that failed.</> },
             ]} />
-            <P>Who approves: a Social Services Supervisor or Director, or an Org Admin. Approvers get a bell when a note is waiting, and Social Services approvers also have a PointClickCare tab in Social Services. Emergency contacts and meter charges aren't sent to PointClickCare: PointClickCare has no way to receive them.</P>
+            <P>There's no approval step. Only the person who wrote a case note or discharge plan sends it, by signing in with their own PointClickCare login, so it goes into the chart under their name. ElderLoop never keeps their PointClickCare login. A sent case note that was marked entered in error can be struck out in PointClickCare by its author or the Social Services Director. Emergency contacts and meter charges aren't sent through this: PointClickCare has no way to receive them, and meter charges go through the Resident Charges export instead.</P>
+            <Tip>Until the connection is turned on, Social Services notes show a greyed-out <B>PointClickCare: coming soon</B> label. It doesn't do anything yet.</Tip>
           </SectionBlock>
 
           <QuickRefTable rows={[
             ['Change the community name or logo', 'Org Settings → Edit'],
             ['Turn a module on or off', 'Org Settings → Edit → Enabled Modules'],
             ['Set PO / overtime approval amounts', 'Org Settings → Approval Thresholds'],
+            ['Set the community address (and weather ZIP)', 'Org Settings → Edit → Street Address … ZIP Code'],
+            ['Change how long before idle sign-out', 'Org Settings → Idle Sign-out'],
             ['Add a department, vehicle, or checkpoint', 'Lists & Pick Lists'],
             ['Add a staff member', 'Users → Add User'],
             ['Change someone\'s department or level', 'Users → pencil icon'],
@@ -203,7 +210,7 @@ export default function AdminSetupGuide() {
             ['Reset someone\'s two-factor', 'Users → reset icon'],
             ['See who looked at a resident\'s health information', 'Health Data Access → Resident'],
             ['Review an unusual-access alert', 'Health Data Access → Show activity → Mark reviewed'],
-            ['Approve items going to PointClickCare', 'PointClickCare → Approve'],
+            ['See what was sent to PointClickCare', 'PointClickCare tab'],
           ]} />
 
           <GuideFooter label="Admin Setup" />

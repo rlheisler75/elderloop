@@ -9,6 +9,7 @@ const NAV = [
   { id: 'compose',   num: '04', label: 'Composing a Broadcast' },
   { id: 'ai',        num: '05', label: 'Write with AI' },
   { id: 'sms',       num: '06', label: 'Text Message Consent' },
+  { id: 'signage',   num: '07', label: 'Digital Signage' },
 ]
 
 export default function CommunicationGuide() {
@@ -19,7 +20,7 @@ export default function CommunicationGuide() {
         eyebrow="ElderLoop Staff Training"
         title="Communication"
         dek="A working guide to the announcements board and broadcast messaging — how community updates get posted, and how staff reach residents, family, and each other directly."
-        chips={['For: All staff, Admins, Supervisors', 'Where: Sidebar → Communication', '6 sections', 'AI Assist available']}
+        chips={['For: All staff, Admins, Supervisors', 'Where: Sidebar → Communication', '7 sections', 'AI Assist available']}
       />
 
       <div className="max-w-5xl mx-auto px-6 grid md:grid-cols-[200px_minmax(0,1fr)] gap-10 py-4">
@@ -33,7 +34,7 @@ export default function CommunicationGuide() {
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">How to use it</h3>
             <Steps items={[
               { k: 1, text: <>Use the category chips (General, Birthday, Resident Spotlight, Event, Weather, Chapel, Menu, Alert) to filter the board, or search by title and message text.</> },
-              { k: 2, text: <>Click <b className="text-slate-900">Digital Signage</b> to open the same announcements in the format shown on lobby and hallway screens. Supervisors and up see this button; staff-level employees don't.</> },
+              { k: 2, text: <>Click <b className="text-slate-900">Digital Signage</b> to see the community's TV screens and their addresses, and to turn on the weather page. Supervisors and up see this button; Org Admins, the Administrator and anyone with Communication edit can change the screens. See <a href="#signage" className="text-brand-600 underline">Digital Signage</a> below.</> },
               { k: 3, text: <>Posts with a dashed amber border are scheduled and not visible yet — click the scheduled banner above the board to preview them before they go live.</> },
             ]} />
           </SectionBlock>
@@ -44,11 +45,13 @@ export default function CommunicationGuide() {
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">How to use it</h3>
             <Steps items={[
               { k: 1, text: <>Click <b className="text-slate-900">New Announcement</b>, add a title, and pick a category — the category sets the icon and color shown on the board.</> },
-              { k: 2, text: <>Attach a photo (JPG, PNG, or GIF up to 5MB) if you have one — it displays under the message on both the board and Digital Signage.</> },
-              { k: 3, text: <>Set a future <b className="text-slate-900">Post Date</b> to schedule it ahead of time, and an <b className="text-slate-900">Expiration Date</b> so it automatically stops showing once it's no longer relevant.</> },
-              { k: 4, text: <>Check <b className="text-slate-900">Pin to top of board</b> for anything that should stay above the regular feed, like an elevator outage or a policy change.</> },
-              { k: 5, text: <>Under <b className="text-slate-900">Show on screens</b>, leave <b className="text-slate-900">All screens</b> on, or pick only the TVs it belongs on — say, the Assisted Living lobby but not Independent Living.</> },
+              { k: 2, text: <>Format the <b className="text-slate-900">Message</b> with the toolbar: bold, italic, underline, text size, colors, bulleted and numbered lists, and centering. Text pasted from Word or an email keeps its formatting. To paste or type HTML (a two-column table, for example), click <b className="text-slate-900">HTML</b>, then <b className="text-slate-900">Back to the editor</b> to see the result. The screens show the formatting exactly as it looks here.</> },
+              { k: 3, text: <>Attach a photo (JPG, PNG, or GIF up to 5MB) if you have one — it displays under the message on both the board and Digital Signage.</> },
+              { k: 4, text: <>Set a future <b className="text-slate-900">Post Date</b> to schedule it ahead of time, and an <b className="text-slate-900">Expiration Date</b> so it automatically stops showing once it's no longer relevant.</> },
+              { k: 5, text: <>Check <b className="text-slate-900">Pin to top of board</b> for anything that should stay above the regular feed, like an elevator outage or a policy change.</> },
+              { k: 6, text: <>Under <b className="text-slate-900">Show on screens</b>, leave <b className="text-slate-900">All screens</b> on, or pick only the TVs it belongs on — say, the Assisted Living lobby but not Independent Living.</> },
             ]} />
+            <Frame narrow src={SHOT('announcement-formatting.png')} alt="Formatting toolbar in the New Announcement message box" caption="The toolbar, and HTML for anything it can't do" />
             <Frame narrow src={SHOT('announcement-screens.png')} alt="Show on screens picker on the New Announcement form" caption="All screens, or only the TVs you pick" />
             <Tip>Signage screens update within a few seconds when you post, edit, hide, or delete an announcement. Nobody needs to refresh the TV.</Tip>
             <Tip>The dining menu on the screens comes straight from Dietary's cycle menus, so nobody has to post it. If Dietary keeps separate menus for different areas, pick each screen's menu in <b className="text-slate-900">Digital Signage</b> (for example, the LTC menu on the LTC screen). Screens without one show the Active menu.</Tip>
@@ -106,6 +109,26 @@ export default function CommunicationGuide() {
             <Tip warn>Never put health information in a text, email, or phone notification: no diagnoses, medications, care details, or anything about a resident's condition. The form reminds you. For that, use the care team's notes in ElderLoop.</Tip>
           </SectionBlock>
 
+          <SectionBlock id="signage" num="07" title="Digital Signage" roleNote="Supervisor+"
+            dek="The TVs around the community. Each screen has its own web address; open it in the TV's browser and leave it full screen.">
+            <Frame src={SHOT('signage-manager.png')} alt="Digital Signage manager with the Weather page card" caption="Your screens and their addresses, the Weather page switch, and Add a screen" />
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Screens</h3>
+            <Steps items={[
+              { k: 1, text: <>Open <b className="text-slate-900">Communication → Digital Signage</b>. The main screen's address is <b className="text-slate-900">elderloop.xyz/</b> plus your facility number. Each extra screen adds its own name, like <b className="text-slate-900">/1002-il</b>.</> },
+              { k: 2, text: <>Pick a layout for each screen. <b className="text-slate-900">Signage</b> shows announcements with today's menu and Coming Up beside them. <b className="text-slate-900">TV slideshow</b> shows one full-screen slide at a time.</> },
+              { k: 3, text: <>To add a screen, type a name, check the address, pick a layout, and click <b className="text-slate-900">Add screen</b>. Use the copy button to grab its address for the TV.</> },
+            ]} />
+            <Tip>Nobody needs to sign in on the TV. The screens are public pages that show only what you post for them, and they keep working whoever is or isn't signed in on that computer. They pick up changes within a minute and reload themselves after an ElderLoop update.</Tip>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3 mt-6">Weather page</h3>
+            <Steps items={[
+              { k: 1, text: <>Turn on the <b className="text-slate-900">Weather page</b> switch and click <b className="text-slate-900">Save weather setting</b>. It shows on every screen: a weather slide in the rotation, and on the Signage layout the temperature beside the clock as well.</> },
+              { k: 2, text: <>The weather is for the community's ZIP code from <b className="text-slate-900">Admin Panel → Org Settings → Edit</b>. To show somewhere else, type a different ZIP code in the box. The town it found shows next to the box. Clear the box to go back to the community's ZIP.</> },
+              { k: 3, text: <>It shows the current temperature and the next 5 days with highs, lows and chance of rain, from the National Weather Service. It updates every 15 minutes.</> },
+            ]} />
+            <Frame src={SHOT('signage-weather.png')} alt="Weather slide on the Signage layout" caption="The weather slide on the Signage layout, with the temperature beside the clock" />
+            <Tip warn>Watches and warnings from the National Weather Service (a tornado warning or winter storm watch, for example) show in red on the weather slide. They're a reminder only: follow your community's emergency plan and official alerts, not the TV.</Tip>
+          </SectionBlock>
+
           <QuickRefTable rows={[
             ['Turn on your own texts', 'Settings → Text Messages'],
             ['Record a resident\'s text consent', 'Directory → edit resident → Agreed to receive … by text'],
@@ -113,7 +136,11 @@ export default function CommunicationGuide() {
             ['Post a community update', 'New Announcement'],
             ['Pin something important to the top', 'New Announcement → Pin to top of board'],
             ['Schedule a post for later', 'New Announcement → Post Date'],
-            ['View announcements on lobby screens', 'Digital Signage (Supervisor+)'],
+            ['See the TV screens and their addresses', 'Digital Signage (Supervisor+)'],
+            ['Add a TV screen', 'Digital Signage → Add a screen'],
+            ['Turn the weather page on or off', 'Digital Signage → Weather page switch → Save weather setting'],
+            ['Show weather for a different ZIP', 'Digital Signage → Weather page → ZIP code'],
+            ['Format an announcement or paste HTML', 'New Announcement → Message toolbar → HTML'],
             ['Send a direct message to residents or staff', 'Broadcast Messages tab → New Message'],
             ['Send a common message fast', 'Broadcast Messages tab → Quick Send'],
           ]} />
