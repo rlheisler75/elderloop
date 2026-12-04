@@ -5,6 +5,7 @@ import { htmlToText } from '../../lib/richText'
 import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
+import { signageWeather, dailyOutlook } from '../../lib/weather'
 import {
   Cake, Star, Calendar, CloudSun, Church,
   UtensilsCrossed, Bell, Megaphone, Wifi, WifiOff,
@@ -235,6 +236,68 @@ function MenuSlide({ menu, orgName, orgLogo, visible, isTomorrow }) {
   )
 }
 
+// ── Weather slide (signage_settings; lib/weather.js) ───────────
+function WeatherSlide({ weather, orgName, orgLogo, visible }) {
+  const days = dailyOutlook(weather.periods, 5)
+  const first = weather.periods[0]
+  const now = weather.now || (first && { temp: first.temp, text: first.text, icon: first.icon })
+  return (
+    <div className="fixed inset-0 overflow-hidden select-none flex flex-col"
+      style={{ background: 'linear-gradient(135deg, #082f49 0%, #0c4a6e 50%, #082f49 100%)',
+        opacity: visible ? 1 : 0, transition: `opacity ${TRANSITION_MS}ms ease` }}>
+      <div className="absolute top-0 right-0 w-96 h-96 rounded-full pointer-events-none"
+        style={{ background: '#38bdf8', filter: 'blur(120px)', opacity: 0.1, transform: 'translate(30%,-30%)' }} />
+
+      <div className="flex items-center justify-between px-12 pt-8 relative z-10">
+        <div className="flex items-center gap-4">
+          {orgLogo
+            ? <img src={orgLogo} alt={orgName} className="h-10 object-contain" />
+            : <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white font-bold">{orgName[0]}</div>}
+          <div>
+            <div className="text-white font-semibold text-lg" style={{ fontFamily: '"Playfair Display", serif' }}>{orgName}</div>
+            <div className="flex items-center gap-2 text-sky-300 text-xs tracking-widest uppercase"><CloudSun size={12} /> Weather · {weather.place}</div>
+          </div>
+        </div>
+        <LiveClock large />
+      </div>
+
+      {weather.alerts.length > 0 && (
+        <div className="mx-12 mt-6 px-6 py-4 rounded-2xl flex items-center gap-4 relative z-10"
+          style={{ background: 'rgba(220,38,38,0.25)', border: '2px solid rgba(248,113,113,0.6)' }}>
+          <Bell size={28} className="text-red-300 flex-shrink-0" />
+          <div className="text-white text-2xl font-semibold">{weather.alerts.map(a => a.event).join(' · ')}</div>
+        </div>
+      )}
+
+      <div className="flex-1 min-h-0 flex items-center gap-12 px-12 pb-16 relative z-10">
+        {now && (
+          <div className="w-2/5 flex items-center gap-6">
+            {now.icon && <img src={now.icon} alt="" className="w-40 h-40 rounded-3xl shadow-2xl" />}
+            <div>
+              <div className="text-white font-light leading-none" style={{ fontSize: '8rem' }}>{now.temp}°</div>
+              <div className="text-sky-100 text-3xl mt-2" style={{ fontFamily: '"Playfair Display", serif' }}>{now.text}</div>
+            </div>
+          </div>
+        )}
+        <div className="flex-1 grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}>
+          {days.map((d, i) => (
+            <div key={i} className="rounded-3xl px-4 py-6 flex flex-col items-center text-center"
+              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(125,211,252,0.2)' }}>
+              <div className="text-sky-300 text-lg font-semibold tracking-widest uppercase">{d.name}</div>
+              {d.icon && <img src={d.icon} alt="" className="w-20 h-20 rounded-2xl my-4" />}
+              <div className="text-white text-3xl font-semibold">
+                {d.high != null ? `${d.high}°` : ''}{d.low != null && <span className="text-white/50 font-light">{d.high != null ? ' / ' : ''}{d.low}°</span>}
+              </div>
+              <div className="text-white/70 text-base mt-2 leading-snug">{d.text}</div>
+              {d.rain > 0 && <div className="text-sky-300 text-sm mt-1">{d.rain}% rain</div>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Announcement slide ─────────────────────────────────────────
 function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
   const cat  = getCat(slide.category)
@@ -318,6 +381,7 @@ export default function Signage({ orgSlug, screenId, menuId }) {
   const [activities, setActivities]     = useState([])
   const [todayMenu, setTodayMenu]       = useState([])
   const [menuIsTomorrow, setMenuIsTomorrow] = useState(false)
+  const [weather, setWeather]           = useState(null)
   const [slides, setSlides]             = useState([])
   const [current, setCurrent]           = useState(0)
   const [visible, setVisible]           = useState(true)
@@ -353,6 +417,9 @@ export default function Signage({ orgSlug, screenId, menuId }) {
   const fetchAll = useCallback(async () => {
     if (!org) return
     const now = new Date().toISOString()
+
+    // Weather page: off unless the community turned it on (never holds up the rest)
+    signageWeather(org.slug).then(w => setWeather(w?.periods?.length ? w : null)).catch(() => {})
 
     const [annRes, actRes, menuRes] = await Promise.all([
       supabase.from('announcements').select('*')
@@ -432,12 +499,13 @@ export default function Signage({ orgSlug, screenId, menuId }) {
   useEffect(() => {
     const deck = [
       { type: 'today' },
+      ...(weather ? [{ type: 'weather' }] : []),
       ...announcements.slice(0, 8).map(a => ({ type: 'announcement', data: a })),
       ...(todayMenu.length > 0 ? [{ type: 'menu' }] : []),
     ]
     setSlides(deck)
-    setCurrent(0)
-  }, [announcements, todayMenu, activities])
+    setCurrent(c => (c < deck.length ? c : 0))
+  }, [announcements, todayMenu, activities, !!weather])
 
   // Auto-advance
   useEffect(() => {
@@ -458,7 +526,7 @@ export default function Signage({ orgSlug, screenId, menuId }) {
 
   const slide = slides[current]
   const curAnnouncement = slide?.type === 'announcement' ? slide.data : null
-  const accent = curAnnouncement ? getCat(curAnnouncement.category).accent : '#818cf8'
+  const accent = curAnnouncement ? getCat(curAnnouncement.category).accent : slide?.type === 'weather' ? '#38bdf8' : '#818cf8'
   const orgName = org?.name || 'ElderLoop'
   const orgLogo = org?.logo_url || null
 
@@ -478,6 +546,9 @@ export default function Signage({ orgSlug, screenId, menuId }) {
       {/* Slides */}
       {slide?.type === 'today' && (
         <TodaySlide activities={activities} orgName={orgName} orgLogo={orgLogo} visible={visible} />
+      )}
+      {slide?.type === 'weather' && weather && (
+        <WeatherSlide weather={weather} orgName={orgName} orgLogo={orgLogo} visible={visible} />
       )}
       {slide?.type === 'announcement' && (
         <AnnouncementSlide slide={slide.data} orgName={orgName} orgLogo={orgLogo} visible={visible} accent={accent} />

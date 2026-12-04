@@ -4,10 +4,13 @@
 // TV slideshow (Signage.jsx); SignageScreen.jsx maps them. Each screen can also
 // show a particular cycle menu (signage_screens.cycle_menu_id, e.g. the LTC
 // menu on the LTC screen); unset = the community's Active menu.
+// Weather page (signage_settings, 20261204_signage_weather.sql): one switch for every screen,
+// using the community's ZIP (organizations.zip) unless a ZIP is typed here.
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { X, Plus, Monitor, Copy, ExternalLink, Trash2, Check, AlertCircle, Loader2 } from 'lucide-react'
+import { X, Plus, Monitor, Copy, ExternalLink, Trash2, Check, AlertCircle, Loader2, CloudSun } from 'lucide-react'
+import { lookupZip } from '../../lib/weather'
 
 const LAYOUTS = [
   { key: 'signage', label: 'Signage', hint: 'Announcements, activities, and the menu together' },
@@ -28,6 +31,38 @@ export default function SignageScreens({ onClose }) {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [copied, setCopied] = useState(null)
+
+  // Weather page
+  const orgZip = (organization?.zip || '').trim().match(/^d{5}/)?.[0] || ''
+  const [wx, setWx] = useState({ weather_enabled: false, weather_zip: '' })
+  const [wxSaved, setWxSaved] = useState(null)
+  const [wxPlace, setWxPlace] = useState('')
+  const [wxBusy, setWxBusy] = useState(false)
+  const [wxError, setWxError] = useState('')
+  const wxZip = wx.weather_zip.trim() || orgZip
+  useEffect(() => {
+    supabase.from('signage_settings').select('weather_enabled, weather_zip').eq('organization_id', organization.id).maybeSingle()
+      .then(({ data }) => { const v = { weather_enabled: !!data?.weather_enabled, weather_zip: data?.weather_zip || '' }; setWx(v); setWxSaved(v) })
+  }, [])
+  useEffect(() => {
+    setWxPlace('')
+    if (!/^d{5}$/.test(wxZip)) return
+    let live = true
+    lookupZip(wxZip).then(p => live && setWxPlace(p.place)).catch(() => live && setWxPlace('not found'))
+    return () => { live = false }
+  }, [wxZip])
+  const wxDirty = wxSaved && (wx.weather_enabled !== wxSaved.weather_enabled || wx.weather_zip.trim() !== wxSaved.weather_zip)
+  async function saveWeather() {
+    const zip = wx.weather_zip.trim()
+    if (zip && !/^d{5}$/.test(zip)) { setWxError('Enter a 5-digit ZIP code, or leave it blank.'); return }
+    if (wx.weather_enabled && !zip && !orgZip) { setWxError("Your community has no ZIP code on file. Type one here, or add it in Admin Panel → Settings."); return }
+    if (wx.weather_enabled && wxPlace === 'not found') { setWxError(`ZIP ${wxZip} wasn't found.`); return }
+    setWxBusy(true); setWxError('')
+    const { error: e } = await supabase.from('signage_settings').upsert({ organization_id: organization.id, weather_enabled: wx.weather_enabled, weather_zip: zip || null })
+    setWxBusy(false)
+    if (e) { setWxError(e.message); return }
+    setWxSaved({ weather_enabled: wx.weather_enabled, weather_zip: zip }); setWx(w => ({ ...w, weather_zip: zip }))
+  }
 
   useEffect(() => { load() }, [])
   async function load() {
@@ -108,6 +143,42 @@ export default function SignageScreens({ onClose }) {
             <ScreenRow k="default" name="Main signage (default)" urlName="" display="signage" />
             {loading ? <div className="py-6 flex justify-center"><Loader2 size={18} className="animate-spin text-slate-400" /></div>
               : screens.map(s => <ScreenRow key={s.id} k={s.id} name={s.name} urlName={s.url_name} display={s.display} screen={s} />)}
+          </div>
+
+          <div className="rounded-xl border border-slate-100 dark:border-slate-800 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <CloudSun size={16} className="text-sky-500" />
+                <div>
+                  <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">Weather page</div>
+                  <div className="text-xs text-slate-500">Shows today's weather and the next few days on every screen, from the National Weather Service. Weather alerts show in red.</div>
+                </div>
+              </div>
+              <button type="button" disabled={!canManage} onClick={() => setWx(w => ({ ...w, weather_enabled: !w.weather_enabled }))}
+                role="switch" aria-checked={wx.weather_enabled} aria-label="Show the weather page"
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 rounded-full transition-colors disabled:opacity-50 ${wx.weather_enabled ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                <span className={`inline-block h-5 w-5 mt-0.5 rounded-full bg-white shadow transition-transform ${wx.weather_enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div>
+                <label className="block text-xs text-slate-500 mb-1">ZIP code (leave blank to use the community's)</label>
+                <input value={wx.weather_zip} disabled={!canManage} inputMode="numeric" maxLength={5}
+                  placeholder={orgZip || 'Community ZIP not set'}
+                  onChange={e => { setWxError(''); setWx(w => ({ ...w, weather_zip: e.target.value.replace(/D/g, '').slice(0, 5) })) }} className={inputCls} />
+              </div>
+              <div className="text-xs text-slate-500 pb-2">
+                {wxZip
+                  ? <>Weather for <b className="text-slate-700 dark:text-slate-200">{wxZip}</b>{wxPlace && <> · {wxPlace === 'not found' ? <span className="text-red-600">not found</span> : wxPlace}</>}{!wx.weather_zip.trim() && ' (community ZIP)'}</>
+                  : <span className="text-amber-600">No ZIP yet: type one here, or add the community's in Admin Panel → Settings.</span>}
+              </div>
+            </div>
+            {wxError && <div className="flex items-center gap-2 text-sm text-red-600"><AlertCircle size={14} /> {wxError}</div>}
+            {canManage && wxDirty && (
+              <button onClick={saveWeather} disabled={wxBusy} className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-sm font-semibold rounded-xl">
+                {wxBusy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save weather setting
+              </button>
+            )}
           </div>
 
           {canManage && (

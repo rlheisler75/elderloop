@@ -5,6 +5,7 @@ import { supabasePublic } from '../../lib/supabasePublic'
 import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
+import { signageWeather, dailyOutlook } from '../../lib/weather'
 
 // Shared sign-in-free client (see lib/supabasePublic.js). Its own createClient used to read
 // the browser's saved sign-in too.
@@ -214,11 +215,23 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
   const [now, setNow] = useState(new Date())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [weather, setWeather] = useState(null)
 
   const startRef = useRef(Date.now())
   const rafRef = useRef(null)
   const indexRef = useRef(0)
   const slidesRef = useRef([])
+  const baseSlidesRef = useRef([])   // slides before the weather page is added
+  const weatherRef = useRef(null)
+
+  // The weather page (signage_settings) goes second in the rotation when it's on
+  function applySlides(base) {
+    baseSlidesRef.current = base
+    const s = [...base]
+    if (weatherRef.current) s.splice(Math.min(1, s.length), 0, { type: 'weather', category: 'weather', title: 'Weather' })
+    slidesRef.current = s
+    setSlides(s)
+  }
 
   // Clock tick
   useEffect(() => {
@@ -247,6 +260,14 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
 
       if (orgErr || !orgData) { setError('Community not found.'); setLoading(false); return }
       setOrg(orgData)
+
+      // Weather never holds up the board; it joins the rotation when it arrives
+      signageWeather(orgData.slug).then(w => {
+        const had = !!weatherRef.current
+        weatherRef.current = w?.periods?.length ? w : null
+        setWeather(weatherRef.current)
+        if (had !== !!weatherRef.current && baseSlidesRef.current.length) applySlides(baseSlidesRef.current)
+      }).catch(() => {})
 
       const today = new Date()
       const todayStr = localDateStr(today)
@@ -295,8 +316,7 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
       setUpcomingActivities(allActs.slice(0, 3))
 
       const built = buildSlides((annRes.data || []).filter(a => onScreen(a, screenId)), allActs, chapRes.data || [], today)
-      slidesRef.current = built
-      setSlides(built)
+      applySlides(built)
     } catch (e) {
       setError('Unable to load signage data.')
       console.error(e)
@@ -332,7 +352,7 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
 
   const orgColor = org?.primary_color || '#0c90e1'
   const initials = org ? org.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() : '??'
-  const slide = slides[currentIndex]
+  const slide = slides.length ? slides[currentIndex % slides.length] : null
 
   if (loading) return (
     <div style={styles.fullscreen}>
@@ -368,9 +388,23 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
             <div style={styles.orgUrl}>{shownUrl}</div>
           </div>
         </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+        {weather && (weather.now || weather.periods[0]) && (() => {
+          const w = weather.now || weather.periods[0]
+          return (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {w.icon && <img src={w.icon} alt="" style={{ width: 40, height: 40, borderRadius: 8 }} />}
+              <div>
+                <div style={{ fontSize: 22, fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>{w.temp}°</div>
+                <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>{w.text}</div>
+              </div>
+            </div>
+          )
+        })()}
         <div style={{ textAlign: 'right' }}>
           <div style={styles.clock}>{formatTime(now)}</div>
           <div style={styles.dateStr}>{formatDate(now)}</div>
+        </div>
         </div>
       </div>
 
@@ -386,6 +420,7 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
               opacity: 0.18,
             }} />
           )}
+          {slide?.type === 'weather' && weather ? <WeatherPanel weather={weather} tag={tag} /> : (
           <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', maxHeight: '100%', minHeight: 0 }}>
             <span style={{ ...styles.tag, background: tag.bg, color: tag.text }}>
               {tag.label}
@@ -394,6 +429,7 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
             {slide?.body && <RichBody key={slide.title} value={slide.body} style={styles.slideBody} fit fontSize={18} />}
             {slide?.meta && <p style={styles.slideMeta}>{slide.meta}</p>}
           </div>
+          )}
           <div style={styles.slideCounter}>
             {currentIndex + 1} / {slides.length}
           </div>
@@ -453,6 +489,46 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
         <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', whiteSpace: 'nowrap' }}>
           ElderLoop
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ── weather page on the board (lib/weather.js) ──────────────────────────────
+function WeatherPanel({ weather, tag }) {
+  const days = dailyOutlook(weather.periods, 5)
+  const n = weather.now || weather.periods[0]
+  return (
+    <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', gap: 18, minHeight: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ ...styles.tag, marginBottom: 0, background: tag.bg, color: tag.text }}>Weather</span>
+        <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.45)' }}>{weather.place}</span>
+      </div>
+      {weather.alerts.length > 0 && (
+        <div style={{ padding: '10px 14px', borderRadius: 10, background: 'rgba(220,38,38,0.22)', border: '1px solid rgba(248,113,113,0.55)', color: '#fff', fontSize: 18, fontWeight: 600 }}>
+          ⚠ {weather.alerts.map(a => a.event).join(' · ')}
+        </div>
+      )}
+      {n && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+          {n.icon && <img src={n.icon} alt="" style={{ width: 96, height: 96, borderRadius: 14 }} />}
+          <div>
+            <div style={{ fontSize: 64, fontWeight: 300, color: '#fff', lineHeight: 1 }}>{n.temp}°</div>
+            <div style={{ fontSize: 20, color: 'rgba(255,255,255,0.75)', marginTop: 6 }}>{n.text}</div>
+          </div>
+        </div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))`, gap: 10 }}>
+        {days.map((d, i) => (
+          <div key={i} style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '10px 8px', textAlign: 'center' }}>
+            <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)' }}>{d.name}</div>
+            {d.icon && <img src={d.icon} alt="" style={{ width: 48, height: 48, borderRadius: 8, margin: '8px auto' }} />}
+            <div style={{ fontSize: 18, fontWeight: 600, color: '#fff' }}>
+              {d.high != null ? `${d.high}°` : ''}{d.low != null && <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 400 }}>{d.high != null ? ' / ' : ''}{d.low}°</span>}
+            </div>
+            <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 4, lineHeight: 1.3 }}>{d.text}</div>
+          </div>
+        ))}
       </div>
     </div>
   )
