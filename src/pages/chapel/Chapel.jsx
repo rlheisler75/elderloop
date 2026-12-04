@@ -5,8 +5,10 @@ import { useTierAccess } from '../../hooks/useTierAccess'
 import {
   Calendar, Users, Video, Radio, Plus, X, Edit2,
   Trash2, Play, Clock, ChevronRight, Wifi, WifiOff,
-  Church, Upload, Save, AlertCircle
+  Church, Upload, Save, AlertCircle, Search, ChevronLeft
 } from 'lucide-react'
+
+const PAST_PAGE_SIZE = 25
 
 const SERVICE_TYPES = [
   { key: 'sunday_service',    label: 'Sunday Service' },
@@ -234,8 +236,12 @@ export default function Chapel() {
   const [showModal, setShowModal] = useState(false)
   const [editService, setEditService] = useState(null)
   const [liveService, setLiveService] = useState(null)
+  const [pastSearch, setPastSearch] = useState('')
+  const [pastType, setPastType]     = useState('')
+  const [pastPage, setPastPage]     = useState(0)
 
   useEffect(() => { if (organization) fetchServices() }, [organization])
+  useEffect(() => { setPastPage(0) }, [pastSearch, pastType])
 
   async function fetchServices() {
     setLoading(true)
@@ -270,6 +276,12 @@ export default function Chapel() {
   const todayStr  = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`
   const upcoming  = services.filter(s => s.service_date >= todayStr).reverse()
   const past      = services.filter(s => s.service_date < todayStr)
+  const pastQuery = pastSearch.trim().toLowerCase()
+  const pastShown = past.filter(s => (!pastType || s.service_type === pastType)
+    && (!pastQuery || `${s.title} ${s.officiant || ''} ${s.service_date}`.toLowerCase().includes(pastQuery)))
+  const pastPages = Math.max(1, Math.ceil(pastShown.length / PAST_PAGE_SIZE))
+  const pastPageClamped = Math.min(pastPage, pastPages - 1)
+  const pastPageRows = pastShown.slice(pastPageClamped * PAST_PAGE_SIZE, (pastPageClamped + 1) * PAST_PAGE_SIZE)
 
   const avgAttendance = past.filter(s => s.attendance_count).length > 0
     ? Math.round(past.filter(s => s.attendance_count).reduce((a, s) => a + s.attendance_count, 0) / past.filter(s => s.attendance_count).length)
@@ -430,9 +442,27 @@ export default function Chapel() {
 
       {/* Past Services */}
       <div>
-        <h2 className="font-display font-semibold text-slate-800 dark:text-slate-100 mb-4">Past Services</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+          <h2 className="font-display font-semibold text-slate-800 dark:text-slate-100 sm:mr-auto">Past Services <span className="text-sm font-normal text-slate-400">({past.length})</span></h2>
+          {past.length > 0 && (
+            <>
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input value={pastSearch} onChange={e => setPastSearch(e.target.value)} placeholder="Search title, officiant or date"
+                  className="pl-8 pr-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-sm w-full sm:w-64 dark:bg-slate-800 dark:text-slate-100" />
+              </div>
+              <select value={pastType} onChange={e => setPastType(e.target.value)}
+                className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-sm dark:bg-slate-800 dark:text-slate-100">
+                <option value="">All types</option>
+                {SERVICE_TYPES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+              </select>
+            </>
+          )}
+        </div>
         {past.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-8 text-center text-slate-400">No past services yet.</div>
+        ) : pastShown.length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-8 text-center text-slate-400">No past services match.</div>
         ) : (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
             <table className="w-full min-w-[680px]">
@@ -447,7 +477,7 @@ export default function Chapel() {
                 </tr>
               </thead>
               <tbody>
-                {past.map(s => (
+                {pastPageRows.map(s => (
                   <tr key={s.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                     <td className="px-4 py-3 text-sm font-medium text-slate-800 dark:text-slate-100">{s.title}</td>
                     <td className="px-4 py-3 text-xs text-slate-500">
@@ -479,6 +509,22 @@ export default function Chapel() {
                 ))}
               </tbody>
             </table>
+            {pastPages > 1 && (
+              <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 text-sm text-slate-500">
+                <span>{pastPageClamped * PAST_PAGE_SIZE + 1}–{Math.min((pastPageClamped + 1) * PAST_PAGE_SIZE, pastShown.length)} of {pastShown.length}</span>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => setPastPage(0)} disabled={pastPageClamped === 0}
+                    className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">Newest</button>
+                  <button onClick={() => setPastPage(p => Math.max(0, p - 1))} disabled={pastPageClamped === 0} aria-label="Newer"
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"><ChevronLeft size={16} /></button>
+                  <span className="px-2">Page {pastPageClamped + 1} of {pastPages}</span>
+                  <button onClick={() => setPastPage(p => Math.min(pastPages - 1, p + 1))} disabled={pastPageClamped >= pastPages - 1} aria-label="Older"
+                    className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"><ChevronRight size={16} /></button>
+                  <button onClick={() => setPastPage(pastPages - 1)} disabled={pastPageClamped >= pastPages - 1}
+                    className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">Oldest</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

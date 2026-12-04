@@ -10,6 +10,7 @@ import FeedbackModal from '../../components/FeedbackModal'
 import MealOrderModal, { MEAL_TYPES, MEAL_STATUS } from '../../components/MealOrderModal'
 import RSVPButton from '../../components/RSVPButton'
 import PortalMenu from '../../components/dining/PortalMenu'
+import PastServicesList from '../../components/chapel/PastServicesList'
 import {
   Bell, Wrench, UtensilsCrossed, Calendar, Church,
   Play, Plus, X, LogOut, LifeBuoy, ChevronRight, Clock,
@@ -899,29 +900,7 @@ export default function ResidentPortal() {
                   </div>
                 )}
 
-                {pastChapel.length > 0 && (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-                    <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800">
-                      <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">Watch Past Services</h4>
-                    </div>
-                    <div className="divide-y divide-slate-50 dark:divide-slate-800">
-                      {pastChapel.map(s => (
-                        <a key={s.id}
-                          href={`https://youtube.com/watch?v=${s.recording_youtube_id}`}
-                          target="_blank" rel="noopener noreferrer"
-                          className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group">
-                          <div className="min-w-0">
-                            <div className="text-sm text-slate-700 dark:text-slate-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 font-medium transition-colors">{s.title}</div>
-                            <div className="text-xs text-slate-400">
-                              {new Date(s.service_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                            </div>
-                          </div>
-                          <Play size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-brand-500 transition-colors flex-shrink-0" />
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <PastServicesList orgId={orgId} />
 
                 {!liveService && upcomingChapel.length === 0 && pastChapel.length === 0 && (
                   <div className="text-center py-16 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
