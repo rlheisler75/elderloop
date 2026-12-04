@@ -524,10 +524,13 @@ function OrgSettingsModal({ org, modules, allModules, onClose, onSave }) {
     m.includes(key) ? m.filter(k => k !== key) : canEnable(key) ? [...m, key] : m)
 
   const handleSave = async () => {
+    const zip = form.zip.trim()
+    // The ZIP is also the signage weather page's location (signage_weather())
+    if (zip && !/^\d{5}(-\d{4})?$/.test(zip)) { setError('ZIP code should be 5 digits (or ZIP+4, e.g. 65803-1234).'); return }
     setSaving(true); setError('')
     const { error: err } = await supabase.from('organizations').update({
-      name: form.name, address: form.address, city: form.city,
-      state: form.state, zip: form.zip, phone: form.phone,
+      name: form.name, address: form.address.trim(), city: form.city.trim(),
+      state: form.state, zip, phone: form.phone,
       website: form.website, logo_url: logoUrl || null,
       pcc_facility_id: form.pcc_facility_id.trim() || null,
       pcc_org_uuid: form.pcc_org_uuid.trim() || null,
@@ -599,6 +602,34 @@ function OrgSettingsModal({ org, modules, allModules, onClose, onSave }) {
               </div>
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
+          </div>
+
+          {/* Address. The ZIP is also where the signage weather page looks unless a screen ZIP is set. */}
+          <div className="space-y-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Street Address</label>
+              <input value={form.address} onChange={e => set('address', e.target.value)} autoComplete="street-address"
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" placeholder="e.g. 123 Main St" />
+            </div>
+            <div className="grid grid-cols-12 gap-3">
+              <div className="col-span-6">
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">City</label>
+                <input value={form.city} onChange={e => set('city', e.target.value)} autoComplete="address-level2" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+              <div className="col-span-3">
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">State</label>
+                <select value={form.state} onChange={e => set('state', e.target.value)} className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 px-2">
+                  <option value=""></option>
+                  {form.state && !ALL_STATES.some(s => s.code === form.state) && <option value={form.state}>{form.state}</option>}
+                  {ALL_STATES.map(s => <option key={s.code} value={s.code}>{s.code}</option>)}
+                </select>
+              </div>
+              <div className="col-span-3">
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">ZIP Code</label>
+                <input value={form.zip} onChange={e => set('zip', e.target.value.replace(/[^\d-]/g, '').slice(0, 10))} inputMode="numeric" autoComplete="postal-code" className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+            </div>
+            <p className="text-xs text-slate-400">The ZIP code is also used for the weather page on Digital Signage, unless a different ZIP is entered there.</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -1173,10 +1204,10 @@ export default function AdminPanel() {
                   {selectedOrg.phone}
                 </div>
               )}
-              {selectedOrg.address && (
+              {(selectedOrg.address || selectedOrg.zip) && (
                 <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
                   <MapPin size={14} className="text-slate-400 flex-shrink-0" />
-                  {selectedOrg.address}
+                  {[selectedOrg.address, selectedOrg.city, [selectedOrg.state, selectedOrg.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
                 </div>
               )}
             </div>

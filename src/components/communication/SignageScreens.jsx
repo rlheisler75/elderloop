@@ -33,7 +33,7 @@ export default function SignageScreens({ onClose }) {
   const [copied, setCopied] = useState(null)
 
   // Weather page
-  const orgZip = (organization?.zip || '').trim().match(/^d{5}/)?.[0] || ''
+  const orgZip = (organization?.zip || '').trim().match(/^\d{5}/)?.[0] || ''
   const [wx, setWx] = useState({ weather_enabled: false, weather_zip: '' })
   const [wxSaved, setWxSaved] = useState(null)
   const [wxPlace, setWxPlace] = useState('')
@@ -46,7 +46,7 @@ export default function SignageScreens({ onClose }) {
   }, [])
   useEffect(() => {
     setWxPlace('')
-    if (!/^d{5}$/.test(wxZip)) return
+    if (!/^\d{5}$/.test(wxZip)) return
     let live = true
     lookupZip(wxZip).then(p => live && setWxPlace(p.place)).catch(() => live && setWxPlace('not found'))
     return () => { live = false }
@@ -54,8 +54,8 @@ export default function SignageScreens({ onClose }) {
   const wxDirty = wxSaved && (wx.weather_enabled !== wxSaved.weather_enabled || wx.weather_zip.trim() !== wxSaved.weather_zip)
   async function saveWeather() {
     const zip = wx.weather_zip.trim()
-    if (zip && !/^d{5}$/.test(zip)) { setWxError('Enter a 5-digit ZIP code, or leave it blank.'); return }
-    if (wx.weather_enabled && !zip && !orgZip) { setWxError("Your community has no ZIP code on file. Type one here, or add it in Admin Panel → Settings."); return }
+    if (zip && !/^\d{5}$/.test(zip)) { setWxError('Enter a 5-digit ZIP code, or leave it blank.'); return }
+    if (wx.weather_enabled && !zip && !orgZip) { setWxError("Your community has no ZIP code on file. Type one here, or add it in Admin Panel → Org Settings → Edit."); return }
     if (wx.weather_enabled && wxPlace === 'not found') { setWxError(`ZIP ${wxZip} wasn't found.`); return }
     setWxBusy(true); setWxError('')
     const { error: e } = await supabase.from('signage_settings').upsert({ organization_id: organization.id, weather_enabled: wx.weather_enabled, weather_zip: zip || null })
@@ -165,12 +165,12 @@ export default function SignageScreens({ onClose }) {
                 <label className="block text-xs text-slate-500 mb-1">ZIP code (leave blank to use the community's)</label>
                 <input value={wx.weather_zip} disabled={!canManage} inputMode="numeric" maxLength={5}
                   placeholder={orgZip || 'Community ZIP not set'}
-                  onChange={e => { setWxError(''); setWx(w => ({ ...w, weather_zip: e.target.value.replace(/D/g, '').slice(0, 5) })) }} className={inputCls} />
+                  onChange={e => { setWxError(''); setWx(w => ({ ...w, weather_zip: e.target.value.replace(/\D/g, '').slice(0, 5) })) }} className={inputCls} />
               </div>
               <div className="text-xs text-slate-500 pb-2">
                 {wxZip
                   ? <>Weather for <b className="text-slate-700 dark:text-slate-200">{wxZip}</b>{wxPlace && <> · {wxPlace === 'not found' ? <span className="text-red-600">not found</span> : wxPlace}</>}{!wx.weather_zip.trim() && ' (community ZIP)'}</>
-                  : <span className="text-amber-600">No ZIP yet: type one here, or add the community's in Admin Panel → Settings.</span>}
+                  : <span className="text-amber-600">No ZIP yet: type one here, or add the community's address in Admin Panel → Org Settings → Edit.</span>}
               </div>
             </div>
             {wxError && <div className="flex items-center gap-2 text-sm text-red-600"><AlertCircle size={14} /> {wxError}</div>}
