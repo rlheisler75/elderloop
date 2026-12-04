@@ -231,26 +231,80 @@ export default function Chapel() {
   // runs the live stream; everyone else sees the schedule read-only
   const tierAccess = useTierAccess('chapel')
   const canManage = tierAccess.atLeast('supervisor')
-  const [services, setServices]   = useState([])
+  const [upcoming, setUpcoming]   = useState([])
   const [loading, setLoading]     = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editService, setEditService] = useState(null)
   const [liveService, setLiveService] = useState(null)
-  const [pastSearch, setPastSearch] = useState('')
+  const [stats, setStats]         = useState({ avgAttendance: 0, thisMonth: 0, pastTotal: 0 })
+  // Past services are read from the database one page at a time (Maranatha has ~780 and
+  // adds ~190 a year; a single select would also stop at the API's 1,000-row cap).
+  const [pastRows, setPastRows]     = useState([])
+  const [pastCount, setPastCount]   = useState(0)
+  const [pastQuery, setPastQuery]   = useState('')   // what's typed
+  const [pastSearch, setPastSearch] = useState('')   // applied after a pause in typing
   const [pastType, setPastType]     = useState('')
   const [pastPage, setPastPage]     = useState(0)
+  const [pastLoading, setPastLoading] = useState(true)
+
+  const todayStr = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}` })()
 
   useEffect(() => { if (organization) fetchServices() }, [organization])
-  useEffect(() => { setPastPage(0) }, [pastSearch, pastType])
+  useEffect(() => { const t = setTimeout(() => { setPastSearch(pastQuery.trim()); setPastPage(0) }, 350); return () => clearTimeout(t) }, [pastQuery])
+  useEffect(() => { setPastPage(0) }, [pastType])
+  useEffect(() => { if (organization) fetchPast() }, [organization, pastPage, pastSearch, pastType])
+
+  function refresh() { fetchServices(); fetchPast() }
 
   async function fetchServices() {
     setLoading(true)
-    const { data } = await supabase.from('chapel_services')
-      .select('*').eq('organization_id', organization.id)
-      .eq('is_active', true).order('service_date', { ascending: false })
-    setServices(data || [])
-    setLiveService(data?.find(s => s.is_live) || null)
+    const orgId = organization.id
+    const n = new Date()
+    const monthStart = `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-01`
+    const next = new Date(n.getFullYear(), n.getMonth() + 1, 1)
+    const monthEnd = `${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,'0')}-01`
+    const [up, live, att, month, pastTotal] = await Promise.all([
+      supabase.from('chapel_services').select('*').eq('organization_id', orgId).eq('is_active', true)
+        .gte('service_date', todayStr).order('service_date').order('start_time'),
+      supabase.from('chapel_services').select('*').eq('organization_id', orgId).eq('is_active', true)
+        .eq('is_live', true).limit(1),
+      supabase.from('chapel_services').select('attendance_count').eq('organization_id', orgId).eq('is_active', true)
+        .lt('service_date', todayStr).not('attendance_count', 'is', null).gt('attendance_count', 0),
+      supabase.from('chapel_services').select('id', { count: 'exact', head: true }).eq('organization_id', orgId).eq('is_active', true)
+        .gte('service_date', monthStart).lt('service_date', monthEnd),
+      supabase.from('chapel_services').select('id', { count: 'exact', head: true }).eq('organization_id', orgId).eq('is_active', true)
+        .lt('service_date', todayStr),
+    ])
+    setUpcoming(up.data || [])
+    setLiveService(live.data?.[0] || null)
+    const a = (att.data || []).map(r => r.attendance_count)
+    setStats({
+      avgAttendance: a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0,
+      thisMonth: month.count || 0,
+      pastTotal: pastTotal.count || 0,
+    })
     setLoading(false)
+  }
+
+  async function fetchPast() {
+    setPastLoading(true)
+    let q = supabase.from('chapel_services').select('*', { count: 'exact' })
+      .eq('organization_id', organization.id).eq('is_active', true).lt('service_date', todayStr)
+    if (pastType) q = q.eq('service_type', pastType)
+    if (pastSearch) {
+      const s = pastSearch
+      const year = s.match(/^(\d{4})$/), ym = s.match(/^(\d{4})-(\d{2})$/), ymd = s.match(/^\d{4}-\d{2}-\d{2}$/)
+      if (ymd) q = q.eq('service_date', s)
+      else if (ym) { const y = +ym[1], m = +ym[2]; const nx = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; q = q.gte('service_date', `${s}-01`).lt('service_date', nx) }
+      else if (year) q = q.gte('service_date', `${s}-01-01`).lt('service_date', `${+s + 1}-01-01`)
+      else { const safe = s.replace(/[%_,()*]/g, ' ').trim(); q = q.or(`title.ilike.%${safe}%,officiant.ilike.%${safe}%`) }
+    }
+    const from = pastPage * PAST_PAGE_SIZE
+    const { data, count } = await q.order('service_date', { ascending: false }).order('start_time', { ascending: false })
+      .range(from, from + PAST_PAGE_SIZE - 1)
+    setPastRows(data || [])
+    setPastCount(count || 0)
+    setPastLoading(false)
   }
 
   async function toggleLive(service) {
@@ -263,35 +317,20 @@ export default function Chapel() {
       is_live: goingLive,
       stream_started_at: goingLive ? new Date().toISOString() : null
     }).eq('id', service.id)
-    fetchServices()
+    refresh()
   }
 
   async function handleDelete(id) {
     if (!confirm('Delete this service?')) return
     await supabase.from('chapel_services').update({ is_active: false }).eq('id', id)
-    fetchServices()
+    refresh()
   }
 
-  const _now = new Date()
-  const todayStr  = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`
-  const upcoming  = services.filter(s => s.service_date >= todayStr).reverse()
-  const past      = services.filter(s => s.service_date < todayStr)
-  const pastQuery = pastSearch.trim().toLowerCase()
-  const pastShown = past.filter(s => (!pastType || s.service_type === pastType)
-    && (!pastQuery || `${s.title} ${s.officiant || ''} ${s.service_date}`.toLowerCase().includes(pastQuery)))
-  const pastPages = Math.max(1, Math.ceil(pastShown.length / PAST_PAGE_SIZE))
+  const pastPages = Math.max(1, Math.ceil(pastCount / PAST_PAGE_SIZE))
   const pastPageClamped = Math.min(pastPage, pastPages - 1)
-  const pastPageRows = pastShown.slice(pastPageClamped * PAST_PAGE_SIZE, (pastPageClamped + 1) * PAST_PAGE_SIZE)
-
-  const avgAttendance = past.filter(s => s.attendance_count).length > 0
-    ? Math.round(past.filter(s => s.attendance_count).reduce((a, s) => a + s.attendance_count, 0) / past.filter(s => s.attendance_count).length)
-    : 0
-
-  const now = new Date()
-  const thisMonthCount = services.filter(s => {
-    const d = new Date(s.service_date + 'T12:00:00')
-    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-  }).length
+  const pastPageRows = pastRows
+  const avgAttendance = stats.avgAttendance
+  const thisMonthCount = stats.thisMonth
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -443,12 +482,12 @@ export default function Chapel() {
       {/* Past Services */}
       <div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
-          <h2 className="font-display font-semibold text-slate-800 dark:text-slate-100 sm:mr-auto">Past Services <span className="text-sm font-normal text-slate-400">({past.length})</span></h2>
-          {past.length > 0 && (
+          <h2 className="font-display font-semibold text-slate-800 dark:text-slate-100 sm:mr-auto">Past Services <span className="text-sm font-normal text-slate-400">({stats.pastTotal})</span></h2>
+          {stats.pastTotal > 0 && (
             <>
               <div className="relative">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input value={pastSearch} onChange={e => setPastSearch(e.target.value)} placeholder="Search title, officiant or date"
+                <input value={pastQuery} onChange={e => setPastQuery(e.target.value)} placeholder="Search title, officiant, or 2025 / 2025-06"
                   className="pl-8 pr-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-sm w-full sm:w-64 dark:bg-slate-800 dark:text-slate-100" />
               </div>
               <select value={pastType} onChange={e => setPastType(e.target.value)}
@@ -459,9 +498,9 @@ export default function Chapel() {
             </>
           )}
         </div>
-        {past.length === 0 ? (
+        {stats.pastTotal === 0 && !loading ? (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-8 text-center text-slate-400">No past services yet.</div>
-        ) : pastShown.length === 0 ? (
+        ) : pastCount === 0 && !pastLoading ? (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-8 text-center text-slate-400">No past services match.</div>
         ) : (
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
@@ -511,7 +550,7 @@ export default function Chapel() {
             </table>
             {pastPages > 1 && (
               <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 text-sm text-slate-500">
-                <span>{pastPageClamped * PAST_PAGE_SIZE + 1}–{Math.min((pastPageClamped + 1) * PAST_PAGE_SIZE, pastShown.length)} of {pastShown.length}</span>
+                <span>{pastPageClamped * PAST_PAGE_SIZE + 1}–{Math.min((pastPageClamped + 1) * PAST_PAGE_SIZE, pastCount)} of {pastCount}</span>
                 <div className="flex items-center gap-1">
                   <button onClick={() => setPastPage(0)} disabled={pastPageClamped === 0}
                     className="px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40">Newest</button>
@@ -529,7 +568,7 @@ export default function Chapel() {
         )}
       </div>
 
-      {showModal && <ServiceModal service={editService} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); fetchServices() }} />}
+      {showModal && <ServiceModal service={editService} onClose={() => setShowModal(false)} onSave={() => { setShowModal(false); refresh() }} />}
     </div>
   )
 }
