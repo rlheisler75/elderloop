@@ -1032,6 +1032,10 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                   ? <select value={form.assigned_to} onChange={e => set('assigned_to', e.target.value)}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
                       <option value="">Unassigned</option>
+                      {/* Assigned before the list became Maintenance-only: keep showing them */}
+                      {form.assigned_to && !staffList.some(s => s.id === form.assigned_to) && wo?.assigned_profiles && (
+                        <option value={form.assigned_to}>{wo.assigned_profiles.first_name} {wo.assigned_profiles.last_name} (not in Maintenance)</option>
+                      )}
                       {staffList.map(s => <option key={s.id} value={s.id}>{s.first_name} {s.last_name}</option>)}
                     </select>
                   : <p className="text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2 flex-wrap">
