@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { Plus, X, Repeat, Calendar, Clock, AlertTriangle, CheckCircle2, SprayCan } from 'lucide-react'
 import { describeSchedule, fmtTime } from '../../pages/housekeeping/ILSchedules'
 import { parseDay } from '../../lib/dates'
+import { useDayAvailability, DayPicker, isoDay, addDays } from './ILAvailability'
 
 const STATUS = {
   pending:     { label: 'Requested',   cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400' },
@@ -22,10 +23,15 @@ const isLate = v => v.status === 'booked' && v.booked_date && (startsAt(v) - Dat
 
 function RequestModal({ resident, source, profile, orgId, onClose, onSaved }) {
   const [notes, setNotes] = useState('')
-  const [when, setWhen] = useState('')
+  const [day, setDay] = useState(null)
+  const [anyDay, setAnyDay] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const tomorrow = addDays(isoDay(new Date()), 1)
+  const { days, loading, reload } = useDayAvailability({ from: tomorrow, to: addDays(tomorrow, 27), resident: resident.id })
+  const anyOpen = Object.values(days).some(d => d.status === 'open')
   async function submit() {
+    if (!day && !anyDay) { setError('Please pick a day, or choose "Any day is fine".'); return }
     setSaving(true); setError('')
     const { error: err } = await supabase.from('il_cleaning_requests').insert({
       organization_id: orgId,
@@ -33,19 +39,20 @@ function RequestModal({ resident, source, profile, orgId, onClose, onSaved }) {
       resident_name: `${resident.last_name}, ${resident.first_name}`,
       unit: resident.unit || resident.room || null,
       request_notes: notes.trim() || 'Cleaning request',
-      preferred_dates: when.trim() || null,
+      requested_date: anyDay ? null : day,
+      preferred_dates: anyDay ? 'Any day' : null,
       status: 'pending',
       source,
       requested_by: profile.id,
       requested_by_name: `${profile.first_name} ${profile.last_name} (${source === 'family' ? 'Family' : 'Resident'})`,
     })
     setSaving(false)
-    if (err) { setError(err.message); return }
+    if (err) { setError(err.message); setDay(null); reload(); return }
     onSaved()
   }
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg">
+      <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg max-h-[95vh] overflow-y-auto">
         <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800">
           <h2 className="font-semibold text-slate-800 dark:text-slate-100">Request a Cleaning</h2>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"><X size={18} /></button>
@@ -53,9 +60,18 @@ function RequestModal({ resident, source, profile, orgId, onClose, onSaved }) {
         <div className="px-5 py-4 space-y-4">
           {error && <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">{error}</div>}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">When works best?</label>
-            <input value={when} onChange={e => setWhen(e.target.value)} placeholder="e.g. Tuesday or Thursday mornings"
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Which day?</label>
+            {loading ? <div className="py-8 text-center text-slate-400 text-sm">Loading open days…</div> : (
+              <div className={anyDay ? 'opacity-40 pointer-events-none' : ''}>
+                <DayPicker days={days} from={tomorrow} weeks={4} value={day} onPick={d => { setDay(d); setAnyDay(false) }} strict large />
+              </div>
+            )}
+            {!loading && !anyOpen && <p className="text-sm text-amber-700 mt-2">No open days in the next 4 weeks. Choose "Any day is fine" and Housekeeping will find a time.</p>}
+            <label className="flex items-center gap-2 mt-3 text-sm text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={anyDay} onChange={e => { setAnyDay(e.target.checked); if (e.target.checked) setDay(null) }} />
+              Any day is fine
+            </label>
+            {day && <p className="text-sm font-semibold text-brand-700 dark:text-brand-300 mt-2">You chose {fmtDay(day)}.</p>}
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">What would you like done?</label>
@@ -63,7 +79,7 @@ function RequestModal({ resident, source, profile, orgId, onClose, onSaved }) {
               placeholder="e.g. Kitchen and bathrooms, change the bed linens. Or ask for a regular weekly cleaning."
               className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
           </div>
-          <p className="text-xs text-slate-400">Housekeeping will set the date and time and it will show here once it's scheduled.</p>
+          <p className="text-xs text-slate-400">Housekeeping will confirm the day. It shows under Upcoming cleanings once it's booked.</p>
         </div>
         <div className="px-5 pb-5 flex gap-2">
           <button onClick={onClose} className="flex-1 py-3 text-sm font-medium text-slate-600 dark:text-slate-300 rounded-xl border border-slate-200 dark:border-slate-700">Cancel</button>
@@ -186,7 +202,7 @@ export default function PortalHousekeeping({ resident, source, profile, orgId })
               <div key={v.id} className={`${card} px-4 py-3 flex items-center gap-3`}>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-slate-700 dark:text-slate-200 truncate">{v.request_notes || 'Cleaning request'}</p>
-                  <p className="text-xs text-slate-400">Sent {new Date(v.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
+                  <p className="text-xs text-slate-400">{v.requested_date ? `For ${fmtDay(v.requested_date)} · ` : ''}Sent {new Date(v.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
                 </div>
                 <Badge s="pending" />
                 <button onClick={() => setCancelling(v)} className="text-xs font-semibold text-red-600 hover:underline">Cancel</button>

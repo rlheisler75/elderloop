@@ -165,6 +165,14 @@ export function ScheduleModal({ schedule, residents, housekeepers, onClose, onSa
   const [error, setError] = useState('')
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
   const need = NEEDS[f.frequency]
+  // The housekeeper's usual work days (20261207_il_housekeeper_availability.sql), for a warning.
+  const [hkDays, setHkDays] = useState(null)
+  useEffect(() => {
+    if (!f.assigned_to) { setHkDays(null); return }
+    supabase.from('il_hk_availability').select('work_days').eq('profile_id', f.assigned_to).maybeSingle()
+      .then(({ data }) => setHkDays(data?.work_days || null))
+  }, [f.assigned_to])
+  const offDays = hkDays ? (f.frequency === 'daily' ? [1, 2, 3, 4, 5] : f.weekdays).filter(d => !hkDays.includes(d)) : []
 
   function setFrequency(freq) {
     const n = NEEDS[freq]
@@ -277,6 +285,11 @@ export function ScheduleModal({ schedule, residents, housekeepers, onClose, onSa
             <textarea value={f.notes} onChange={e => set('notes', e.target.value)} rows={2} className={`${inputCls} resize-none`}
               placeholder="e.g. Bathrooms and kitchen, change bed linens" />
           </div>
+          {offDays.length > 0 && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900">
+              {personName(housekeepers.find(h => h.id === f.assigned_to))} doesn't usually work {offDays.map(dayName).join(' or ')}. Check Availability, or pick another day.
+            </p>
+          )}
           <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg px-3 py-2">
             {describeSchedule(f) ? `${describeSchedule(f)}.` : 'Choose the days above.'} Weekdays only. Visits are booked about 8 weeks ahead and kept topped up.
             {!isNew && ' Saving changes replaces the upcoming visits that are still only booked.'}

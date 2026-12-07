@@ -7,8 +7,9 @@ const NAV = [
   { id: 'il',  num: '02', label: 'Independent Living visits' },
   { id: 'recurring', num: '03', label: 'Recurring cleanings' },
   { id: 'calendar', num: '04', label: 'Week & Month' },
-  { id: 'portal', num: '05', label: 'Residents & families' },
-  { id: 'linen', num: '06', label: 'Linen' },
+  { id: 'myday', num: '05', label: 'My Day & availability' },
+  { id: 'portal', num: '06', label: 'Residents & families' },
+  { id: 'linen', num: '07', label: 'Linen' },
 ]
 
 export default function HousekeepingGuide() {
@@ -82,18 +83,38 @@ export default function HousekeepingGuide() {
             <Frame src={SHOT('il-month.png')} alt="Month view" caption="A whole month of visits; click a day to open that week" />
           </SectionBlock>
 
-          <SectionBlock id="portal" num="05" title="Residents & families"
+          <SectionBlock id="myday" num="05" title="My Day & availability"
+            dek="My Day is a housekeeper's list for one day, made for a phone. Availability says which days each housekeeper works, so residents and families can only ask for open days.">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">My Day</h3>
+            <Steps items={[
+              { k: '•', text: <><b className="text-slate-900">Independent Living → My Day</b> opens on today's cleanings. The arrows move a day at a time; <b className="text-slate-900">Today</b> comes back.</> },
+              { k: '•', text: <>Tap <b className="text-slate-900">Done</b> when you finish a cleaning. It records the hours shown (use − and + to change them) and goes to Resident Charges for billing. <b className="text-slate-900">Undo</b> takes it back if it hasn't been billed.</> },
+              { k: '•', text: <><b className="text-slate-900">Move</b> picks another day. Green days are open, yellow days are full, and grey days are days off.</> },
+              { k: '•', text: <><b className="text-slate-900">Log a cleaning I just did</b> is for a cleaning that wasn't booked: search the resident, set the hours, and tap <b className="text-slate-900">Save as done</b>.</> },
+              { k: '•', text: <><b className="text-slate-900">Requests waiting</b> lists new requests. Tap <b className="text-slate-900">Book</b> to book the day the resident asked for, or <b className="text-slate-900">Other day</b> to pick another.</> },
+              { k: '•', text: <>Supervisors see everyone's day and can choose one housekeeper from the list at the top.</> },
+            ]} />
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3 mt-6">Availability</h3>
+            <Steps items={[
+              { k: 1, text: <>Open <b className="text-slate-900">Independent Living → Availability</b>. For each housekeeper, choose their <b className="text-slate-900">work days</b> and how many <b className="text-slate-900">cleaning hours a day</b> they have, then tap <b className="text-slate-900">Set availability</b>.</> },
+              { k: 2, text: <>Add <b className="text-slate-900">Days off</b> for vacation, sick days or training. Choose <b className="text-slate-900">Everyone</b> for a holiday.</> },
+              { k: 3, text: <><b className="text-slate-900">What residents will see</b> shows the next five weeks. Point at a day to see why it's full or not available.</> },
+            ]} />
+            <Tip>A day is <b className="text-slate-900">Fully booked</b> once its visits add up to the housekeeper's hours (a visit with no estimate counts as 1 hour). Staff can still book any day: the request form warns you, and so does a recurring schedule on a day the housekeeper doesn't work. Until anyone's availability is set, every weekday shows as open.</Tip>
+          </SectionBlock>
+
+          <SectionBlock id="portal" num="06" title="Residents & families"
             dek="Independent Living residents and their families have a Housekeeping tab in their portal.">
             <Frame src={SHOT('portal-housekeeping.png')} alt="Housekeeping tab in the family portal" caption="What a resident or family member sees: the regular schedule and upcoming cleanings" narrow />
             <Steps items={[
-              { k: '•', text: <>They can <b className="text-slate-900">Request a Cleaning</b>. It arrives in All Requests as Pending, tagged <b className="text-slate-900">🏠 Resident</b> or <b className="text-slate-900">👨‍👩‍👧 Family</b>; book it as usual and it shows as Scheduled in their portal.</> },
+              { k: '•', text: <>They can <b className="text-slate-900">Request a Cleaning</b> and pick a day. Only open days can be chosen (see Availability), or they can tick <b className="text-slate-900">Any day is fine</b>. It arrives in All Requests as Pending, tagged <b className="text-slate-900">🏠 Resident</b> or <b className="text-slate-900">👨‍👩‍👧 Family</b>; book it as usual and it shows as Scheduled in their portal.</> },
               { k: '•', text: <>They see their regular schedule and upcoming visits, and can <b className="text-slate-900">Cancel</b> one visit. The assigned housekeeper (or, if no one is assigned, the Housekeeping supervisors) gets a bell.</> },
               { k: '•', text: <>Cancelling a booked visit less than 24 hours ahead is flagged as a <b className="text-slate-900">late cancel</b>: they're warned it may be charged, the visit shows who cancelled and why, and a late-cancel charge goes to Resident Charges for the office to bill or void.</> },
             ]} />
             <Tip>Residents and families never see staff notes, hours or billing. They only see the date, time, estimated length and status.</Tip>
           </SectionBlock>
 
-          <SectionBlock id="linen" num="06" title="Linen"
+          <SectionBlock id="linen" num="07" title="Linen"
             dek="Log linen pulled from service so replacement cost is tied to loss. With the Budgets add-on, the tab also shows linen and chemical cost per occupied room day.">
             <Frame src={SHOT('linen.png')} alt="Linen tab" caption="Linen and chemical cost per occupied room day, the loss rate, and a six-month trend" />
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">How to use it</h3>
@@ -112,6 +133,9 @@ export default function HousekeepingGuide() {
             ['Schedule a booked cleaning', 'Open the request → set status to Booked'],
             ['Record hours and services after a job', 'Open the request → set status to Completed'],
             ['Print a receipt for a resident', 'Independent Living → print icon on a completed request'],
+            ['See and finish today’s cleanings', 'Independent Living → My Day → Done'],
+            ['Log a cleaning that wasn’t booked', 'My Day → Log a cleaning I just did'],
+            ['Set work days, hours and days off', 'Independent Living → Availability'],
             ['Set up a regular cleaning', 'Independent Living → Recurring → New Schedule'],
             ['See this week’s visits', 'Independent Living → Week (My visits or Everyone)'],
             ['See the whole month', 'Independent Living → Month'],

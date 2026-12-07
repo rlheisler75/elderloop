@@ -12,6 +12,8 @@ import RegRefBanner from '../../components/ui/RegRefBanner'
 import HousekeepingLinen from './HousekeepingLinen'
 import { parseDay } from '../../lib/dates'
 import { useILLookups, ResidentPicker, ScheduleModal, ScheduleList, WeekView, MonthView } from './ILSchedules'
+import MyDay from '../../components/housekeeping/MyDay'
+import { AvailabilityPanel, DayWarning } from '../../components/housekeeping/ILAvailability'
 
 // ── Status helpers ─────────────────────────────────────────────
 const IL_STATUSES = [
@@ -118,6 +120,7 @@ function ILRequestModal({ request, onClose, onSave, canBill = true, residents = 
     phone:           request?.phone           || '',
     request_notes:   request?.request_notes   || '',
     preferred_dates: request?.preferred_dates || '',
+    requested_date:  request?.requested_date  || '',
     status:          request?.status          || 'pending',
     booked_date:     request?.booked_date     || '',
     booked_time:     request?.booked_time     || '',
@@ -140,6 +143,7 @@ function ILRequestModal({ request, onClose, onSave, canBill = true, residents = 
       organization_id: profile.organization_id,
       // Null-out empty strings for typed columns — PostgreSQL rejects '' for date/time/numeric
       booked_date:    form.booked_date    || null,
+      requested_date: form.requested_date || null,
       booked_time:    form.booked_time    || null,
       duration_hours: form.duration_hours || null,
       actual_hours:   form.actual_hours   || null,
@@ -238,7 +242,11 @@ function ILRequestModal({ request, onClose, onSave, canBill = true, residents = 
 
           {/* Request details */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Preferred Dates/Times</label>
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Requested Day</label>
+            <input type="date" value={form.requested_date} onChange={e => set('requested_date', e.target.value)}
+              className="w-full mb-2 px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100" />
+            {form.status === 'pending' && form.requested_date && <DayWarning date={form.requested_date} housekeeper={form.assigned_to || null} />}
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5 mt-3">Preferred Dates/Times</label>
             <input value={form.preferred_dates} onChange={e => set('preferred_dates', e.target.value)}
               className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
               placeholder="e.g. Monday or Wednesday mornings" />
@@ -256,7 +264,8 @@ function ILRequestModal({ request, onClose, onSave, canBill = true, residents = 
             <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</label>
             <div className="flex flex-wrap gap-2">
               {IL_STATUSES.map(s => (
-                <button key={s.key} onClick={() => set('status', s.key)}
+                <button key={s.key} onClick={() => setForm(f => ({ ...f, status: s.key,
+                    booked_date: s.key === 'booked' && !f.booked_date && f.requested_date ? f.requested_date : f.booked_date }))}
                   className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-all ${form.status === s.key ? s.color + ' ring-2 ring-offset-1 ring-brand-400' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'}`}>
                   {s.label}
                 </button>
@@ -288,6 +297,7 @@ function ILRequestModal({ request, onClose, onSave, canBill = true, residents = 
                     placeholder="2.0" />
                 </div>
               </div>
+              {form.status === 'booked' && form.booked_date && form.booked_date !== request?.booked_date && <DayWarning date={form.booked_date} housekeeper={form.assigned_to || null} />}
             </div>
           )}
 
@@ -512,7 +522,7 @@ export default function Housekeeping() {
   const [inspections, setInspections]       = useState([])
   const [ilRequests, setILRequests]         = useState([])
   const [ilSchedules, setILSchedules]       = useState([])
-  const [ilView, setILView]                 = useState('week')
+  const [ilView, setILView]                 = useState('myday')
   const [weekStart, setWeekStart]           = useState(null)
   const [schedModal, setSchedModal]         = useState(null) // null | 'new' | schedule row
   const { residents: ilResidents, housekeepers } = useILLookups()
@@ -792,10 +802,12 @@ export default function Housekeeping() {
 
           <div className="flex gap-1 mb-4 border-b border-slate-200 dark:border-slate-700">
             {[
+              { key: 'myday',     label: 'My Day' },
               { key: 'week',      label: 'Week' },
               { key: 'month',     label: 'Month' },
               { key: 'schedules', label: `Recurring (${ilSchedules.filter(s => s.is_active).length})` },
               { key: 'requests',  label: 'All Requests' },
+              { key: 'availability', label: 'Availability' },
             ].map(v => (
               <button key={v.key} onClick={() => setILView(v.key)}
                 className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${ilView === v.key ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-200'}`}>
@@ -803,6 +815,13 @@ export default function Housekeeping() {
               </button>
             ))}
           </div>
+
+          {ilView === 'myday' && (
+            <MyDay visits={ilRequests} housekeepers={housekeepers} residents={ilResidents} canEdit={canEditIL}
+              onOpen={r => { setEditILRequest(r); setShowILModal(true) }} onChanged={fetchAll} />
+          )}
+
+          {ilView === 'availability' && <AvailabilityPanel housekeepers={housekeepers} canEdit={canEditIL} />}
 
           {ilView === 'week' && (
             <WeekView visits={ilRequests} housekeepers={housekeepers} canEdit={canEditIL} StatusBadge={StatusBadge} startDate={weekStart}

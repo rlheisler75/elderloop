@@ -89,7 +89,7 @@ export default function PortalGuide() {
             <Steps items={[
               { k: 1, text: <>Open <B>Housekeeping</B>. <B>Regular cleaning</B> shows the standing schedule, for example <i>Every Tuesday at 9:00 AM</i>.</> },
               { k: 2, text: <><B>Upcoming cleanings</B> lists the next visits with the date, time and about how long. A request you sent shows <B>Waiting to be scheduled</B> until Housekeeping books it.</> },
-              { k: 3, text: <>Need an extra cleaning or a new regular one? Tap <B>Request a Cleaning</B>, say when works best and what you'd like done, and tap <B>Send Request</B>.</> },
+              { k: 3, text: <>Need an extra cleaning or a new regular one? Tap <B>Request a Cleaning</B> and pick a green day (grey days are when nobody is working, and Full days are booked up), or tick <B>Any day is fine</B>. Say what you'd like done and tap <B>Send Request</B>.</> },
               { k: 4, text: <>Can't make one? Tap <B>Cancel</B> next to it, add a reason if you like, and tap <B>Cancel Cleaning</B>. Only that visit is cancelled; the regular schedule stays the same.</> },
             ]} />
             <Tip warn>Please cancel at least 24 hours ahead. Cancelling less than 24 hours before a cleaning may result in a charge, and the app warns you before you confirm.</Tip>
