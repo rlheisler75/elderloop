@@ -17,7 +17,7 @@ import {
   CheckCircle2, AlertCircle, Activity, Send,
   ThumbsUp, ThumbsDown, Save, Home, Radio,
   Maximize, Star, Sun, Coffee, Soup, Cookie,
-  MapPin, User, Car, SprayCan,
+  MapPin, User, Car, SprayCan, ArrowLeft,
 } from 'lucide-react'
 import { TripRequestModal, TripRequestList } from '../../components/transportation/TripRequests'
 import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
@@ -80,7 +80,7 @@ function MaintenanceModal({ resident, profile, orgId, onClose, onSaved }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   const handleSubmit = async () => {
-    if (!form.title.trim()) { setError('Please describe the issue'); return }
+    if (!form.title.trim()) { setError('Please tell us what needs fixing'); return }
     setSaving(true)
     // Housekeeping requests go into the same il_cleaning_requests bucket the
     // Housekeeping team already manages, rather than the general Work Orders queue.
@@ -119,47 +119,55 @@ function MaintenanceModal({ resident, profile, orgId, onClose, onSaved }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4">
       <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg max-h-[92vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
-          <div>
-            <h2 className="font-semibold text-slate-800 dark:text-slate-100">Maintenance Request</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{residentPlace(resident, { withUnit: true }) || 'N/A'}</p>
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Request a Repair</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{residentPlace(resident, { withUnit: true }) || 'N/A'}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex-shrink-0">
+            <X size={18} /> Close
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {error && <div className="px-3 py-2 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-red-700 dark:text-red-400 text-sm">{error}</div>}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+          <div className="flex items-start gap-3 p-3.5 bg-red-50 dark:bg-red-950/30 border-2 border-red-200 dark:border-red-900 rounded-xl">
+            <AlertCircle size={22} className="text-red-600 mt-0.5 flex-shrink-0" />
+            <p className="text-sm font-semibold text-red-800 dark:text-red-300">Emergency? Don't use this form. Call the front desk or press your call button.</p>
+          </div>
+
+          {error && <div className="px-3 py-2.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-red-700 dark:text-red-400 text-sm font-medium">{error}</div>}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">What needs fixing? <span className="text-red-500">*</span></label>
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">What needs fixing? <span className="text-red-500">*</span></label>
             <input value={form.title} onChange={e => set('title', e.target.value)}
-              placeholder="e.g. Dripping faucet, light bulb out, heat not working..."
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent" />
+              placeholder="For example: dripping faucet, light out, too cold"
+              className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent" />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Category</label>
-            <div className="grid grid-cols-3 min-[400px]:grid-cols-4 gap-2">
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">What kind of problem?</label>
+            <div className="grid grid-cols-2 min-[440px]:grid-cols-4 gap-2">
               {WO_CATEGORIES.map(cat => (
-                <button key={cat.key} onClick={() => set('category', cat.key)}
-                  className={`flex flex-col items-center gap-1 p-2 rounded-xl border-2 transition-all ${form.category === cat.key ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50' : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700'}`}>
-                  <span className="text-lg leading-none">{cat.emoji}</span>
-                  <span className="text-xs text-slate-600 dark:text-slate-300 leading-tight text-center">{cat.label}</span>
+                <button key={cat.key} type="button" onClick={() => set('category', cat.key)}
+                  className={`flex flex-col items-center justify-center gap-1.5 min-h-[76px] p-2 rounded-xl border-2 transition-all ${form.category === cat.key ? 'border-brand-600 bg-brand-50 dark:bg-brand-950/50 ring-2 ring-brand-200 dark:ring-brand-900' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}`}>
+                  <span className="text-2xl leading-none">{cat.emoji}</span>
+                  <span className={`text-sm leading-tight text-center ${form.category === cat.key ? 'font-bold text-brand-800 dark:text-brand-300' : 'font-medium text-slate-700 dark:text-slate-300'}`}>{cat.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Urgency</label>
-            <div className="flex gap-2">
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">How soon does it need fixing?</label>
+            <div className="grid grid-cols-3 gap-2">
               {[
-                { key: 'low', label: 'Not Urgent', cls: 'border-slate-400 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300' },
-                { key: 'normal', label: 'Normal', cls: 'border-amber-400 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400' },
-                { key: 'high', label: 'Urgent', cls: 'border-red-400 bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400' },
+                { key: 'low', label: 'No rush', cls: 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' },
+                { key: 'normal', label: 'Soon', cls: 'border-amber-500 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300' },
+                { key: 'high', label: 'Right away', cls: 'border-red-500 bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-300' },
               ].map(p => (
-                <button key={p.key} onClick={() => set('priority', p.key)}
-                  className={`flex-1 py-2 rounded-xl border-2 text-xs font-semibold transition-all ${form.priority === p.key ? p.cls : 'border-slate-100 dark:border-slate-800 text-slate-400'}`}>
+                <button key={p.key} type="button" onClick={() => set('priority', p.key)}
+                  className={`py-3 px-1 rounded-xl border-2 text-base font-semibold transition-all ${form.priority === p.key ? p.cls : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'}`}>
                   {p.label}
                 </button>
               ))}
@@ -167,34 +175,29 @@ function MaintenanceModal({ resident, profile, orgId, onClose, onSaved }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Details <span className="text-slate-400 font-normal normal-case">(optional)</span></label>
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">Anything else we should know? <span className="text-slate-500 font-normal">(optional)</span></label>
             <textarea value={form.description} onChange={e => set('description', e.target.value)}
-              placeholder="Any extra details that would help maintenance..." rows={3}
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
+              placeholder="Where it is, when it started..." rows={3}
+              className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
           </div>
 
           {form.category !== 'housekeeping' && (
-            <label className="flex items-start gap-2.5 p-3 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl cursor-pointer">
+            <label className="flex items-start gap-3 p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer">
               <input type="checkbox" checked={form.permission_to_enter} onChange={e => set('permission_to_enter', e.target.checked)}
-                className="w-4 h-4 mt-0.5 rounded text-brand-600" />
+                className="mt-0.5 rounded text-brand-600 flex-shrink-0" />
               <span>
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Permission to enter my home</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">Maintenance may go in if I’m not there.</span>
+                <span className="block text-base font-semibold text-slate-800 dark:text-slate-200">It's OK to come in if I'm not home</span>
+                <span className="block text-sm text-slate-500 dark:text-slate-400">Maintenance may enter to do the repair.</span>
               </span>
             </label>
           )}
-
-          <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900 rounded-xl">
-            <AlertCircle size={14} className="text-amber-600 mt-0.5 flex-shrink-0" />
-            <p className="text-xs text-amber-700 dark:text-amber-400">For emergencies, please call the front desk or press your call button.</p>
-          </div>
         </div>
 
         <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 flex gap-3 flex-shrink-0">
-          <button onClick={onClose} className="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-600 dark:text-slate-300 font-medium">Cancel</button>
+          <button onClick={onClose} className="flex-1 py-3.5 border-2 border-slate-300 dark:border-slate-600 rounded-xl text-base text-slate-700 dark:text-slate-300 font-semibold">Cancel</button>
           <button onClick={handleSubmit} disabled={saving}
-            className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-            {saving ? 'Submitting...' : <><Wrench size={14} /> Submit</>}
+            className="flex-[2] py-3.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-base font-bold rounded-xl transition-colors flex items-center justify-center gap-2">
+            {saving ? 'Sending...' : <><Send size={18} /> Send Request</>}
           </button>
         </div>
       </div>
@@ -248,18 +251,18 @@ function DiningTab({ resident, orgId }) {
       {/* Order button — only where the community offers meal delivery (Org Settings) */}
       {organization?.meal_ordering_enabled !== false && (
         <button onClick={() => setShowOrderModal(true)}
-          className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-2xl transition-colors shadow-sm">
-          <UtensilsCrossed size={18} /> Order Meal Delivery
+          className="w-full flex items-center justify-center gap-2 py-4 bg-brand-600 hover:bg-brand-700 text-white text-lg font-bold rounded-2xl transition-colors shadow-sm">
+          <UtensilsCrossed size={24} /> Order Meal Delivery
         </button>
       )}
 
-      <PortalMenu orgId={orgId} residentId={resident?.id} careLevel={resident?.care_level} />
+      <PortalMenu orgId={orgId} residentId={resident?.id} careLevel={resident?.care_level} bigTitle />
 
       {/* Recent orders */}
       {orders.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-          <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800">
-            <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">Recent Orders</h4>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">My Recent Orders</h2>
           </div>
           <div className="divide-y divide-slate-50 dark:divide-slate-800">
             {orders.slice(0, 5).map(o => {
@@ -271,7 +274,7 @@ function DiningTab({ resident, orgId }) {
                     {mt && <mt.icon size={14} className={st.color} />}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{o.items}</div>
+                    <div className="text-base font-semibold text-slate-800 dark:text-slate-100 break-words">{o.items}</div>
                     <div className="text-xs text-slate-400">{mt?.label} · {relativeTime(o.created_at)}</div>
                   </div>
                   <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${st.bg} ${st.color} flex-shrink-0`}>{st.label}</span>
@@ -283,10 +286,10 @@ function DiningTab({ resident, orgId }) {
       )}
 
       {/* Food preferences */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-        <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800">
-          <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">My Food Preferences</h4>
-          <p className="text-xs text-slate-400 mt-0.5">Tell the kitchen what you love and what to avoid</p>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">My Food Likes and Dislikes</h2>
+          <p className="text-base text-slate-500 dark:text-slate-400 mt-0.5">Tell the kitchen what you love and what to skip</p>
         </div>
         <div className="px-5 py-4 space-y-4">
           {dietProfile ? (
@@ -307,28 +310,28 @@ function DiningTab({ resident, orgId }) {
               )}
 
               <div>
-                <label className="flex items-center gap-2 text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide mb-1.5">
-                  <ThumbsUp size={12} /> Foods I Love
+                <label className="flex items-center gap-2 text-base font-bold text-green-700 dark:text-green-400 mb-2">
+                  <ThumbsUp size={20} /> Foods I Love
                 </label>
                 <textarea value={likes} onChange={e => setLikes(e.target.value)} rows={3}
                   placeholder="e.g. Chicken soup, apple pie, sweet tea, scrambled eggs..."
-                  className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-400 resize-none" />
+                  className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-green-400 resize-none" />
               </div>
 
               <div>
-                <label className="flex items-center gap-2 text-xs font-semibold text-red-600 dark:text-red-400 uppercase tracking-wide mb-1.5">
-                  <ThumbsDown size={12} /> Foods I Don't Like
+                <label className="flex items-center gap-2 text-base font-bold text-red-700 dark:text-red-400 mb-2">
+                  <ThumbsDown size={20} /> Foods I Don't Like
                 </label>
                 <textarea value={dislikes} onChange={e => setDislikes(e.target.value)} rows={3}
                   placeholder="e.g. Liver, Brussels sprouts, spicy food..."
-                  className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none" />
+                  className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-red-400 resize-none" />
               </div>
 
               <button onClick={handleSavePrefs} disabled={saving}
-                className={`w-full py-2.5 rounded-xl text-sm font-semibold transition-all flex items-center justify-center gap-2 ${
+                className={`w-full py-3.5 rounded-xl text-base font-bold transition-all flex items-center justify-center gap-2 ${
                   saved ? 'bg-green-500 text-white' : 'bg-brand-600 hover:bg-brand-700 text-white'
                 }`}>
-                {saved ? <><CheckCircle2 size={14} /> Saved!</> : saving ? 'Saving...' : <><Save size={14} /> Save Preferences</>}
+                {saved ? <><CheckCircle2 size={20} /> Saved!</> : saving ? 'Saving...' : <><Save size={20} /> Save My Likes</>}
               </button>
             </>
           ) : (
@@ -351,6 +354,66 @@ function DiningTab({ resident, orgId }) {
       )}
     </div>
   )
+}
+
+// ── Text size (saved on this device) ─────────────────────────
+// Scales the whole portal through the root font size; reset when the portal closes.
+const TEXT_SIZES = [
+  { key: 'normal',  label: 'Normal',  pct: 100, sample: 'text-base' },
+  { key: 'large',   label: 'Large',   pct: 115, sample: 'text-xl' },
+  { key: 'largest', label: 'Largest', pct: 130, sample: 'text-2xl' },
+]
+const TEXT_SIZE_KEY = 'elderloop_resident_text_size'
+
+function useTextSize() {
+  const [size, setSize] = useState(() => {
+    try { return localStorage.getItem(TEXT_SIZE_KEY) || 'normal' } catch { return 'normal' }
+  })
+  useEffect(() => {
+    const pct = (TEXT_SIZES.find(s => s.key === size) || TEXT_SIZES[0]).pct
+    document.documentElement.style.fontSize = pct === 100 ? '' : `${pct}%`
+    try { localStorage.setItem(TEXT_SIZE_KEY, size) } catch { /* private mode */ }
+  }, [size])
+  useEffect(() => () => { document.documentElement.style.fontSize = '' }, [])
+  return [size, setSize]
+}
+
+function TextSizePicker({ size, onChange }) {
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3">
+      <div className="text-sm font-semibold text-slate-600 dark:text-slate-300 mb-2 px-1">Text size</div>
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Text size">
+        {TEXT_SIZES.map(s => (
+          <button key={s.key} role="radio" aria-checked={size === s.key} onClick={() => onChange(s.key)}
+            className={`flex flex-col items-center justify-end gap-0.5 py-2 rounded-xl border-2 transition-colors ${size === s.key ? 'border-brand-600 bg-brand-50 dark:bg-brand-950/50 text-brand-800 dark:text-brand-300' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}>
+            <span className={`${s.sample} font-bold leading-none`}>A</span>
+            <span className="text-sm font-medium">{s.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Big "back to Home" bar shown at the top of every section
+function SectionHeader({ icon: Icon, title, color, onHome }) {
+  return (
+    <div className="mt-4 mb-5">
+      <button onClick={onHome}
+        className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-300 dark:border-slate-600 text-base font-bold text-slate-700 dark:text-slate-200 hover:border-brand-500 shadow-sm">
+        <ArrowLeft size={22} /> Back to Home
+      </button>
+      <h1 className="mt-4 text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-3" style={{ fontFamily: '"Playfair Display", serif' }}>
+        <span className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}><Icon size={24} /></span>
+        {title}
+      </h1>
+    </div>
+  )
+}
+
+const greeting = () => {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
 }
 
 // ── Main Resident Portal ──────────────────────────────────────
@@ -377,10 +440,30 @@ export default function ResidentPortal() {
   const [rideRequests, setRideRequests] = useState([])
   const [showRideModal, setShowRideModal] = useState(false)
   const hasRides = (orgModules || []).includes('transportation')
+  const [textSize, setTextSize] = useTextSize()
 
   const orgId = organization?.id || profile?.organization_id
 
   useEffect(() => { if (profile?.id && orgId) fetchAll() }, [profile?.id, orgId])
+
+  // Sections are history entries, so the phone's Back button returns to Home
+  // instead of leaving the portal.
+  useEffect(() => {
+    const onPop = (e) => setTab(e.state?.rtab || 'home')
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  const go = (key) => {
+    const st = window.history.state || {}
+    if (key === 'home') {
+      if (st.rtab) window.history.back(); else setTab('home')
+    } else {
+      if (st.rtab) window.history.replaceState({ ...st, rtab: key }, '')
+      else window.history.pushState({ ...st, rtab: key }, '')
+      setTab(key)
+    }
+    window.scrollTo(0, 0)
+  }
 
   async function fetchAll() {
     setLoading(true)
@@ -449,7 +532,7 @@ export default function ResidentPortal() {
     }))
     const wos = [...(woRes.data || []), ...ilAsWO].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     setWorkOrders(wos)
-    setOpenWOs(wos.filter(w => w.status !== 'closed').length)
+    setOpenWOs(wos.filter(w => !['closed', 'cancelled'].includes(w.status)).length)
 
     setLoading(false)
   }
@@ -480,41 +563,45 @@ export default function ResidentPortal() {
 
   // IL housekeeping requests, visits and cancelling (20261130_il_cleaning_portal.sql)
   const hasHousekeeping = (orgModules || []).includes('housekeeping') && resident?.care_level === 'independent'
+  const mealOrdering = organization?.meal_ordering_enabled !== false
+  const pendingRides = rideRequests.filter(r => r.status === 'pending').length
 
-  const TABS = [
-    { key: 'home',        label: 'Home',        icon: Home },
-    { key: 'maintenance', label: 'Maintenance',  icon: Wrench,         badge: openWOs },
-    { key: 'dining',      label: 'Dining',       icon: UtensilsCrossed },
-    { key: 'activities',  label: 'Activities',   icon: Calendar },
-    { key: 'chapel',      label: 'Chapel',       icon: Church },
-    hasRides && { key: 'rides', label: 'Rides',      icon: Car, badge: rideRequests.filter(r => r.status === 'pending').length },
-    hasHousekeeping && { key: 'housekeeping', label: 'Housekeeping', icon: SprayCan },
+  // Home tiles = the portal's sections
+  const SECTIONS = [
+    { key: 'maintenance', label: 'Repairs',     hint: 'Report something broken', icon: Wrench,          color: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400', badge: openWOs, badgeLabel: 'open' },
+    { key: 'dining',      label: 'Dining',      hint: mealOrdering ? 'Menu and meal delivery' : 'Menu and food likes', icon: UtensilsCrossed, color: 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400' },
+    { key: 'activities',  label: 'Activities',  hint: "This week's events",      icon: Calendar,        color: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400' },
+    { key: 'chapel',      label: 'Chapel',      hint: liveService ? 'Live now' : 'Services and videos', icon: Church, color: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400' },
+    hasRides && { key: 'rides', label: 'Rides', hint: 'Request a ride', icon: Car, color: 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400', badge: pendingRides, badgeLabel: 'waiting' },
+    hasHousekeeping && { key: 'housekeeping', label: 'Housekeeping', hint: 'Cleaning visits', icon: SprayCan, color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400' },
   ].filter(Boolean)
+  const section = SECTIONS.find(s => s.key === tab)
+
+  const cardCls = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm'
+  const headBtnCls = 'flex flex-col items-center justify-center gap-0.5 min-w-[60px] px-2 py-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors'
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="senior-portal min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 sticky top-0 z-40">
-        <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-brand-600 rounded-lg flex items-center justify-center overflow-hidden">
-              <img src="/icon-192.png" alt="ElderLoop" className="w-full h-full object-cover" />
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
+        <div className="max-w-2xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+          <button onClick={() => go('home')} className="flex items-center gap-2 min-w-0" aria-label="Home">
+            <div className="w-9 h-9 bg-brand-600 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0">
+              <img src="/icon-192.png" alt="" className="w-full h-full object-cover" />
             </div>
-            <span className="font-semibold text-slate-800 dark:text-slate-100" style={{ fontFamily: '"Playfair Display", serif' }}>ElderLoop</span>
-          </div>
-          <div className="flex items-center gap-3">
-            {organization?.name && <span className="text-xs text-slate-400 hidden sm:block">{organization.name}</span>}
-            <button onClick={() => setShowProfile(true)}
-              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" title="My Account">
-              <User size={16} />
+            <span className="font-semibold text-slate-800 dark:text-slate-100 truncate hidden min-[420px]:block" style={{ fontFamily: '"Playfair Display", serif' }}>
+              {organization?.name || 'ElderLoop'}
+            </span>
+          </button>
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button onClick={() => setShowProfile(true)} className={headBtnCls}>
+              <User size={22} /><span className="text-xs font-semibold">Account</span>
             </button>
-            <button onClick={() => setShowFeedback(true)}
-              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" title="Help & Feedback">
-              <LifeBuoy size={16} />
+            <button onClick={() => setShowFeedback(true)} className={headBtnCls}>
+              <LifeBuoy size={22} /><span className="text-xs font-semibold">Help</span>
             </button>
-            <button onClick={handleSignOut} title="Sign Out"
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              <LogOut size={13} /><span className="hidden sm:inline">Sign Out</span>
+            <button onClick={handleSignOut} className={headBtnCls}>
+              <LogOut size={22} /><span className="text-xs font-semibold">Sign Out</span>
             </button>
           </div>
         </div>
@@ -523,195 +610,174 @@ export default function ResidentPortal() {
       {showProfile && <UserProfileModal onClose={() => setShowProfile(false)} />}
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
 
-      <div className="max-w-2xl mx-auto px-4 pb-8">
-        {/* Welcome bar */}
-        <div className="mt-5 mb-4">
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100" style={{ fontFamily: '"Playfair Display", serif' }}>
-            Welcome, {profile?.first_name} 👋
-          </h1>
-          {resident && (
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-sm text-slate-500 dark:text-slate-400">
-              <MapPin size={13} className="text-slate-400" />
-              <span>{residentPlace(resident, { withUnit: true })}</span>
-              {liveService && (
-                <>
-                  <span className="text-slate-300 dark:text-slate-600">·</span>
-                  <span className="flex items-center gap-1 text-red-600 font-medium text-xs">
-                    <Radio size={11} className="animate-pulse" /> Chapel is LIVE
-                  </span>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Tab bar */}
-        <div className="flex flex-wrap gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-5">
-          {TABS.map(t => {
-            const Icon = t.icon
-            return (
-              <button key={t.key} onClick={() => setTab(t.key)}
-                className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all relative ${tab === t.key ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'}`}>
-                <Icon size={14} />
-                {t.label}
-                {t.badge > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center leading-none">
-                    {t.badge > 9 ? '9+' : t.badge}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
-
+      <div className="max-w-2xl mx-auto px-4 pb-12">
         {loading ? (
-          <div className="text-center py-16 text-slate-400">Loading...</div>
+          <div className="text-center py-20 text-lg text-slate-500">Loading...</div>
         ) : (
           <>
             {/* ── HOME ── */}
             {tab === 'home' && (
-              <div className="space-y-3">
-                {/* Quick action cards */}
-                <div className="grid grid-cols-2 gap-3 mb-2">
-                  <button onClick={() => setShowWOModal(true)}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 text-left hover:border-brand-200 dark:hover:border-brand-800 hover:shadow-md transition-all group">
-                    <div className="w-9 h-9 bg-amber-50 dark:bg-amber-950/50 rounded-xl flex items-center justify-center mb-3">
-                      <Wrench size={18} className="text-amber-600" />
-                    </div>
-                    <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">Request Repair</div>
-                    <div className="text-xs text-slate-400 mt-0.5">Submit a maintenance request</div>
-                  </button>
-                  <button onClick={() => setTab('dining')}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 text-left hover:border-brand-200 dark:hover:border-brand-800 hover:shadow-md transition-all group">
-                    <div className="w-9 h-9 bg-orange-50 dark:bg-orange-950/50 rounded-xl flex items-center justify-center mb-3">
-                      <UtensilsCrossed size={18} className="text-orange-600" />
-                    </div>
-                    {organization?.meal_ordering_enabled !== false ? <>
-                      <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">Order Food</div>
-                      <div className="text-xs text-slate-400 mt-0.5">Meal delivery to your room</div>
-                    </> : <>
-                      <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">Dining</div>
-                      <div className="text-xs text-slate-400 mt-0.5">Menu and food preferences</div>
-                    </>}
-                  </button>
+              <div className="space-y-5">
+                {/* Greeting */}
+                <div className="mt-6">
+                  <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100" style={{ fontFamily: '"Playfair Display", serif' }}>
+                    {greeting()}, {profile?.first_name}
+                  </h1>
+                  <p className="text-lg text-slate-600 dark:text-slate-300 mt-1">
+                    {today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+                  </p>
+                  {resident && residentPlace(resident, { withUnit: true }) && (
+                    <p className="flex items-center gap-1.5 text-base text-slate-500 dark:text-slate-400 mt-0.5">
+                      <MapPin size={16} /> {residentPlace(resident, { withUnit: true })}
+                    </p>
+                  )}
                 </div>
 
                 {/* Live chapel banner */}
                 {liveService && (
-                  <button onClick={() => setTab('chapel')}
-                    className="w-full bg-gradient-to-r from-brand-700 to-brand-900 rounded-2xl p-4 text-left flex items-center gap-4">
-                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center flex-shrink-0">
-                      <Radio size={20} className="text-white animate-pulse" />
+                  <button onClick={() => go('chapel')}
+                    className="w-full bg-gradient-to-r from-brand-700 to-brand-900 rounded-2xl p-5 text-left flex items-center gap-4 shadow-md">
+                    <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center flex-shrink-0">
+                      <Radio size={28} className="text-white animate-pulse" />
                     </div>
                     <div className="flex-1 min-w-0 text-white">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs bg-red-500 text-white font-bold px-2 py-0.5 rounded-full flex-shrink-0">LIVE</span>
-                        <span className="text-sm font-semibold truncate">{liveService.title}</span>
-                      </div>
-                      <div className="text-xs text-brand-200 mt-0.5">Tap to watch the chapel service</div>
+                      <span className="inline-block text-sm bg-red-500 text-white font-bold px-2.5 py-0.5 rounded-full mb-1">LIVE NOW</span>
+                      <div className="text-lg font-bold break-words">{liveService.title}</div>
+                      <div className="text-base text-brand-100">Tap here to watch the chapel service</div>
                     </div>
-                    <ChevronRight size={16} className="text-brand-300 flex-shrink-0" />
+                    <ChevronRight size={28} className="text-white flex-shrink-0" />
                   </button>
                 )}
 
-                {/* Today's activities preview */}
-                {todayActivities.length > 0 && (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-                    <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800 flex items-center justify-between">
-                      <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm flex items-center gap-2">
-                        <Sun size={14} className="text-amber-500" /> Today's Activities
-                      </h4>
-                      <button onClick={() => setTab('activities')} className="text-xs text-brand-600 dark:text-brand-400 font-medium">See all</button>
-                    </div>
-                    <div className="divide-y divide-slate-50 dark:divide-slate-800">
-                      {todayActivities.slice(0, 3).map(a => (
-                        <div key={a.id} className="px-5 py-3 flex items-center gap-3">
-                          <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: a.color || '#0c90e1' }} />
+                {/* Section tiles */}
+                <div className="grid grid-cols-2 gap-3">
+                  {SECTIONS.map(s => {
+                    const Icon = s.icon
+                    return (
+                      <button key={s.key} onClick={() => go(s.key)}
+                        className={`${cardCls} relative p-4 min-h-[150px] text-left flex flex-col justify-between border-2 hover:border-brand-400 dark:hover:border-brand-600 active:scale-[0.98] transition-all`}>
+                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${s.color}`}>
+                          <Icon size={30} />
+                        </div>
+                        <div className="mt-3">
+                          <div className="text-xl font-bold text-slate-800 dark:text-slate-100 leading-tight">{s.label}</div>
+                          <div className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{s.hint}</div>
+                        </div>
+                        {s.badge > 0 && (
+                          <span className="absolute top-3 right-3 px-2.5 py-1 bg-red-600 text-white text-sm font-bold rounded-full">
+                            {s.badge} {s.badgeLabel}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Today's activities */}
+                <div className={cardCls}>
+                  <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                    <Sun size={22} className="text-amber-500" />
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Today's Activities</h2>
+                  </div>
+                  {todayActivities.length === 0 ? (
+                    <p className="px-5 py-5 text-base text-slate-500 dark:text-slate-400">Nothing on the calendar today.</p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {todayActivities.slice(0, 5).map(a => (
+                        <div key={a.id} className="px-5 py-3.5 flex items-start gap-4">
+                          <div className="w-24 flex-shrink-0 text-base font-bold text-brand-700 dark:text-brand-400">
+                            {a.start_time ? fmt12(a.start_time) : 'All day'}
+                          </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{a.title}</div>
-                            <div className="text-xs text-slate-400">{a.start_time ? fmt12(a.start_time) : 'All day'}{a.location ? ` · ${a.location}` : ''}</div>
+                            <div className="text-lg font-semibold text-slate-800 dark:text-slate-100 break-words">{a.title}</div>
+                            {a.location && <div className="text-base text-slate-500 dark:text-slate-400">{a.location}</div>}
                           </div>
                         </div>
                       ))}
                     </div>
-                  </div>
-                )}
+                  )}
+                  <button onClick={() => go('activities')}
+                    className="w-full flex items-center justify-center gap-2 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 text-base font-bold text-brand-700 dark:text-brand-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-b-2xl">
+                    See this week's activities <ChevronRight size={20} />
+                  </button>
+                </div>
+
+                {/* Today's menu */}
+                {resident && <PortalMenu orgId={orgId} residentId={resident.id} careLevel={resident.care_level} todayOnly title="Today's Menu" />}
 
                 {/* Announcements */}
                 <div className="space-y-3">
-                  <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wide px-1">Announcements</h4>
+                  <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100 px-1 pt-1">
+                    <Bell size={22} className="text-brand-600" /> Announcements
+                  </h2>
                   {announcements.length === 0 ? (
-                    <div className="text-center py-10 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                      <Bell size={28} className="mx-auto mb-2 opacity-30" />
-                      <p className="text-sm">No announcements right now.</p>
+                    <div className="text-center py-8 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">
+                      No announcements right now.
                     </div>
                   ) : announcements.map(a => (
-                    <div key={a.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4">
+                    <div key={a.id} className={`${cardCls} p-5 ${a.pinned ? 'border-2 border-amber-300 dark:border-amber-800' : ''}`}>
                       {a.pinned && (
-                        <div className="flex items-center gap-1 text-xs text-amber-600 font-semibold mb-2">
-                          <Star size={11} className="fill-amber-500 text-amber-500" /> Pinned
+                        <div className="flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400 font-bold mb-2">
+                          <Star size={16} className="fill-amber-500 text-amber-500" /> Important
                         </div>
                       )}
-                      <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm mb-1 break-words">{a.title}</div>
-                      <RichBody value={a.body} className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed" />
-                      <div className="text-xs text-slate-400 mt-2">
-                        {new Date(a.starts_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+                      <div className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1.5 break-words">{a.title}</div>
+                      <RichBody value={a.body} className="text-slate-700 dark:text-slate-300 text-base leading-relaxed" />
+                      <div className="text-sm text-slate-500 dark:text-slate-400 mt-3">
+                        Posted {new Date(a.starts_at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                       </div>
                     </div>
                   ))}
                 </div>
+
+                <TextSizePicker size={textSize} onChange={setTextSize} />
+
+                <p className="text-center text-base text-slate-500 dark:text-slate-400 px-4">
+                  For an emergency, call the front desk or press your call button.
+                </p>
               </div>
             )}
+
+            {section && <SectionHeader icon={section.icon} title={section.label} color={section.color} onHome={() => go('home')} />}
 
             {/* ── MAINTENANCE ── */}
             {tab === 'maintenance' && (
               <div className="space-y-4">
                 <button onClick={() => setShowWOModal(true)}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-2xl transition-colors">
-                  <Plus size={18} /> New Maintenance Request
+                  className="w-full flex items-center justify-center gap-2 py-4 bg-brand-600 hover:bg-brand-700 text-white text-lg font-bold rounded-2xl transition-colors shadow-sm">
+                  <Plus size={24} /> Request a Repair
                 </button>
 
-                {workOrders.length > 0 && (
-                  <div className="flex gap-2">
-                    <div className="flex-1 bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900 rounded-xl p-3 text-center">
-                      <div className="text-2xl font-bold text-amber-700 dark:text-amber-400">{openWOs}</div>
-                      <div className="text-xs text-amber-600 dark:text-amber-400 font-medium">Open</div>
-                    </div>
-                    <div className="flex-1 bg-green-50 dark:bg-green-950/30 border border-green-100 dark:border-green-900 rounded-xl p-3 text-center">
-                      <div className="text-2xl font-bold text-green-700 dark:text-green-400">{workOrders.filter(w => w.status === 'closed').length}</div>
-                      <div className="text-xs text-green-600 dark:text-green-400 font-medium">Completed</div>
-                    </div>
-                  </div>
-                )}
+                <div className="flex items-start gap-3 p-4 bg-red-50 dark:bg-red-950/30 border-2 border-red-200 dark:border-red-900 rounded-2xl">
+                  <AlertCircle size={22} className="text-red-600 mt-0.5 flex-shrink-0" />
+                  <p className="text-base font-semibold text-red-800 dark:text-red-300">For an emergency, call the front desk or press your call button.</p>
+                </div>
 
+                <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 px-1 pt-2">My requests</h2>
                 {workOrders.length === 0 ? (
-                  <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                    <Wrench size={32} className="mx-auto mb-3 opacity-30" />
-                    <p className="font-medium text-slate-500 dark:text-slate-400">No requests yet</p>
-                    <p className="text-sm mt-1">Tap above to let us know what needs fixing.</p>
+                  <div className="text-center py-10 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 px-4">
+                    You haven't asked for any repairs yet.
                   </div>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {workOrders.map(wo => {
                       const cfg = WO_STATUS[wo.status] || WO_STATUS.open
                       const Icon = cfg.icon
                       const cat = WO_CATEGORIES.find(c => c.key === wo.category)
                       return (
-                        <div key={wo.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4">
+                        <div key={wo.id} className={`${cardCls} p-4`}>
                           <div className="flex items-start gap-3">
-                            <div className={`w-9 h-9 ${cfg.bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
-                              <Icon size={16} className={cfg.color} />
+                            <div className={`w-11 h-11 ${cfg.bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
+                              <Icon size={22} className={cfg.color} />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="font-medium text-slate-800 dark:text-slate-100 text-sm truncate">{wo.title}</p>
-                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
-                              </div>
-                              <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                                {wo.wo_number != null && <><span className="font-mono">#{wo.wo_number}</span><span>·</span></>}
+                              <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 break-words">{wo.title}</p>
+                              <span className={`inline-block mt-1 text-sm font-bold px-2.5 py-0.5 rounded-full ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
+                              <div className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 flex items-center gap-1.5 flex-wrap">
                                 {cat && <span>{cat.emoji} {cat.label}</span>}
                                 <span>·</span>
-                                <span>{relativeTime(wo.created_at)}</span>
+                                <span>Asked {relativeTime(wo.created_at)}</span>
+                                {wo.wo_number != null && <><span>·</span><span>#{wo.wo_number}</span></>}
                               </div>
                             </div>
                           </div>
@@ -720,10 +786,6 @@ export default function ResidentPortal() {
                     })}
                   </div>
                 )}
-
-                <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-2xl text-xs text-slate-500 dark:text-slate-400 text-center">
-                  For emergencies, call the front desk or press your call button.
-                </div>
               </div>
             )}
 
@@ -734,34 +796,34 @@ export default function ResidentPortal() {
 
             {/* ── RIDES ── */}
             {tab === 'rides' && !resident && (
-              <div className="text-center py-16 text-slate-400">
-                <Car size={32} className="mx-auto mb-3 opacity-30" />
-                <p>Your resident record hasn't been linked yet. Please contact the front desk.</p>
+              <div className="text-center py-16 text-base text-slate-500">
+                <Car size={36} className="mx-auto mb-3 opacity-40" />
+                <p>Your account isn't linked to your resident record yet. Please call the front desk.</p>
               </div>
             )}
             {tab === 'rides' && resident && (
               <div className="space-y-4">
                 <button onClick={() => setShowRideModal(true)}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-2xl transition-colors">
-                  <Plus size={18} /> Request a Ride
+                  className="w-full flex items-center justify-center gap-2 py-4 bg-brand-600 hover:bg-brand-700 text-white text-lg font-bold rounded-2xl transition-colors shadow-sm">
+                  <Plus size={24} /> Request a Ride
                 </button>
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">My upcoming rides</h3>
+                  <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 px-1 mb-2">My upcoming rides</h2>
                   {myTrips.length === 0 ? (
-                    <div className="text-center py-8 text-slate-400 text-sm bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">No rides scheduled.</div>
+                    <div className="text-center py-8 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">No rides scheduled.</div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       {myTrips.map(t => (
-                        <div key={t.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 flex items-start gap-3">
-                          <div className="w-9 h-9 bg-blue-50 dark:bg-blue-950/50 rounded-xl flex items-center justify-center flex-shrink-0"><Car size={16} className="text-blue-600" /></div>
+                        <div key={t.id} className={`${cardCls} p-4 flex items-start gap-3`}>
+                          <div className="w-11 h-11 bg-blue-50 dark:bg-blue-950/50 rounded-xl flex items-center justify-center flex-shrink-0"><Car size={22} className="text-blue-600" /></div>
                           <div className="flex-1 min-w-0">
-                            <p className="font-medium text-slate-800 dark:text-slate-100 text-sm">
-                              {new Date(t.trip_date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                            <p className="text-lg font-semibold text-slate-800 dark:text-slate-100">
+                              {new Date(t.trip_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
                             </p>
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              Pickup {t.pickup_time?.slice(0, 5)}{t.provider_name ? ` · ${t.provider_name}` : ''}
-                              {t.status !== 'scheduled' ? ` · ${t.status.replace('_', ' ')}` : ''}
+                            <p className="text-base text-slate-600 dark:text-slate-300 mt-0.5">
+                              {t.pickup_time ? `Pickup at ${fmt12(t.pickup_time.slice(0, 5))}` : 'Pickup time to be set'}{t.provider_name ? ` · ${t.provider_name}` : ''}
                             </p>
+                            {t.status !== 'scheduled' && <p className="text-sm text-slate-500 capitalize mt-0.5">{t.status.replace('_', ' ')}</p>}
                           </div>
                         </div>
                       ))}
@@ -769,7 +831,7 @@ export default function ResidentPortal() {
                   )}
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-2">My requests</h3>
+                  <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 px-1 mb-2">My requests</h2>
                   <TripRequestList requests={rideRequests} onChanged={fetchAll} emptyText="No ride requests yet." />
                 </div>
               </div>
@@ -778,48 +840,45 @@ export default function ResidentPortal() {
             {/* ── DINING ── */}
             {tab === 'dining' && resident && <DiningTab resident={resident} orgId={orgId} />}
             {tab === 'dining' && !resident && (
-              <div className="text-center py-16 text-slate-400">
-                <UtensilsCrossed size={32} className="mx-auto mb-3 opacity-30" />
-                <p>Your resident record hasn't been linked yet. Please contact the front desk.</p>
+              <div className="text-center py-16 text-base text-slate-500">
+                <UtensilsCrossed size={36} className="mx-auto mb-3 opacity-40" />
+                <p>Your account isn't linked to your resident record yet. Please call the front desk.</p>
               </div>
             )}
 
             {/* ── ACTIVITIES ── */}
             {tab === 'activities' && (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {activities.length === 0 ? (
-                  <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                    <Calendar size={32} className="mx-auto mb-3 opacity-30" />
-                    <p className="font-medium text-slate-500 dark:text-slate-400">No upcoming activities</p>
-                    <p className="text-sm mt-1">Check back soon for this week's schedule.</p>
+                  <div className="text-center py-12 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 px-4">
+                    <Calendar size={36} className="mx-auto mb-3 opacity-40" />
+                    <p className="font-semibold">No activities this week yet</p>
+                    <p className="mt-1">Check back soon.</p>
                   </div>
                 ) : (
                   <>
                     {todayActivities.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wide px-1 mb-2 flex items-center gap-2">
-                          <Sun size={12} className="text-amber-500" /> Today
-                        </h4>
-                        <div className="space-y-2">
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 px-1 mb-3 flex items-center gap-2">
+                          <Sun size={22} className="text-amber-500" /> Today
+                        </h2>
+                        <div className="space-y-3">
                           {todayActivities.map(a => (
-                            <div key={a.id} className="bg-white dark:bg-slate-900 rounded-2xl border-l-4 border-slate-100 dark:border-slate-800 shadow-sm p-4"
-                              style={{ borderLeftColor: a.color || '#0c90e1' }}>
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1 min-w-0">
-                                  <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{a.title}</div>
-                                  <div className="text-xs text-slate-400 mt-0.5">
-                                    {a.start_time ? fmt12(a.start_time) : 'All day'}
-                                    {a.end_time ? ` – ${fmt12(a.end_time)}` : ''}
-                                    {a.location ? ` · ${a.location}` : ''}
-                                  </div>
-                                  {a.description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 break-words">{a.description}</p>}
-                                </div>
-                                {resident && (
+                            <div key={a.id} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
+                              <div className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">{a.title}</div>
+                              <div className="text-base font-semibold text-brand-700 dark:text-brand-400 mt-1">
+                                {a.start_time ? fmt12(a.start_time) : 'All day'}
+                                {a.end_time ? ` to ${fmt12(a.end_time)}` : ''}
+                              </div>
+                              {a.location && <div className="text-base text-slate-600 dark:text-slate-300">{a.location}</div>}
+                              {a.description && <p className="text-base text-slate-600 dark:text-slate-300 mt-2 break-words">{a.description}</p>}
+                              {resident && (
+                                <div className="mt-3">
                                   <RSVPButton activity={a} occurrenceDate={a.start_date} resident={resident} profile={profile} orgId={orgId}
                                     isRSVPd={rsvps.has(`${a.id}|${a.start_date}`)}
-                                    onToggled={() => toggleRsvpLocal(`${a.id}|${a.start_date}`)} />
-                                )}
-                              </div>
+                                    onToggled={() => toggleRsvpLocal(`${a.id}|${a.start_date}`)} large />
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -827,30 +886,26 @@ export default function ResidentPortal() {
                     )}
                     {laterActivities.length > 0 && (
                       <div>
-                        <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wide px-1 mb-2">Coming Up</h4>
-                        <div className="space-y-2">
-                          {laterActivities.map(a => {
-                            const isThisWeek = daysUntil(a.start_date) <= 6
-                            return (
-                              <div key={a.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 flex items-start gap-3">
-                                <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ background: a.color || '#0c90e1' }} />
-                                <div className="flex-1 min-w-0">
-                                  <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">{a.title}</div>
-                                  <div className="text-xs text-slate-400 mt-0.5">
-                                    {new Date(a.start_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                                    {a.start_time ? ` · ${fmt12(a.start_time)}` : ''}
-                                    {a.location ? ` · ${a.location}` : ''}
-                                  </div>
-                                  {a.description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 break-words">{a.description}</p>}
-                                </div>
-                                {resident && (
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 px-1 mb-3">Coming up this week</h2>
+                        <div className="space-y-3">
+                          {laterActivities.map(a => (
+                            <div key={a.id} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
+                              <div className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">{a.title}</div>
+                              <div className="text-base font-semibold text-brand-700 dark:text-brand-400 mt-1">
+                                {new Date(a.start_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                                {a.start_time ? ` at ${fmt12(a.start_time)}` : ''}
+                              </div>
+                              {a.location && <div className="text-base text-slate-600 dark:text-slate-300">{a.location}</div>}
+                              {a.description && <p className="text-base text-slate-600 dark:text-slate-300 mt-2 break-words">{a.description}</p>}
+                              {resident && (
+                                <div className="mt-3">
                                   <RSVPButton activity={a} occurrenceDate={a.start_date} resident={resident} profile={profile} orgId={orgId}
                                     isRSVPd={rsvps.has(`${a.id}|${a.start_date}`)}
-                                    onToggled={() => toggleRsvpLocal(`${a.id}|${a.start_date}`)} />
-                                )}
-                              </div>
-                            )
-                          })}
+                                    onToggled={() => toggleRsvpLocal(`${a.id}|${a.start_date}`)} large />
+                                </div>
+                              )}
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -871,29 +926,29 @@ export default function ResidentPortal() {
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
                     </div>
                     <div className="p-4">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs bg-red-500 text-white font-bold px-2 py-0.5 rounded-full">LIVE</span>
-                        <span className="text-white font-semibold text-sm">{liveService.title}</span>
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <span className="text-sm bg-red-500 text-white font-bold px-2.5 py-0.5 rounded-full">LIVE</span>
+                        <span className="text-white font-bold text-lg">{liveService.title}</span>
                       </div>
-                      {liveService.description && <p className="text-brand-200 text-xs">{liveService.description}</p>}
+                      {liveService.description && <p className="text-brand-100 text-base">{liveService.description}</p>}
                     </div>
                   </div>
                 )}
 
                 {upcomingChapel.length > 0 && (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-                    <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800">
-                      <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">Upcoming Services</h4>
+                  <div className={cardCls}>
+                    <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Upcoming Services</h2>
                     </div>
-                    <div className="divide-y divide-slate-50 dark:divide-slate-800">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
                       {upcomingChapel.map(s => (
-                        <div key={s.id} className="px-5 py-3">
-                          <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">{s.title}</div>
-                          <div className="text-xs text-slate-400 mt-0.5">
+                        <div key={s.id} className="px-5 py-4">
+                          <div className="text-lg font-semibold text-slate-800 dark:text-slate-100">{s.title}</div>
+                          <div className="text-base font-semibold text-brand-700 dark:text-brand-400 mt-0.5">
                             {new Date(s.service_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-                            {s.service_time ? ` · ${fmt12(s.service_time)}` : ''}
+                            {s.service_time ? ` at ${fmt12(s.service_time)}` : ''}
                           </div>
-                          {s.speaker && <div className="text-xs text-slate-400 mt-0.5">Speaker: {s.speaker}</div>}
+                          {s.speaker && <div className="text-base text-slate-600 dark:text-slate-300 mt-0.5">Speaker: {s.speaker}</div>}
                         </div>
                       ))}
                     </div>
@@ -903,9 +958,9 @@ export default function ResidentPortal() {
                 <PastServicesList orgId={orgId} />
 
                 {!liveService && upcomingChapel.length === 0 && pastChapel.length === 0 && (
-                  <div className="text-center py-16 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                    <Church size={32} className="mx-auto mb-3 opacity-30" />
-                    <p className="font-medium text-slate-500 dark:text-slate-400">No chapel services scheduled</p>
+                  <div className="text-center py-12 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700">
+                    <Church size={36} className="mx-auto mb-3 opacity-40" />
+                    <p className="font-semibold">No chapel services scheduled</p>
                   </div>
                 )}
               </div>
@@ -914,7 +969,7 @@ export default function ResidentPortal() {
         )}
       </div>
 
-      {/* Maintenance modal */}
+      {/* Ride and repair forms */}
       {showRideModal && resident && (
         <TripRequestModal resident={resident} onClose={() => setShowRideModal(false)}
           onSaved={() => { setShowRideModal(false); fetchAll() }} />
@@ -931,10 +986,10 @@ export default function ResidentPortal() {
       {showWOModal && !resident && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
-            <AlertCircle size={32} className="text-amber-500 mx-auto mb-3" />
-            <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Account Not Linked</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Your account isn't linked to a resident record yet. Please contact the front desk.</p>
-            <button onClick={() => setShowWOModal(false)} className="w-full py-2.5 bg-brand-600 text-white rounded-xl font-medium text-sm">Got It</button>
+            <AlertCircle size={36} className="text-amber-500 mx-auto mb-3" />
+            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 mb-2">Account Not Linked</h3>
+            <p className="text-base text-slate-600 dark:text-slate-300 mb-5">Your account isn't linked to your resident record yet. Please call the front desk.</p>
+            <button onClick={() => setShowWOModal(false)} className="w-full py-3.5 bg-brand-600 text-white rounded-xl font-bold text-base">OK</button>
           </div>
         </div>
       )}

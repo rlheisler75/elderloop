@@ -16,7 +16,8 @@ const MEAL_PERIODS = [
 
 const localDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export default function PortalMenu({ orgId, residentId, careLevel }) {
+// todayOnly: just today, no day picker (resident portal Home).
+export default function PortalMenu({ orgId, residentId, careLevel, todayOnly = false, title = 'Dining Menu', bigTitle = todayOnly }) {
   const [loading, setLoading] = useState(true)
   const [menu, setMenu] = useState(null)
   const [days, setDays] = useState([])
@@ -66,9 +67,11 @@ export default function PortalMenu({ orgId, residentId, careLevel }) {
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-      <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800 flex items-center gap-2">
-        <UtensilsCrossed size={15} className="text-orange-600" />
-        <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">Dining Menu</h4>
+      <div className={`px-5 border-b dark:border-slate-800 flex items-center gap-2 ${bigTitle ? 'py-4 border-slate-100' : 'py-3 border-slate-50'}`}>
+        <UtensilsCrossed size={bigTitle ? 22 : 15} className="text-orange-600" />
+        {bigTitle
+          ? <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{title}</h2>
+          : <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">{title}</h4>}
       </div>
       {loading ? (
         <div className="py-10 flex justify-center"><div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin" /></div>
@@ -76,7 +79,7 @@ export default function PortalMenu({ orgId, residentId, careLevel }) {
         <p className="text-sm text-slate-400 text-center py-10 px-5">The dining menu hasn't been posted yet.</p>
       ) : (
         <div className="p-4 space-y-4">
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+          {!todayOnly && <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
             {dates.map((s, i) => (
               <button key={s} onClick={() => setPicked(i)}
                 className={`flex-shrink-0 px-3 py-2 rounded-xl text-sm font-medium border transition-colors ${picked === i ? 'bg-brand-600 border-brand-600 text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
@@ -86,9 +89,9 @@ export default function PortalMenu({ orgId, residentId, careLevel }) {
                 </div>
               </button>
             ))}
-          </div>
+          </div>}
           {meals.length === 0 ? (
-            <p className="text-sm text-slate-400 text-center py-6">No menu posted for this day.</p>
+            <p className="text-sm text-slate-400 text-center py-6">No menu posted for {todayOnly ? 'today' : 'this day'}.</p>
           ) : meals.map(p => (
             <div key={p.key}>
               <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">{p.label}</div>

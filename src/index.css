@@ -242,3 +242,25 @@
 .rich-body font[size="1"] { font-size: 0.7em; } .rich-body font[size="2"] { font-size: 0.85em; }
 .rich-body font[size="4"] { font-size: 1.15em; } .rich-body font[size="5"] { font-size: 1.4em; }
 .rich-body font[size="6"] { font-size: 1.7em; } .rich-body font[size="7"] { font-size: 2.2em; }
+
+/* Resident portal: larger, darker text for older eyes (ResidentPortal.jsx wraps the
+   page, and every modal it opens, in .senior-portal). The text-size switch there
+   scales the whole page further through the root font size. Family portal and
+   staff screens are untouched. */
+.senior-portal .text-\[10px\],
+.senior-portal .text-\[11px\] { font-size: 0.875rem; line-height: 1.25rem; }
+.senior-portal .text-xs   { font-size: 0.9375rem; line-height: 1.375rem; }
+.senior-portal .text-sm   { font-size: 1.0625rem; line-height: 1.5rem; }
+.senior-portal .text-base { font-size: 1.125rem;  line-height: 1.625rem; }
+.senior-portal .text-lg   { font-size: 1.25rem;   line-height: 1.75rem; }
+.senior-portal .text-xl   { font-size: 1.375rem;  line-height: 1.875rem; }
+.senior-portal .text-2xl  { font-size: 1.625rem;  line-height: 2.125rem; }
+/* All-caps tracked labels are hard to read; use normal capitals */
+.senior-portal .uppercase { text-transform: none; letter-spacing: normal; }
+/* Faint gray text one step darker in light mode (dark mode already contrasts) */
+html:not(.dark) .senior-portal .text-slate-300 { color: rgb(148 163 184); }
+html:not(.dark) .senior-portal .text-slate-400 { color: rgb(100 116 139); }
+html:not(.dark) .senior-portal .text-slate-500 { color: rgb(71 85 105); }
+html:not(.dark) .senior-portal ::placeholder { color: rgb(100 116 139); }
+/* Bigger checkboxes */
+.senior-portal input[type="checkbox"] { width: 1.375rem; height: 1.375rem; }
