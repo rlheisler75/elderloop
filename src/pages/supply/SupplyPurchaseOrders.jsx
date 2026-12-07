@@ -19,7 +19,7 @@ const STATUS_CFG = {
 }
 
 const TYPE_CFG = {
-  stock:     { label: 'Stock PO',     color: 'bg-brand-100 text-brand-700' },
+  stock:     { label: 'Stock PO',     color: 'bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300' },
   non_stock: { label: 'Non-Stock',    color: 'bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-400' },
 }
 
@@ -657,10 +657,10 @@ function PODetail({ po, orgId, profileId, canEdit, canManagePO = canEdit, onBack
       )}
 
       {/* Line items table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table className="w-full min-w-[760px]">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50">
+            <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60">
               {['Item / Description', 'Qty Ordered', 'Qty Received', ...(showCosts ? ['Unit Cost', 'Line Total'] : []), 'Status', 'Receive'].map(h => (
                 <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
               ))}
@@ -684,7 +684,7 @@ function PODetail({ po, orgId, profileId, canEdit, canManagePO = canEdit, onBack
           </tbody>
         </table>
         {allReceived && (
-          <div className="flex items-center gap-2 px-5 py-3 bg-green-50 border-t border-green-100 text-green-700 text-sm font-medium">
+          <div className="flex items-center gap-2 px-5 py-3 bg-green-50 dark:bg-green-950/40 border-t border-green-100 dark:border-green-900 text-green-700 dark:text-green-400 text-sm font-medium">
             <CheckCircle2 size={16} /> All items fully received
           </div>
         )}
@@ -753,7 +753,7 @@ export default function SupplyPurchaseOrders() {
       <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <div className="relative flex-1">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search PO number, vendor..." className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search PO number, vendor..." className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100" />
         </div>
         {canCreatePO && (
           <button onClick={() => setShowCreate(true)} className="flex items-center gap-1.5 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl shadow-sm transition-colors">
@@ -764,30 +764,30 @@ export default function SupplyPurchaseOrders() {
 
       {/* Status filters */}
       <div className="flex gap-2 flex-wrap mb-5">
-        <button onClick={() => setStatusFilter('all')} className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${statusFilter === 'all' ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>
+        <button onClick={() => setStatusFilter('all')} className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${statusFilter === 'all' ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
           All ({pos.length})
         </button>
         {Object.entries(STATUS_CFG).map(([k, v]) => (
-          <button key={k} onClick={() => setStatusFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${statusFilter === k ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}>
+          <button key={k} onClick={() => setStatusFilter(k)} className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${statusFilter === k ? 'bg-brand-600 text-white border-brand-600' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
             {v.label} ({statusCounts[k] || 0})
           </button>
         ))}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
         {loading ? (
           <div className="text-center py-16 text-slate-400"><ClipboardList size={32} className="mx-auto mb-3 opacity-30" /><p className="text-sm">Loading...</p></div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 text-slate-400">
             <ClipboardList size={36} className="mx-auto mb-3 opacity-30" />
-            <p className="font-display text-lg text-slate-600">{pos.length === 0 ? 'No purchase orders yet' : 'No POs match'}</p>
+            <p className="font-display text-lg text-slate-600 dark:text-slate-300">{pos.length === 0 ? 'No purchase orders yet' : 'No POs match'}</p>
             <p className="text-sm mt-1">{pos.length === 0 ? 'Create your first PO to get started.' : 'Try adjusting filters.'}</p>
             {pos.length === 0 && canCreatePO && <button onClick={() => setShowCreate(true)} className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 bg-brand-600 text-white text-sm font-medium rounded-xl"><Plus size={15} /> New PO</button>}
           </div>
         ) : (
           <table className="w-full min-w-[680px]">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50">
+              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60">
                 {['PO #', 'Type', 'Vendor', 'Date', 'Expected', 'Status', ''].map(h => (
                   <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
                 ))}
@@ -797,12 +797,12 @@ export default function SupplyPurchaseOrders() {
               {filtered.map(po => {
                 const cfg = STATUS_CFG[po.status] || STATUS_CFG.draft
                 return (
-                  <tr key={po.id} onClick={() => setSelectedPO(po)} className="border-b border-slate-100 last:border-0 hover:bg-slate-50 cursor-pointer transition-colors group">
-                    <td className="px-4 py-3 font-medium text-slate-800 text-sm">{po.po_number}</td>
+                  <tr key={po.id} onClick={() => setSelectedPO(po)} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors group">
+                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100 text-sm">{po.po_number}</td>
                     <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded-full text-xs font-medium ${TYPE_CFG[po.po_type]?.color}`}>{TYPE_CFG[po.po_type]?.label}</span></td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{po.supply_vendors?.name || po.vendor_name_free || <span className="text-slate-300">—</span>}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{po.ordered_date ? fmtDay(po.ordered_date) : '—'}</td>
-                    <td className="px-4 py-3 text-sm text-slate-500">{po.expected_date ? fmtDay(po.expected_date) : '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{po.supply_vendors?.name || po.vendor_name_free || <span className="text-slate-300">—</span>}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{po.ordered_date ? fmtDay(po.ordered_date) : '—'}</td>
+                    <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">{po.expected_date ? fmtDay(po.expected_date) : '—'}</td>
                     <td className="px-4 py-3"><span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium ${cfg.color}`}>{cfg.label}</span></td>
                     <td className="px-4 py-3"><ChevronRight size={16} className="text-slate-300 group-hover:text-slate-500 transition-colors" /></td>
                   </tr>
