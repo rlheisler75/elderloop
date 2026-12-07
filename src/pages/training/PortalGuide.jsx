@@ -100,7 +100,7 @@ export default function PortalGuide() {
             <Steps items={[
               { k: '•', text: <><B>Profile</B>: your name and phone number.</> },
               { k: '•', text: <><B>Password</B>: choose a new password.</> },
-              { k: '•', text: <><B>Notifications</B>: email notifications, and <B>Text Messages</B>.</> },
+              { k: '•', text: <><B>Notifications</B>: email notifications (including the email when a repair you asked for is finished or cancelled), and <B>Text Messages</B>.</> },
             ]} />
             <H3>Text size</H3>
             <P>At the bottom of the Home screen, choose <B>Normal</B>, <B>Large</B> or <B>Largest</B> to make everything bigger. Your choice is saved on that phone or computer.</P>
