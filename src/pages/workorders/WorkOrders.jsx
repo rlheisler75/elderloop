@@ -10,7 +10,7 @@ import {
   Truck, PauseCircle, XCircle, RefreshCw, Calendar,
   ChevronRight, MessageSquare, ArrowUpDown, ShieldCheck,
   Upload, Image, Package, Settings, BarChart3,
-  Camera, FileText, ChevronUp, Play, Pause, Ban, Check, Sparkles, ScanLine, Printer
+  Camera, FileText, ChevronUp, Play, Pause, Ban, Check, Sparkles, ScanLine, Printer, CalendarDays
 } from 'lucide-react'
 import BarcodeScanner from '../supply/BarcodeScanner'
 
@@ -41,6 +41,7 @@ import PMSchedules from './PMSchedules'
 import Reports from './Reports'
 import MaintenanceCosts from './MaintenanceCosts'
 import MaintenanceSettings from './MaintenanceSettings'
+import MaintenanceCalendar from './MaintenanceCalendar'
 import WorkOrderChecklist from './WorkOrderChecklist'
 import LocationPickerButton from '../../components/ui/LocationPickerButton'
 import BroadcastPanel from '../communication/BroadcastPanel'
@@ -390,6 +391,7 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
     assigned_to: wo.assigned_to || '',
     additional_assignees: helpersOf(wo),
     due_date: wo.due_date || '',
+    scheduled_time: wo.scheduled_time?.slice(0, 5) || '',
     notes: wo.notes || '',
     asset_id: wo.asset_id || '',
     estimated_hours: wo.estimated_hours || '',
@@ -630,6 +632,7 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
       assigned_to: assignedTo,
       additional_assignees: (form.additional_assignees || []).filter(id => id !== assignedTo),
       due_date: form.due_date || null,
+      scheduled_time: form.due_date && form.scheduled_time ? form.scheduled_time : null,
       notes: form.notes || null,
       asset_id: form.asset_id || null,
       estimated_hours: form.estimated_hours ? parseFloat(form.estimated_hours) : null,
@@ -1045,9 +1048,13 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
               <div>
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Due Date</label>
                 {triageEditable
-                  ? <input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)}
-                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                  : <p className="text-sm text-slate-700 dark:text-slate-300">{wo.due_date ? parseDay(wo.due_date).toLocaleDateString() : '—'}</p>}
+                  ? <div className="flex gap-2">
+                      <input type="date" value={form.due_date} onChange={e => set('due_date', e.target.value)}
+                        className="flex-1 min-w-0 px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                      {showMaintFields && <input type="time" value={form.scheduled_time || ''} onChange={e => set('scheduled_time', e.target.value)} disabled={!form.due_date}
+                        title="Optional time, for the Calendar" className="w-28 px-2 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:opacity-50" />}
+                    </div>
+                  : <p className="text-sm text-slate-700 dark:text-slate-300">{wo.due_date ? parseDay(wo.due_date).toLocaleDateString() : '—'}{wo.scheduled_time ? ' at ' + new Date('2000-01-01T' + wo.scheduled_time).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}</p>}
               </div>
             </div>
 
@@ -1594,7 +1601,8 @@ export default function WorkOrders() {
   const [showModal, setShowModal]     = useState(false)
   const [selected, setSelected]       = useState(null)
   const [sortBy, setSortBy]           = useState('created_at')
-  const [mainView, setMainView]       = useState('work_orders') // 'work_orders' | 'compliance'
+  const [mainView, setMainView]       = useState('work_orders') // 'work_orders' | 'calendar' | 'compliance' | …
+  const [calKey, setCalKey]           = useState(0)             // bumps after a save so the Calendar reloads
   // Asset labels: ?asset=<id> from a scanned QR code, or the in-app scanner
   const [searchParams, setSearchParams] = useSearchParams()
   const [scanAsset, setScanAsset]     = useState(null)
@@ -1718,7 +1726,7 @@ export default function WorkOrders() {
     if (id) openAsset(id)
     else setScanError('That code isn’t an ElderLoop asset label.')
   }
-  const handleSave = () => { setShowModal(false); fetchAll() }
+  const handleSave = () => { setShowModal(false); fetchAll(); setCalKey(k => k + 1) }
 
   // "My incomplete work": jobs assigned to me that aren't closed or cancelled
   const isMyIncompleteWO = (w) => isOnJob(w, profile.id) && !['closed','cancelled'].includes(w.status)
@@ -1810,6 +1818,7 @@ export default function WorkOrders() {
         {[
           { key: 'work_orders', label: 'Work Orders', icon: Wrench },
           ...(isPrivileged ? [
+            { key: 'calendar',    label: 'Calendar',    icon: CalendarDays },
             { key: 'assets',      label: 'Assets',      icon: Package },
             { key: 'pm',          label: 'Preventive Maintenance', icon: RefreshCw },
             { key: 'compliance',  label: 'Life Safety',  icon: ShieldCheck },
@@ -1829,6 +1838,10 @@ export default function WorkOrders() {
         })}
       </div>
 
+      {mainView === 'calendar'   && isPrivileged && (
+        <MaintenanceCalendar orgId={organization?.id} orgName={organization?.name} profile={profile} staffList={staffList}
+          categories={categories} canDrag={canAssign} refreshKey={calKey} onOpenWO={handleOpen} />
+      )}
       {mainView === 'assets'     && isPrivileged && <WorkOrderAssets   orgId={organization?.id} profile={profile} />}
       {mainView === 'pm'         && isPrivileged && <PMSchedules        orgId={organization?.id} profile={profile} />}
       {mainView === 'compliance' && isPrivileged && <CompliancePanel    orgId={organization?.id} profile={profile} />}

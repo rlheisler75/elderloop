@@ -4,6 +4,7 @@ const SHOT = (name) => `/training/maintenance/${name}`
 
 const NAV = [
   { id: 'workorders', num: '01', label: 'Work Orders' },
+  { id: 'calendar',   num: '01b', label: 'Calendar' },
   { id: 'assets',     num: '02', label: 'Assets' },
   { id: 'pm',         num: '03', label: 'Preventive Maintenance' },
   { id: 'walkthroughs', num: '03b', label: 'Unit Walkthroughs' },
@@ -59,6 +60,19 @@ export default function MaintenanceGuide() {
             <p className="text-[15px] text-slate-700 mb-6">When you <b className="text-slate-900">Mark Complete</b> or <b className="text-slate-900">Cancel Ticket</b>, ElderLoop emails the person who put in the work order (staff member, resident, or family member) to let them know. The email has the work order number, its title, Completed or Cancelled, and the date, plus a button to sign in. It never includes your notes, so write those for the Maintenance team as usual.</p>
             <Tip>No email goes out when the person closed their own work order, when they turned off email notifications in their settings, or when nobody is listed as the requester (for example, preventive maintenance jobs). Cancelling sends the email too, so if you cancel a duplicate, the requester will hear about it. If you reopen a job and close it again, they get another email (unless it's within 10 minutes).</Tip>
             <Tip>Every ticket's priority carries an SLA response/completion target (set in Settings). A ticket that breaches its target shows a red SLA-breach warning right in the detail view — no need to calculate it yourself.</Tip>
+          </SectionBlock>
+
+          <SectionBlock id="calendar" num="01b" title="Calendar" roleNote="Maintenance department"
+            dek="Every job on a calendar: open work orders on their due date, upcoming preventive maintenance, closed jobs, and team events like the weekly staff meeting.">
+            <Steps items={[
+              { k: '•', text: <>Open <b className="text-slate-900">Maintenance → Calendar</b>. Choose <b className="text-slate-900">Month</b>, <b className="text-slate-900">Week</b> (time of day) or <b className="text-slate-900">Worker</b> (one day, a column per person).</> },
+              { k: '•', text: <>Jobs show in the worker's color; <b className="text-slate-900">Unassigned</b> is red. A dashed outline is <b className="text-slate-900">planned PM</b> that hasn't been made into a work order yet. Faded jobs are closed.</> },
+              { k: '•', text: <>A job with no time sits in the day's <b className="text-slate-900">Anytime</b> row. To put it on the hour grid, set the time next to <b className="text-slate-900">Due Date</b> on the work order.</> },
+              { k: '•', text: <>Use the <b className="text-slate-900">Workers</b> checkboxes (<b className="text-slate-900">All</b> or <b className="text-slate-900">Just me</b>) and the filters for location, category, priority, and planned or reported jobs.</> },
+              { k: '•', text: <>Click a job to open the work order. Supervisors and Managers can <b className="text-slate-900">drag</b> a job to another day, time or worker; drop it in <b className="text-slate-900">Anytime</b> to clear its time. Each move is noted in the work order's history.</> },
+              { k: '•', text: <><b className="text-slate-900">Team event</b> (Supervisor+) adds something that isn't a work order, like a staff meeting: pick the people, time and whether it repeats. Click a repeating event to <b className="text-slate-900">Skip this date</b> or delete it.</> },
+              { k: '•', text: <><b className="text-slate-900">Print</b> gives a list of what's showing, by day, with a Done column. Choose one worker first for their own sheet.</> },
+            ]} />
           </SectionBlock>
 
           <SectionBlock id="assets" num="02" title="Assets"
@@ -181,6 +195,9 @@ export default function MaintenanceGuide() {
           </SectionBlock>
 
           <QuickRefTable rows={[
+            ['See jobs on a calendar', 'Maintenance → Calendar'],
+            ['Move a job to another day or worker', 'Calendar → drag the job (Supervisor+)'],
+            ['Add a staff meeting', 'Calendar → Team event'],
             ['File a maintenance issue', 'Work Orders → New Work Order'],
             ['Let AI fill in category, priority & description', 'New Work Order → Suggest category, priority & description'],
             ['Update a ticket’s status', 'Open the ticket → Quick Actions'],
