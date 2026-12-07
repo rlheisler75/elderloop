@@ -45,6 +45,7 @@ const PLANS = [
       'Maintenance, Housekeeping & Scheduling',
       'Security, Transportation & Central Supply',
       'Marketing, Surveys & Property Management',
+      'Hiring with online job applications',
       'Time Clock, IT, Meters & Resident Portal',
       'AI Add-on available ($99/mo)',
       'Budgets Add-on available ($79/mo)',

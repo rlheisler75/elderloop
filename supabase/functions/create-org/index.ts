@@ -17,7 +17,7 @@ const respond = (data: object, status = 200) =>
 // module; they differ only in resident/staff caps (PLAN_LIMITS below).
 const ALL_MODULES = [
   'activities','central_supply','chapel','communication','dietary','directory','education',
-  'family','housekeeping','incidents','it','marketing','meters','nursing',
+  'family','hiring','housekeeping','incidents','it','marketing','meters','nursing',
   'property_management','scheduling','security','social_services','staff',
   'surveys','timeclock','transportation','work_orders'
 ]
