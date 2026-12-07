@@ -9,6 +9,7 @@ const NAV = [
   { id: 'keys',         num: '04', label: 'Keys' },
   { id: 'walkthroughs', num: '05', label: 'Walkthroughs' },
   { id: 'notices',      num: '06', label: 'Notices' },
+  { id: 'rentals',      num: '07', label: 'Short-Term Rentals' },
 ]
 
 export default function PropertyGuide() {
@@ -18,8 +19,8 @@ export default function PropertyGuide() {
       <GuideMasthead
         eyebrow="ElderLoop Staff Training"
         title="Property Management"
-        dek="A working guide to running independent living units — from vacancy to lease to rent collection, plus keys, move-in/move-out walkthroughs, and legal notices."
-        chips={['For: Property managers, Leasing staff, Admins', 'Where: Sidebar → Property Mgmt', '6 sections']}
+        dek="A working guide to running independent living units — from vacancy to lease to rent collection, plus keys, move-in/move-out walkthroughs, legal notices, and the guest apartments families can stay in."
+        chips={['For: Property managers, Leasing staff, Admins', 'Where: Sidebar → Property Mgmt', '7 sections']}
       />
 
       <div className="max-w-5xl mx-auto px-6 grid md:grid-cols-[200px_minmax(0,1fr)] gap-10 py-4">
@@ -102,6 +103,46 @@ export default function PropertyGuide() {
             ]} />
           </SectionBlock>
 
+          <SectionBlock id="rentals" num="07" title="Short-Term Rentals"
+            dek="Guest apartments that residents' families and friends can stay in. Residents and family ask for dates from their portal, the office approves them, and Housekeeping and billing follow along on their own.">
+            <Frame src={SHOT('rentals-calendar.png')} alt="Short-Term Rentals calendar" caption="One row per guest apartment. Yellow dashed bars are requests waiting for an answer; blue are confirmed stays; striped are blocked days." />
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Set up the apartments (Property manager)</h3>
+            <Frame src={SHOT('rentals-setup.png')} alt="Rentals setup" caption="Rentals: what residents and family see, and who hears about new requests" />
+            <Steps items={[
+              { k: 1, text: <>Open <b className="text-slate-900">Short-Term Rentals → Rentals</b>. Click the pencil on an apartment (or <b className="text-slate-900">New Rental</b>) and link it to its unit.</> },
+              { k: 2, text: <>Enter the <b className="text-slate-900">rate per night</b>, how many it <b className="text-slate-900">sleeps</b>, the <b className="text-slate-900">fewest and most nights</b>, and the <b className="text-slate-900">check-in and check-out times</b>. The check-out time is when Housekeeping's turnover clean is booked.</> },
+              { k: 3, text: <>Pick the <b className="text-slate-900">usual payment</b>: <b className="text-slate-900">Bill the resident</b> (the stay goes to Resident Charges for the monthly statement), <b className="text-slate-900">Paid outside ElderLoop</b> (the office marks it paid), or <b className="text-slate-900">No charge</b>. Each stay can still be changed.</> },
+              { k: 4, text: <>Tick <b className="text-slate-900">Residents and family can request it in their portal</b> once the rate is set. Add a description and house rules; families see both.</> },
+              { k: 5, text: <>Under <b className="text-slate-900">Who approves requests</b>, add the people who should get a notice when a request comes in. With nobody picked, Property managers get it.</> },
+            ]} />
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Approve or decline a request</h3>
+            <Frame src={SHOT('rentals-request.png')} alt="A guest stay request" caption="Everything the family sent, the cost, and how it will be paid" />
+            <Steps items={[
+              { k: 1, text: <>A new request rings the bell. Open <b className="text-slate-900">Requests</b> (the yellow number shows how many are waiting) and click <b className="text-slate-900">Review</b>, or click the yellow bar on the calendar.</> },
+              { k: 2, text: <>Click <b className="text-slate-900">Approve</b>, or <b className="text-slate-900">Decline</b> with a reason. The person who asked gets a notice in their portal and an email either way; a decline shows them the reason.</> },
+              { k: 3, text: <>Requests that overlap a confirmed stay or blocked days are flagged in red, and ElderLoop won't let two confirmed stays share a night.</> },
+            ]} />
+            <Tip>Approving a stay books a <b className="text-slate-900">turnover clean</b> in Housekeeping automatically, for the check-out day at the apartment's check-out time. If the dates change, the clean moves with them; if the stay is cancelled, the clean is cancelled too. You never have to call Housekeeping about a guest stay.</Tip>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">Phone calls, blocked days, check-in and check-out</h3>
+            <Steps items={[
+              { k: 1, text: <>Took a request by phone? Click an empty day on the calendar (or <b className="text-slate-900">New Stay</b>), enter the guests, pick the visiting resident and the payment. A stay entered by staff is confirmed right away.</> },
+              { k: 2, text: <>Painting, repairs, or owner use? <b className="text-slate-900">Block Dates</b> marks the days taken so nobody can request them.</> },
+              { k: 3, text: <>When guests arrive, open the stay and click <b className="text-slate-900">Check In</b>; when they leave, <b className="text-slate-900">Check Out</b>. A stay billed to the resident goes onto <b className="text-slate-900">Resident Charges</b> at check-out (nights × the rate), ready for the business office's next export.</> },
+              { k: 4, text: <>For stays paid outside ElderLoop, click <b className="text-slate-900">Mark Paid</b> and note how. The <b className="text-slate-900">Stays</b> list has a filter for ones not paid yet.</> },
+            ]} />
+            <Tip warn>The business office needs a charge code for guest stays: <b className="text-slate-900">Resident Charges → Price List → Guest stay</b>. Without one, the stay's charge still appears but is flagged as missing a code.</Tip>
+            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">What residents and family see</h3>
+            <ShotsPair>
+              <Frame src={SHOT('portal-guest-stays.png')} alt="Guest Stays in the family portal" caption="Their requests and the guest apartments" />
+              <Frame src={SHOT('portal-guest-calendar.png')} alt="Picking dates in the portal" caption="Tap the arrival day, then the day they leave" />
+            </ShotsPair>
+            <Steps items={[
+              { k: 1, text: <>A <b className="text-slate-900">Guest Stays</b> tile appears in the resident and family portals once at least one apartment allows portal requests.</> },
+              { k: 2, text: <>They tap <b className="text-slate-900">Request a Stay</b>, pick the arrival and departure days on the calendar (booked nights are crossed out; other families' names are never shown), enter the guests and send it.</> },
+              { k: 3, text: <>They can cancel a request while it's waiting. Once it's approved, changes go through the front desk.</> },
+            ]} />
+          </SectionBlock>
+
           <QuickRefTable rows={[
             ['Build units from where IL residents live', 'Units tab → Import from residents'],
             ['Add a new unit', 'Units tab → Add Unit'],
@@ -113,6 +154,10 @@ export default function PropertyGuide() {
             ['Document a move-in or move-out condition', 'Walkthroughs tab → New Walkthrough'],
             ['Send walkthrough repairs to Maintenance', 'Walkthrough card → Create work order'],
             ['Start a late rent or lease violation notice', 'Notices tab → Issue Notice'],
+            ["Set a guest apartment's rate and rules", 'Short-Term Rentals → Rentals → pencil'],
+            ['Approve a guest stay request', 'Short-Term Rentals → Requests → Review'],
+            ['Book a stay taken by phone', 'Short-Term Rentals → click an empty day'],
+            ['Block days for repairs', 'Short-Term Rentals → Block Dates'],
           ]} />
 
           <GuideFooter label="Property Management Module" />

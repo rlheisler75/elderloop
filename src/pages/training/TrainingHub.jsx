@@ -154,8 +154,8 @@ const GUIDES = [
     to: '/training/property-management',
     icon: Building2,
     title: 'Property Management',
-    desc: 'Independent living units, tenants, leases and the rent ledger, key tracking, move-in/move-out walkthroughs, and legal notices.',
-    tag: '6 sections',
+    desc: 'Independent living units, tenants, leases and the rent ledger, key tracking, move-in/move-out walkthroughs, legal notices, and short-term guest apartment rentals.',
+    tag: '7 sections',
   },
   {
     to: '/training/central-supply',
