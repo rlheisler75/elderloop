@@ -17,8 +17,11 @@ import {
   Wrench, Camera, Phone, User, Home, ChevronDown,
   CheckCircle2, Clock, AlertCircle, Image, Users,
   Cake, MapPin, HeartHandshake, Shield, ClipboardList,
-  Church, Play, Radio, UtensilsCrossed,
+  Church, Play, Radio, UtensilsCrossed, SprayCan,
 } from 'lucide-react'
+import { RichBody } from '../../components/RichText'
+import PastServicesList from '../../components/chapel/PastServicesList'
+import { useTextSize, TextSizePicker, SectionHeader, usePortalNav, greeting, portalCardCls, portalHeadBtnCls, PortalTiles } from '../../components/portal/SeniorPortal'
 
 // ── Helpers ───────────────────────────────────────────────────
 const relativeTime = (iso) => {
@@ -121,7 +124,7 @@ function MaintenanceModal({ resident, orgId, profile, onClose, onSubmitted }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
   const handleSubmit = async () => {
-    if (!form.title.trim()) { setError('Please describe the issue'); return }
+    if (!form.title.trim()) { setError('Please tell us what needs fixing'); return }
     setSaving(true)
     // Housekeeping requests go into the same il_cleaning_requests bucket the
     // Housekeeping team already manages, rather than the general Work Orders queue.
@@ -160,113 +163,89 @@ function MaintenanceModal({ resident, orgId, profile, onClose, onSubmitted }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4">
       <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg max-h-[92vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
-          <div>
-            <h2 className="font-semibold text-slate-800 dark:text-slate-100 text-base">Maintenance Request</h2>
-            <p className="text-xs text-slate-400 mt-0.5">
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Request a Repair</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               For {resident.first_name} {resident.last_name} · {residentPlace(resident, { withUnit: true }) || 'N/A'}
             </p>
           </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <X size={18} />
+          <button onClick={onClose} aria-label="Close"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex-shrink-0">
+            <X size={18} /> Close
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {error && (
-            <div className="px-3 py-2 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-red-700 dark:text-red-400 text-sm">{error}</div>
-          )}
-
-          {/* What's the issue */}
-          <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
-              What needs to be fixed? <span className="text-red-500">*</span>
-            </label>
-            <input
-              value={form.title}
-              onChange={e => set('title', e.target.value)}
-              placeholder="e.g. Dripping faucet in bathroom, Heat not working..."
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"
-            />
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+          <div className="flex items-start gap-3 p-3.5 bg-red-50 dark:bg-red-950/30 border-2 border-red-200 dark:border-red-900 rounded-xl">
+            <AlertCircle size={22} className="text-red-600 mt-0.5 flex-shrink-0" />
+            <p className="text-sm font-semibold text-red-800 dark:text-red-300">Emergency? Don't use this form. Call the front desk right away.</p>
           </div>
 
-          {/* Category */}
+          {error && <div className="px-3 py-2.5 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-xl text-red-700 dark:text-red-400 text-sm font-medium">{error}</div>}
+
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Category</label>
-            <div className="grid grid-cols-3 min-[400px]:grid-cols-4 gap-2">
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">What needs fixing? <span className="text-red-500">*</span></label>
+            <input value={form.title} onChange={e => set('title', e.target.value)}
+              placeholder="For example: dripping faucet, heat not working"
+              className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent" />
+          </div>
+
+          <div>
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">What kind of problem?</label>
+            <div className="grid grid-cols-2 min-[440px]:grid-cols-4 gap-2">
               {WO_CATEGORIES.map(cat => (
-                <button key={cat.key} onClick={() => set('category', cat.key)}
-                  className={`flex flex-col items-center gap-1 p-2 rounded-xl border-2 transition-all text-center ${
-                    form.category === cat.key
-                      ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/50'
-                      : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700'
-                  }`}>
-                  <span className="text-lg leading-none">{cat.emoji}</span>
-                  <span className="text-xs text-slate-600 dark:text-slate-300 leading-tight">{cat.label}</span>
+                <button key={cat.key} type="button" onClick={() => set('category', cat.key)}
+                  className={`flex flex-col items-center justify-center gap-1.5 min-h-[76px] p-2 rounded-xl border-2 transition-all ${form.category === cat.key ? 'border-brand-600 bg-brand-50 dark:bg-brand-950/50 ring-2 ring-brand-200 dark:ring-brand-900' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'}`}>
+                  <span className="text-2xl leading-none">{cat.emoji}</span>
+                  <span className={`text-sm leading-tight text-center ${form.category === cat.key ? 'font-bold text-brand-800 dark:text-brand-300' : 'font-medium text-slate-700 dark:text-slate-300'}`}>{cat.label}</span>
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Priority */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Urgency</label>
-            <div className="flex gap-2">
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">How soon does it need fixing?</label>
+            <div className="grid grid-cols-3 gap-2">
               {[
-                { key: 'low',    label: 'Not Urgent', color: 'text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700', active: 'border-slate-500 bg-slate-50 dark:bg-slate-800' },
-                { key: 'normal',  label: 'Normal',     color: 'text-amber-600 border-amber-200 dark:border-amber-900',  active: 'border-amber-500 bg-amber-50 dark:bg-amber-950/50' },
-                { key: 'high',   label: 'Urgent',     color: 'text-red-600 border-red-200 dark:border-red-900',      active: 'border-red-500 bg-red-50 dark:bg-red-950/50' },
+                { key: 'low', label: 'No rush', cls: 'border-slate-500 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200' },
+                { key: 'normal', label: 'Soon', cls: 'border-amber-500 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300' },
+                { key: 'high', label: 'Right away', cls: 'border-red-500 bg-red-50 dark:bg-red-950/50 text-red-800 dark:text-red-300' },
               ].map(p => (
-                <button key={p.key} onClick={() => set('priority', p.key)}
-                  className={`flex-1 py-2 rounded-xl border-2 text-xs font-semibold transition-all ${
-                    form.priority === p.key ? p.active + ' ' + p.color : 'border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400'
-                  }`}>
+                <button key={p.key} type="button" onClick={() => set('priority', p.key)}
+                  className={`py-3 px-1 rounded-xl border-2 text-base font-semibold transition-all ${form.priority === p.key ? p.cls : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'}`}>
                   {p.label}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Description */}
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
-              Additional Details <span className="text-slate-400 font-normal normal-case">(optional)</span>
-            </label>
-            <textarea
-              value={form.description}
-              onChange={e => set('description', e.target.value)}
-              placeholder="Any extra details that would help maintenance..."
-              rows={3}
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent resize-none"
-            />
+            <label className="block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">Anything else we should know? <span className="text-slate-500 font-normal">(optional)</span></label>
+            <textarea value={form.description} onChange={e => set('description', e.target.value)}
+              placeholder="Where it is, when it started..." rows={3}
+              className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
           </div>
 
           {form.category !== 'housekeeping' && (
-            <label className="flex items-start gap-2.5 p-3 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl cursor-pointer">
+            <label className="flex items-start gap-3 p-4 bg-slate-50 dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer">
               <input type="checkbox" checked={form.permission_to_enter} onChange={e => set('permission_to_enter', e.target.checked)}
-                className="w-4 h-4 mt-0.5 rounded text-brand-600" />
+                className="mt-0.5 rounded text-brand-600 flex-shrink-0" />
               <span>
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Permission to enter the home</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400">Maintenance may go in if no one is there.</span>
+                <span className="block text-base font-semibold text-slate-800 dark:text-slate-200">It's OK to go in if no one is home</span>
+                <span className="block text-sm text-slate-500 dark:text-slate-400">Maintenance may enter to do the repair.</span>
               </span>
             </label>
           )}
 
-          <div className="flex items-start gap-2 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900 rounded-xl">
-            <AlertCircle size={14} className="text-amber-600 mt-0.5 flex-shrink-0" />
-            <p className="text-xs text-amber-700 dark:text-amber-400">
-              Your request will go directly to the maintenance team. For emergencies, please call the front desk.
-            </p>
-          </div>
+          <p className="text-sm text-slate-500 dark:text-slate-400">You'll get an email when the repair is finished.</p>
         </div>
 
         <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 flex gap-3 flex-shrink-0">
-          <button onClick={onClose} className="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-600 dark:text-slate-300 font-medium">
-            Cancel
-          </button>
+          <button onClick={onClose} className="flex-1 py-3.5 border-2 border-slate-300 dark:border-slate-600 rounded-xl text-base text-slate-700 dark:text-slate-300 font-semibold">Cancel</button>
           <button onClick={handleSubmit} disabled={saving}
-            className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-            {saving ? 'Submitting...' : <><Wrench size={14} /> Submit Request</>}
+            className="flex-[2] py-3.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-base font-bold rounded-xl transition-colors flex items-center justify-center gap-2">
+            {saving ? 'Sending...' : <><Send size={18} /> Send Request</>}
           </button>
         </div>
       </div>
@@ -303,42 +282,45 @@ function NewMessageModal({ resident, orgId, profile, onClose, onSent }) {
     onSent()
   }
 
+  const fieldCls = 'w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-brand-500'
+  const labelCls = 'block text-base font-semibold text-slate-700 dark:text-slate-200 mb-2'
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4">
       <div className="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg max-h-[92vh] flex flex-col">
-        <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
-          <h2 className="font-semibold text-slate-800 dark:text-slate-100">New Message</h2>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <X size={18} />
+        <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800 flex-shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">New Message</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">About {resident.first_name} {resident.last_name}</p>
+          </div>
+          <button onClick={onClose} aria-label="Close"
+            className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 border-2 border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex-shrink-0">
+            <X size={18} /> Close
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Send To</label>
-            <select value={form.department} onChange={e => set('department', e.target.value)}
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <label className={labelCls}>Who should get it?</label>
+            <select value={form.department} onChange={e => set('department', e.target.value)} className={fieldCls}>
               {depts.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Subject (optional)</label>
+            <label className={labelCls}>Subject <span className="text-slate-500 font-normal">(optional)</span></label>
             <input value={form.subject} onChange={e => set('subject', e.target.value)}
-              placeholder={`Message about ${resident.first_name}...`}
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              placeholder={`Message about ${resident.first_name}`} className={fieldCls} />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">Message</label>
+            <label className={labelCls}>Your message <span className="text-red-500">*</span></label>
             <textarea value={form.body} onChange={e => set('body', e.target.value)}
-              placeholder="Type your message..."
-              rows={4}
-              className="w-full px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
+              placeholder="Type your message here" rows={5} className={`${fieldCls} resize-none`} />
           </div>
         </div>
-        <div className="px-5 pb-5 flex gap-3 flex-shrink-0">
-          <button onClick={onClose} className="flex-1 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-600 dark:text-slate-300 font-medium">Cancel</button>
+        <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-800 flex gap-3 flex-shrink-0">
+          <button onClick={onClose} className="flex-1 py-3.5 border-2 border-slate-300 dark:border-slate-600 rounded-xl text-base text-slate-700 dark:text-slate-300 font-semibold">Cancel</button>
           <button onClick={handleSend} disabled={sending || !form.body.trim()}
-            className="flex-1 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2">
-            <Send size={13} /> {sending ? 'Sending...' : 'Send Message'}
+            className="flex-[2] py-3.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-base font-bold rounded-xl transition-colors flex items-center justify-center gap-2">
+            <Send size={18} /> {sending ? 'Sending...' : 'Send Message'}
           </button>
         </div>
       </div>
@@ -369,14 +351,13 @@ function ThreadView({ thread, profile, onReply, onBack }) {
   return (
     <div className="flex flex-col h-full">
       {/* Thread header */}
-      <div className="flex items-center gap-3 p-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0">
-        <button onClick={onBack} className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-          <ArrowLeft size={18} />
+      <div className="p-4 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0">
+        <button onClick={onBack}
+          className="flex items-center gap-2 px-3 py-2 mb-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 text-base font-semibold text-slate-700 dark:text-slate-200 hover:border-brand-500">
+          <ArrowLeft size={20} /> All messages
         </button>
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm truncate">{first?.subject || 'Message Thread'}</div>
-          <div className="text-xs text-slate-400">To: {dept?.label || 'Staff'} · {thread.length} message{thread.length !== 1 ? 's' : ''}</div>
-        </div>
+        <div className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">{first?.subject || 'Message'}</div>
+        <div className="text-base text-slate-500 dark:text-slate-400">To {dept?.label || 'Staff'} · {thread.length} message{thread.length !== 1 ? 's' : ''}</div>
       </div>
 
       {/* Messages */}
@@ -385,19 +366,17 @@ function ThreadView({ thread, profile, onReply, onBack }) {
           const isFamily = msg.sender_type === 'family'
           return (
             <div key={msg.id} className={`flex ${isFamily ? 'justify-end' : 'justify-start'}`}>
-              <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 ${
+              <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${
                 isFamily
                   ? 'bg-brand-600 text-white rounded-br-md'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-md'
               }`}>
-                {!isFamily && (
-                  <div className="text-xs font-semibold mb-1 text-brand-600 dark:text-brand-400">{dept?.label || 'Staff'}</div>
-                )}
-                <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{msg.body}</p>
+                <div className={`text-sm font-bold mb-1 ${isFamily ? 'text-brand-100' : 'text-brand-700 dark:text-brand-400'}`}>{isFamily ? 'You' : (dept?.label || 'Staff')}</div>
+                <p className="text-base leading-relaxed whitespace-pre-wrap break-words">{msg.body}</p>
                 {msg.image_url && (
                   <img src={msg.image_url} alt="" className="mt-2 rounded-xl w-full object-cover max-h-48" />
                 )}
-                <div className={`text-xs mt-1 ${isFamily ? 'text-brand-200' : 'text-slate-400'}`}>
+                <div className={`text-sm mt-1 ${isFamily ? 'text-brand-100' : 'text-slate-500 dark:text-slate-400'}`}>
                   {relativeTime(msg.created_at)}
                 </div>
               </div>
@@ -408,21 +387,18 @@ function ThreadView({ thread, profile, onReply, onBack }) {
       </div>
 
       {/* Reply box */}
-      <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0">
-        <div className="flex gap-2">
-          <textarea
-            value={reply}
-            onChange={e => setReply(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() } }}
-            placeholder="Reply..."
-            rows={1}
-            className="flex-1 px-3 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
-          />
-          <button onClick={handleSend} disabled={sending || !reply.trim()}
-            className="px-3 py-2 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-200 text-white rounded-xl transition-colors flex-shrink-0">
-            <Send size={16} />
-          </button>
-        </div>
+      <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex-shrink-0 space-y-2">
+        <textarea
+          value={reply}
+          onChange={e => setReply(e.target.value)}
+          placeholder="Type your reply here"
+          rows={3}
+          className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+        />
+        <button onClick={handleSend} disabled={sending || !reply.trim()}
+          className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-base font-bold rounded-xl transition-colors">
+          <Send size={18} /> {sending ? 'Sending...' : 'Send Reply'}
+        </button>
       </div>
     </div>
   )
@@ -620,14 +596,14 @@ function PhotosTab({ photos }) {
 
 // ── Maintenance Tab ───────────────────────────────────────────
 function MaintenanceTab({ myWorkOrders, onNewRequest }) {
-  const openCount = myWorkOrders.filter(w => w.status !== 'closed').length
+  const openCount = myWorkOrders.filter(w => !['closed', 'cancelled'].includes(w.status)).length
 
   return (
     <div className="space-y-4">
       {/* Submit button */}
       <button onClick={onNewRequest}
-        className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-2xl transition-colors shadow-sm">
-        <Plus size={18} /> New Maintenance Request
+        className="w-full flex items-center justify-center gap-2 py-4 bg-brand-600 hover:bg-brand-700 text-white text-lg font-bold rounded-2xl transition-colors shadow-sm">
+        <Plus size={24} /> Request a Repair
       </button>
 
       {/* Status summary */}
@@ -666,7 +642,7 @@ function MaintenanceTab({ myWorkOrders, onNewRequest }) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="font-medium text-slate-800 dark:text-slate-100 text-sm truncate">{wo.title}</p>
+                      <p className="text-lg font-semibold text-slate-800 dark:text-slate-100 break-words">{wo.title}</p>
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${cfg.bg} ${cfg.color}`}>
                         {cfg.label}
                       </span>
@@ -703,12 +679,12 @@ function DiningTab({ resident, dietProfile, mealOrders, onNewOrder, canOrder, or
     <div className="space-y-4">
       {canOrder && (
         <button onClick={onNewOrder}
-          className="w-full flex items-center justify-center gap-2 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-2xl transition-colors shadow-sm">
-          <UtensilsCrossed size={18} /> Order Meal Delivery for {resident?.first_name}
+          className="w-full flex items-center justify-center gap-2 py-4 bg-brand-600 hover:bg-brand-700 text-white text-lg font-bold rounded-2xl transition-colors shadow-sm">
+          <UtensilsCrossed size={24} /> Order Meal Delivery for {resident?.first_name}
         </button>
       )}
 
-      <PortalMenu orgId={orgId} residentId={resident?.id} careLevel={resident?.care_level} />
+      <PortalMenu orgId={orgId} residentId={resident?.id} careLevel={resident?.care_level} bigTitle />
 
       {!portalHidesClinical(organization) && dietProfile && (dietProfile.diet_type || dietProfile.allergens?.length > 0) && (
         <div className="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs text-slate-600 dark:text-slate-300 space-y-1">
@@ -817,7 +793,8 @@ export default function FamilyPortal() {
   }
 
   const handleOpenNotifs = () => { setShowNotifs(v => !v); if (!showNotifs) markAllRead() }
-  const [tab, setTab]                       = useState('updates')
+  const [tab, go]                           = usePortalNav()
+  const [textSize, setTextSize]             = useTextSize()
   const [showNewMsg, setShowNewMsg]         = useState(false)
   const [showMaintenanceModal, setShowMaintenanceModal] = useState(false)
   const [unreadCount, setUnreadCount]       = useState(0)
@@ -913,7 +890,7 @@ export default function FamilyPortal() {
     }))
     const wos = [...(woRes.data || []), ...ilAsWO].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     setMyWorkOrders(wos)
-    setOpenWOCount(wos.filter(w => w.status !== 'closed').length)
+    setOpenWOCount(wos.filter(w => !['closed', 'cancelled'].includes(w.status)).length)
 
     const svcs = chapRes.data || []
     setChapelServices(svcs)
@@ -972,112 +949,103 @@ export default function FamilyPortal() {
     })
   }
 
-  const TAB_CONFIG = [
-    { key: 'updates',      label: 'Updates',      badge: null },
-    { key: 'profile',      label: 'Profile',      badge: null },
-    { key: 'messages',     label: 'Messages',     badge: unreadCount },
-    { key: 'maintenance',  label: 'Requests',     badge: openWOCount },
-    ...(orgModules.includes('dietary') ? [{ key: 'dining', label: 'Dining', badge: null }] : []),
-    ...(orgModules.includes('housekeeping') && selectedResident?.care_level === 'independent' ? [{ key: 'housekeeping', label: 'Housekeeping', badge: null }] : []),
-    { key: 'photos',       label: 'Photos',       badge: null },
-    { key: 'activities',   label: 'Activities',   badge: null },
-    { key: 'chapel',       label: 'Chapel',       badge: liveService ? 1 : null, badgePulse: true },
-  ]
+  const viewingThread = tab === 'messages' && activeThread
+  const isIL = selectedResident?.care_level === 'independent'
+  // Home tiles = the portal's sections
+  const SECTIONS = [
+    { key: 'updates',     label: 'Updates',      hint: 'News from staff',          icon: Bell,            color: 'bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-400' },
+    { key: 'messages',    label: 'Messages',     hint: 'Write to the staff',       icon: MessageSquare,   color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400', badge: unreadCount, badgeLabel: 'new' },
+    { key: 'maintenance', label: 'Repairs',      hint: 'Report something broken',  icon: Wrench,          color: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400', badge: openWOCount, badgeLabel: 'open' },
+    orgModules.includes('dietary') && { key: 'dining', label: 'Dining', hint: organization?.meal_ordering_enabled !== false ? 'Menu and meal delivery' : 'Menu', icon: UtensilsCrossed, color: 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400' },
+    orgModules.includes('housekeeping') && isIL && { key: 'housekeeping', label: 'Housekeeping', hint: 'Cleaning visits', icon: SprayCan, color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400' },
+    { key: 'activities',  label: 'Activities',   hint: "This week's events",       icon: CalendarDays,    color: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400' },
+    { key: 'chapel',      label: 'Chapel',       hint: liveService ? 'Live now' : 'Services and videos', icon: Church, color: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400' },
+    { key: 'photos',      label: 'Photos',       hint: 'Pictures from staff',      icon: Camera,          color: 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-400' },
+    { key: 'profile',     label: 'Profile',      hint: 'Contacts and details',     icon: User,            color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' },
+  ].filter(Boolean)
+  const section = SECTIONS.find(s => s.key === tab)
+  const cardCls = portalCardCls
+  const headBtnCls = portalHeadBtnCls
+  const orgId = organization?.id || profile?.organization_id
 
   if (loading && residents.length === 0) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <div className="text-slate-400">Loading your family portal...</div>
+      <div className="senior-portal min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+        <div className="text-lg text-slate-500">Loading your family portal...</div>
       </div>
     )
   }
 
   if (!selectedResident && !loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4">
-        <div className="text-center">
-          <Heart size={40} className="text-slate-300 mx-auto mb-4" />
-          <h2 className="font-semibold text-slate-800 dark:text-slate-100 text-xl mb-2">No Residents Linked</h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm">Your account hasn't been linked to a resident yet. Please contact the community office.</p>
+      <div className="senior-portal min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4">
+        <div className="text-center max-w-sm">
+          <Heart size={44} className="text-slate-300 mx-auto mb-4" />
+          <h2 className="font-bold text-slate-800 dark:text-slate-100 text-2xl mb-2">No Residents Linked</h2>
+          <p className="text-slate-600 dark:text-slate-300 text-base mb-6">Your account hasn't been linked to a resident yet. Please call the community office.</p>
+          <button onClick={handleSignOut} className="px-6 py-3 rounded-xl border-2 border-slate-300 dark:border-slate-600 text-base font-semibold text-slate-700 dark:text-slate-200">Sign Out</button>
         </div>
       </div>
     )
   }
 
-  // Is viewing an active thread in messages tab?
-  const viewingThread = tab === 'messages' && activeThread
+  const latestUpdate = updates[0]
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="senior-portal min-h-screen bg-slate-50 dark:bg-slate-950">
       {/* Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 sticky top-0 z-40">
-        <div className="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 bg-brand-600 rounded-lg flex items-center justify-center overflow-hidden">
-              <img src="/icon-192.png" alt="ElderLoop" className="w-full h-full object-cover" />
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
+        <div className="max-w-2xl mx-auto px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2">
+          <button onClick={() => go('home')} className="flex items-center gap-2 min-w-0" aria-label="Home">
+            <div className="w-9 h-9 bg-brand-600 rounded-lg flex items-center justify-center overflow-hidden flex-shrink-0">
+              <img src="/icon-192.png" alt="" className="w-full h-full object-cover" />
             </div>
-            <span className="font-semibold text-slate-800 dark:text-slate-100" style={{ fontFamily: '"Playfair Display", serif' }}>
-              ElderLoop
+            <span className="font-semibold text-slate-800 dark:text-slate-100 truncate hidden min-[520px]:block" style={{ fontFamily: '"Playfair Display", serif' }}>
+              {organization?.name || 'ElderLoop'}
             </span>
-          </div>
-          <div ref={notifRef} className="flex items-center gap-2 relative">
-            <div>
-              <button onClick={handleOpenNotifs}
-                className="relative p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
-                <Bell size={16} />
-                {unread > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                    {unread > 9 ? '9+' : unread}
-                  </span>
-                )}
-              </button>
-              {showNotifs && (
-                <div className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 z-50 overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                    <span className="font-semibold text-slate-800 dark:text-slate-100 text-sm">Notifications</span>
-                    {unread === 0 && <span className="text-xs text-slate-400">All caught up</span>}
-                  </div>
-                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-50 dark:divide-slate-800">
-                    {notifs.length === 0 ? (
-                      <div className="px-4 py-8 text-center text-slate-400 text-sm">No notifications yet</div>
-                    ) : notifs.map(n => {
-                      const msg = n.broadcast_messages
-                      const ago = (() => {
-                        const diff = Math.floor((Date.now() - new Date(n.created_at)) / 60000)
-                        if (diff < 1) return 'Just now'
-                        if (diff < 60) return `${diff}m ago`
-                        if (diff < 1440) return `${Math.floor(diff/60)}h ago`
-                        return `${Math.floor(diff/1440)}d ago`
-                      })()
-                      return (
-                        <div key={n.id} className={`px-4 py-3 ${n.is_read ? '' : 'bg-brand-50 dark:bg-brand-950/30'}`}>
-                          <div className="flex items-start gap-2">
-                            {!n.is_read && <div className="w-2 h-2 rounded-full bg-brand-500 mt-1.5 flex-shrink-0" />}
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{n.title || msg?.subject}</p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{n.body || msg?.body}</p>
-                              <p className="text-xs text-slate-400 mt-1">{ago}</p>
-                            </div>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
+          </button>
+          <div ref={notifRef} className="flex items-center gap-0.5 flex-shrink-0 relative">
+            <button onClick={handleOpenNotifs} className={headBtnCls}>
+              <Bell size={22} /><span className="text-xs font-semibold">Alerts</span>
+              {unread > 0 && (
+                <span className="absolute top-0 right-1 min-w-[22px] h-[22px] px-1 bg-red-600 text-white text-sm font-bold rounded-full flex items-center justify-center">
+                  {unread > 9 ? '9+' : unread}
+                </span>
               )}
-            </div>
-            <button onClick={() => setShowProfile(true)}
-              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" title="My Account">
-              <User size={16} />
             </button>
-            <button onClick={() => setShowFeedback(true)}
-              className="p-2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors" title="Help & Feedback">
-              <LifeBuoy size={16} />
+            <button onClick={() => setShowProfile(true)} className={headBtnCls}>
+              <User size={22} /><span className="text-xs font-semibold">Account</span>
             </button>
-            <button onClick={handleSignOut} title="Sign Out"
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              <LogOut size={13} /><span className="hidden sm:inline">Sign Out</span>
+            <button onClick={() => setShowFeedback(true)} className={headBtnCls}>
+              <LifeBuoy size={22} /><span className="text-xs font-semibold">Help</span>
             </button>
+            <button onClick={handleSignOut} className={headBtnCls}>
+              <LogOut size={22} /><span className="text-xs font-semibold">Sign Out</span>
+            </button>
+            {showNotifs && (
+              <div className="absolute right-0 top-full mt-2 w-96 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-lg">Alerts</span>
+                  <button onClick={() => setShowNotifs(false)} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border-2 border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                    <X size={16} /> Close
+                  </button>
+                </div>
+                <div className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                  {notifs.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-slate-500 text-base">No alerts yet</div>
+                  ) : notifs.map(n => {
+                    const msg = n.broadcast_messages
+                    return (
+                      <div key={n.id} className={`px-4 py-3 ${n.is_read ? '' : 'bg-brand-50 dark:bg-brand-950/30'}`}>
+                        <p className="text-base font-semibold text-slate-800 dark:text-slate-100 break-words">{n.title || msg?.subject}</p>
+                        <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5 whitespace-pre-wrap break-words">{n.body || msg?.body}</p>
+                        <p className="text-sm text-slate-500 mt-1">{relativeTime(n.created_at)}</p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -1085,383 +1053,383 @@ export default function FamilyPortal() {
       {showProfile && <UserProfileModal onClose={() => setShowProfile(false)} />}
       {showFeedback && <FeedbackModal onClose={() => setShowFeedback(false)} />}
 
-      <div className="max-w-lg mx-auto px-4 pb-8">
-        {/* Resident switcher (if multiple residents) */}
-        {residents.length > 1 && (
-          <div className="flex gap-2 pt-4 pb-2 overflow-x-auto no-scrollbar">
-            {residents.map(r => (
-              <button key={r.id} onClick={() => { setSelectedResident(r); setActiveThread(null) }}
-                className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border-2 transition-all ${
-                  selectedResident?.id === r.id
-                    ? 'bg-brand-600 border-brand-600 text-white'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                }`}>
-                {r.first_name} {r.last_name}
-              </button>
-            ))}
-          </div>
-        )}
+      <div className="max-w-2xl mx-auto px-4 pb-12">
+        {/* ── HOME ── */}
+        {tab === 'home' && (
+          <div className="space-y-5">
+            <div className="mt-6">
+              <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100" style={{ fontFamily: '"Playfair Display", serif' }}>
+                {greeting()}, {profile?.first_name}
+              </h1>
+              <p className="text-lg text-slate-600 dark:text-slate-300 mt-1">
+                {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+              </p>
+            </div>
 
-        {/* Resident mini-card (compact, shown in all tabs except profile) */}
-        {selectedResident && tab !== 'profile' && (
-          <div className="mt-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 flex items-center gap-3">
-            {selectedResident.photo_url ? (
-              <img src={selectedResident.photo_url} alt=""
-                className="w-12 h-12 rounded-xl object-cover flex-shrink-0" />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-brand-100 dark:bg-brand-950/50 flex items-center justify-center text-brand-700 dark:text-brand-400 text-lg font-bold flex-shrink-0"
-                style={{ fontFamily: '"Playfair Display", serif' }}>
-                {selectedResident.first_name?.[0]}
+            {/* Who you're viewing */}
+            {residents.length > 1 && (
+              <div>
+                <div className="text-base font-semibold text-slate-600 dark:text-slate-300 mb-2 px-1">Choose who to see:</div>
+                <div className="grid grid-cols-2 gap-2">
+                  {residents.map(r => (
+                    <button key={r.id} onClick={() => { setSelectedResident(r); setActiveThread(null) }}
+                      className={`px-3 py-3 rounded-xl text-base font-bold border-2 transition-all text-left break-words ${
+                        selectedResident?.id === r.id
+                          ? 'bg-brand-600 border-brand-600 text-white'
+                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200'
+                      }`}>
+                      {r.first_name} {r.last_name}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm">
-                {selectedResident.first_name} {selectedResident.last_name}
-              </div>
-              <div className="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                {selectedResident.room && <span>{residentPlace(selectedResident)}</span>}
+
+            <button onClick={() => go('profile')} className={`${cardCls} w-full p-4 flex items-center gap-4 text-left border-2 hover:border-brand-400`}>
+              {selectedResident.photo_url ? (
+                <img src={selectedResident.photo_url} alt="" className="w-16 h-16 rounded-2xl object-cover flex-shrink-0" />
+              ) : (
+                <div className="w-16 h-16 rounded-2xl bg-brand-100 dark:bg-brand-950/50 flex items-center justify-center text-brand-700 dark:text-brand-400 text-2xl font-bold flex-shrink-0"
+                  style={{ fontFamily: '"Playfair Display", serif' }}>
+                  {selectedResident.first_name?.[0]}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <div className="text-xl font-bold text-slate-800 dark:text-slate-100 break-words">
+                  {selectedResident.first_name} {selectedResident.last_name}
+                </div>
+                {residentPlace(selectedResident) && (
+                  <div className="flex items-center gap-1.5 text-base text-slate-600 dark:text-slate-300"><MapPin size={16} /> {residentPlace(selectedResident)}</div>
+                )}
                 {selectedResident.care_level && (
-                  <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${CARE_LEVEL_COLORS[selectedResident.care_level] || 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'}`}>
+                  <span className={`inline-block mt-1 px-2 py-0.5 rounded-lg text-sm font-semibold ${CARE_LEVEL_COLORS[selectedResident.care_level] || 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`}>
                     {CARE_LEVEL_LABELS[selectedResident.care_level] || selectedResident.care_level}
                   </span>
                 )}
               </div>
-            </div>
-            <button onClick={() => setTab('profile')}
-              className="text-xs text-brand-600 dark:text-brand-400 font-medium flex items-center gap-1 flex-shrink-0 hover:text-brand-700 dark:hover:text-brand-300">
-              Profile <ChevronRight size={12} />
+              <ChevronRight size={26} className="text-slate-400 flex-shrink-0" />
             </button>
+
+            {loading ? (
+              <div className="text-center py-12 text-lg text-slate-500">Loading...</div>
+            ) : (
+              <>
+                {liveService && (
+                  <button onClick={() => go('chapel')}
+                    className="w-full bg-gradient-to-r from-brand-700 to-brand-900 rounded-2xl p-5 text-left flex items-center gap-4 shadow-md">
+                    <div className="w-14 h-14 bg-white/20 rounded-2xl flex items-center justify-center flex-shrink-0">
+                      <Radio size={28} className="text-white animate-pulse" />
+                    </div>
+                    <div className="flex-1 min-w-0 text-white">
+                      <span className="inline-block text-sm bg-red-500 text-white font-bold px-2.5 py-0.5 rounded-full mb-1">LIVE NOW</span>
+                      <div className="text-lg font-bold break-words">{liveService.title}</div>
+                      <div className="text-base text-brand-100">Tap here to watch the chapel service</div>
+                    </div>
+                    <ChevronRight size={28} className="text-white flex-shrink-0" />
+                  </button>
+                )}
+
+                {/* Section tiles */}
+                <PortalTiles sections={SECTIONS} onOpen={go} />
+
+                {/* Latest update */}
+                <div className={cardCls}>
+                  <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-2">
+                    <Bell size={22} className="text-brand-600" />
+                    <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Latest Update</h2>
+                  </div>
+                  {latestUpdate ? (
+                    <div className="px-5 py-4">
+                      {latestUpdate.title && <div className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1 break-words">{latestUpdate.title}</div>}
+                      <p className="text-base text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words line-clamp-4">{latestUpdate.body}</p>
+                      <div className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+                        {latestUpdate.profiles ? `${latestUpdate.profiles.first_name} ${latestUpdate.profiles.last_name}` : 'Staff'} · {relativeTime(latestUpdate.created_at)}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="px-5 py-5 text-base text-slate-500 dark:text-slate-400">No updates about {selectedResident.first_name} yet.</p>
+                  )}
+                  <button onClick={() => go('updates')}
+                    className="w-full flex items-center justify-center gap-2 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 text-base font-bold text-brand-700 dark:text-brand-400 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-b-2xl">
+                    See all updates <ChevronRight size={20} />
+                  </button>
+                </div>
+
+                {/* Announcements */}
+                {announcements.length > 0 && (
+                  <div className="space-y-3">
+                    <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100 px-1 pt-1">
+                      <Star size={22} className="text-amber-500" /> Community Announcements
+                    </h2>
+                    {announcements.map(a => (
+                      <div key={a.id} className={`${cardCls} p-5 ${a.pinned ? 'border-2 border-amber-300 dark:border-amber-800' : ''}`}>
+                        {a.pinned && <div className="text-sm text-amber-700 dark:text-amber-400 font-bold mb-2">Important</div>}
+                        <div className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1.5 break-words">{a.title}</div>
+                        <RichBody value={a.body} className="text-slate-700 dark:text-slate-300 text-base leading-relaxed" />
+                        <div className="text-sm text-slate-500 dark:text-slate-400 mt-3">
+                          Posted {new Date(a.starts_at).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <TextSizePicker size={textSize} onChange={setTextSize} />
+
+                <p className="text-center text-base text-slate-500 dark:text-slate-400 px-4">
+                  For an emergency, call the community's front desk.
+                </p>
+              </>
+            )}
           </div>
         )}
 
-        {/* Tab bar — wraps to a second row on phones so every tab stays visible */}
-        <div className="mt-4 flex flex-wrap gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
-          {TAB_CONFIG.map(t => (
-            <button key={t.key}
-              onClick={() => { setTab(t.key); if (t.key !== 'messages') setActiveThread(null) }}
-              className={`flex-shrink-0 px-3 py-2 rounded-xl text-xs font-semibold transition-all relative ${
-                tab === t.key ? 'bg-white dark:bg-slate-900 text-brand-700 dark:text-brand-400 shadow-sm' : 'text-slate-500 dark:text-slate-400'
-              }`}>
-              {t.label}
-              {t.badge > 0 && (
-                <span className={`absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center leading-none ${t.badgePulse ? 'animate-pulse' : ''}`}>
-                  {t.badgePulse ? '●' : t.badge > 9 ? '9+' : t.badge}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
+        {section && (
+          <SectionHeader icon={section.icon} title={section.label} color={section.color} onHome={() => go('home')}
+            subtitle={tab !== 'profile' ? `For ${selectedResident.first_name} ${selectedResident.last_name}` : null} />
+        )}
 
-        {/* Tab Content */}
-        <div className="mt-4">
-          {loading ? (
-            <div className="text-center py-16 text-slate-400">Loading...</div>
-          ) : (
-            <>
-              {/* ── UPDATES ── */}
-              {tab === 'updates' && (
-                <div className="space-y-3">
-                  {updates.length === 0 ? (
-                    <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                      <Bell size={32} className="mx-auto mb-3 opacity-30" />
-                      <p className="font-medium">No updates yet</p>
-                      <p className="text-sm mt-1">Staff will post updates here about {selectedResident.first_name}.</p>
-                    </div>
-                  ) : updates.map(u => {
-                    const config = UPDATE_ICONS[u.category] || UPDATE_ICONS.general
-                    const Icon   = config.icon
-                    return (
-                      <div key={u.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-5">
-                        <div className="flex items-start gap-3">
-                          <div className={`w-9 h-9 ${config.bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
-                            <Icon size={16} className={config.color} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            {u.title && <div className="font-semibold text-slate-800 dark:text-slate-100 text-sm mb-1">{u.title}</div>}
-                            <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed whitespace-pre-wrap break-words">{u.body}</p>
-                            {u.photo_url && (
-                              <img src={u.photo_url} alt="" className="mt-3 rounded-xl w-full object-cover max-h-52" />
-                            )}
-                            <div className="flex items-center gap-2 mt-2 text-xs text-slate-400">
-                              <span>{u.profiles ? `${u.profiles.first_name} ${u.profiles.last_name}` : 'Staff'}</span>
-                              <span>·</span>
-                              <span>{relativeTime(u.created_at)}</span>
-                            </div>
+        {tab !== 'home' && (loading ? (
+          <div className="text-center py-16 text-lg text-slate-500">Loading...</div>
+        ) : (
+          <>
+            {/* ── UPDATES ── */}
+            {tab === 'updates' && (
+              <div className="space-y-3">
+                {updates.length === 0 ? (
+                  <div className="text-center py-12 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 px-4">
+                    <Bell size={36} className="mx-auto mb-3 opacity-40" />
+                    <p className="font-semibold">No updates yet</p>
+                    <p className="mt-1">Staff will post updates here about {selectedResident.first_name}.</p>
+                  </div>
+                ) : updates.map(u => {
+                  const config = UPDATE_ICONS[u.category] || UPDATE_ICONS.general
+                  const Icon   = config.icon
+                  return (
+                    <div key={u.id} className={`${cardCls} p-5`}>
+                      <div className="flex items-start gap-3">
+                        <div className={`w-11 h-11 ${config.bg} rounded-xl flex items-center justify-center flex-shrink-0`}>
+                          <Icon size={22} className={config.color} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          {u.title && <div className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1 break-words">{u.title}</div>}
+                          <p className="text-base text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap break-words">{u.body}</p>
+                          {u.photo_url && (
+                            <img src={u.photo_url} alt="" className="mt-3 rounded-xl w-full object-cover max-h-72" />
+                          )}
+                          <div className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                            {u.profiles ? `${u.profiles.first_name} ${u.profiles.last_name}` : 'Staff'} · {relativeTime(u.created_at)}
                           </div>
                         </div>
                       </div>
-                    )
-                  })}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* ── PROFILE ── */}
+            {tab === 'profile' && (
+              <ProfileTab
+                resident={selectedResident}
+                emergencyContacts={emergencyContacts}
+                medicalContacts={medicalContacts}
+                link={selectedResident.link}
+              />
+            )}
+
+            {/* ── MESSAGES ── */}
+            {tab === 'messages' && (
+              viewingThread ? (
+                <div className={`${cardCls} overflow-hidden`} style={{ minHeight: '60vh' }}>
+                  <ThreadView
+                    thread={activeThread}
+                    profile={profile}
+                    onReply={handleReply}
+                    onBack={() => setActiveThread(null)}
+                  />
                 </div>
-              )}
-
-              {/* ── PROFILE ── */}
-              {tab === 'profile' && (
-                <ProfileTab
-                  resident={selectedResident}
-                  emergencyContacts={emergencyContacts}
-                  medicalContacts={medicalContacts}
-                  link={selectedResident.link}
-                />
-              )}
-
-              {/* ── MESSAGES ── */}
-              {tab === 'messages' && (
-                viewingThread ? (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden" style={{ minHeight: '60vh' }}>
-                    <ThreadView
-                      thread={activeThread}
-                      profile={profile}
-                      onReply={handleReply}
-                      onBack={() => setActiveThread(null)}
-                    />
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="flex justify-end">
-                      <button onClick={() => setShowNewMsg(true)}
-                        className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold transition-colors">
-                        <Plus size={14} /> New Message
-                      </button>
-                    </div>
-                    {threads.length === 0 ? (
-                      <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                        <MessageSquare size={32} className="mx-auto mb-3 opacity-30" />
-                        <p className="font-medium">No messages yet</p>
-                        <p className="text-sm mt-1">Start a conversation with any department.</p>
-                      </div>
-                    ) : threads.map(thread => {
-                      const first = thread[0]
-                      const last  = thread[thread.length - 1]
-                      const _depts = organization?.departments?.length ? organization.departments : DEPARTMENTS_DEFAULT
-                      const dept  = _depts.find(d => d.key === first?.to_department)
-                      const unread = thread.filter(m => m.sender_type === 'staff' && !m.is_read_by_family).length
-                      return (
-                        <button key={first.thread_id || first.id}
-                          onClick={() => setActiveThread(thread)}
-                          className="w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4 text-left hover:border-brand-200 dark:hover:border-brand-800 hover:shadow-md transition-all">
-                          <div className="flex items-start gap-3">
-                            <div className="w-9 h-9 bg-brand-50 dark:bg-brand-950/50 rounded-xl flex items-center justify-center flex-shrink-0">
-                              <MessageSquare size={16} className="text-brand-600 dark:text-brand-400" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className={`text-sm truncate ${unread > 0 ? 'font-semibold text-slate-900 dark:text-slate-100' : 'font-medium text-slate-700 dark:text-slate-300'}`}>
-                                  {first.subject || `Message to ${dept?.label || 'Staff'}`}
-                                </span>
-                                {unread > 0 && <span className="w-2 h-2 bg-brand-600 rounded-full flex-shrink-0" />}
-                              </div>
-                              <p className="text-xs text-slate-400 truncate mt-0.5">{last.body}</p>
-                              <div className="flex items-center gap-2 mt-1 text-xs text-slate-400">
-                                <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded">{dept?.label || 'Staff'}</span>
-                                <span>{relativeTime(last.created_at)}</span>
-                                <span>{thread.length} msg{thread.length !== 1 ? 's' : ''}</span>
-                              </div>
-                            </div>
-                            <ChevronRight size={14} className="text-slate-300 dark:text-slate-600 flex-shrink-0 mt-1" />
-                          </div>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )
-              )}
-
-              {/* ── MAINTENANCE ── */}
-              {tab === 'maintenance' && (
-                <MaintenanceTab
-                  myWorkOrders={myWorkOrders}
-                  onNewRequest={() => setShowMaintenanceModal(true)}
-                />
-              )}
-
-              {/* ── HOUSEKEEPING (Independent Living) ── */}
-              {tab === 'housekeeping' && selectedResident && (
-                <PortalHousekeeping resident={selectedResident} source="family" profile={profile}
-                  orgId={organization?.id || profile?.organization_id} />
-              )}
-
-              {/* ── DINING ── */}
-              {tab === 'dining' && (
-                <DiningTab
-                  resident={selectedResident}
-                  dietProfile={dietProfile}
-                  mealOrders={mealOrders}
-                  onNewOrder={() => setShowOrderModal(true)}
-                  canOrder={organization?.meal_ordering_enabled !== false}
-                  orgId={organization?.id}
-                />
-              )}
-
-              {/* ── PHOTOS ── */}
-              {tab === 'photos' && <PhotosTab photos={photos} />}
-
-              {/* ── ACTIVITIES ── */}
-              {tab === 'activities' && (
+              ) : (
                 <div className="space-y-3">
-                  {activities.length === 0 ? (
-                    <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                      <CalendarDays size={32} className="mx-auto mb-3 opacity-30" />
-                      <p className="font-medium">No upcoming activities</p>
-                      <p className="text-sm mt-1">Check back for this week's schedule.</p>
+                  <button onClick={() => setShowNewMsg(true)}
+                    className="w-full flex items-center justify-center gap-2 py-4 bg-brand-600 hover:bg-brand-700 text-white text-lg font-bold rounded-2xl transition-colors shadow-sm">
+                    <Plus size={24} /> Write a New Message
+                  </button>
+                  {threads.length === 0 ? (
+                    <div className="text-center py-10 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 px-4">
+                      No messages yet. You can write to any department.
                     </div>
-                  ) : activities.map(a => {
-                    const _now = new Date()
-                    const todayLocal = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`
-                    const isToday = a.start_date === todayLocal
+                  ) : threads.map(thread => {
+                    const first = thread[0]
+                    const last  = thread[thread.length - 1]
+                    const _depts = organization?.departments?.length ? organization.departments : DEPARTMENTS_DEFAULT
+                    const dept  = _depts.find(d => d.key === first?.to_department)
+                    const unreadN = thread.filter(m => m.sender_type === 'staff' && !m.is_read_by_family).length
                     return (
-                      <div key={a.id} className={`bg-white dark:bg-slate-900 rounded-2xl border shadow-sm p-4 ${isToday ? 'border-brand-200 dark:border-brand-800' : 'border-slate-100 dark:border-slate-800'}`}>
+                      <button key={first.thread_id || first.id}
+                        onClick={() => setActiveThread(thread)}
+                        className={`${cardCls} w-full p-4 text-left border-2 ${unreadN > 0 ? 'border-brand-400 dark:border-brand-700' : ''} hover:border-brand-400 transition-all`}>
                         <div className="flex items-start gap-3">
-                          <div className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ background: a.color || '#0c90e1' }} />
+                          <div className="w-11 h-11 bg-brand-50 dark:bg-brand-950/50 rounded-xl flex items-center justify-center flex-shrink-0">
+                            <MessageSquare size={22} className="text-brand-600 dark:text-brand-400" />
+                          </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-semibold text-slate-800 dark:text-slate-100 text-sm break-words">{a.title}</span>
-                              {isToday && <span className="text-xs bg-brand-100 dark:bg-brand-950/50 text-brand-700 dark:text-brand-400 px-1.5 py-0.5 rounded-full font-medium">Today</span>}
+                              <span className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">
+                                {first.subject || `Message to ${dept?.label || 'Staff'}`}
+                              </span>
+                              {unreadN > 0 && <span className="px-2 py-0.5 bg-red-600 text-white text-sm font-bold rounded-full">New reply</span>}
                             </div>
-                            <div className="text-xs text-slate-400 mt-0.5">
-                              {new Date(a.start_date+'T12:00:00').toLocaleDateString('en-US',{ weekday:'short',month:'short',day:'numeric' })}
-                              {a.start_time && ` · ${fmt12(a.start_time)}`}
-                              {a.location && ` · ${a.location}`}
+                            <p className="text-base text-slate-600 dark:text-slate-300 line-clamp-2 mt-0.5">{last.body}</p>
+                            <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                              {dept?.label || 'Staff'} · {relativeTime(last.created_at)} · {thread.length} message{thread.length !== 1 ? 's' : ''}
                             </div>
-                            {a.description && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 break-words">{a.description}</p>}
                           </div>
-                          <RSVPButton activity={a} occurrenceDate={a.start_date} resident={selectedResident} profile={profile}
-                            orgId={organization?.id || profile?.organization_id}
-                            isRSVPd={rsvps.has(`${a.id}|${a.start_date}`)}
-                            onToggled={() => toggleRsvpLocal(`${a.id}|${a.start_date}`)} />
+                          <ChevronRight size={24} className="text-slate-400 flex-shrink-0 mt-2" />
                         </div>
-                      </div>
+                      </button>
                     )
                   })}
                 </div>
-              )}
+              )
+            )}
 
-              {/* ── CHAPEL ── */}
-              {tab === 'chapel' && (() => {
-                const today = new Date()
-                const upcoming = chapelServices
-                  .filter(s => new Date(s.service_date + 'T12:00:00') >= today)
-                  .slice(0, 3).reverse()
-                const past = chapelServices
-                  .filter(s => new Date(s.service_date + 'T12:00:00') < today && s.recording_youtube_id)
-                  .slice(0, 5)
-                return (
-                  <div className="space-y-4">
-                    {/* Live stream embed */}
-                    {liveService && (
-                      <div className="bg-brand-900 rounded-2xl overflow-hidden shadow-lg">
-                        <div className="aspect-video w-full">
-                          <iframe
-                            src={`https://www.youtube.com/embed/${extractYouTubeId(liveService.stream_youtube_id || liveService.recording_youtube_id)}?autoplay=1&rel=0`}
-                            className="w-full h-full" frameBorder="0" allowFullScreen
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
-                        </div>
-                        <div className="p-4">
-                          <div className="flex items-center gap-2 mb-1">
-                            <span className="text-xs bg-red-500 text-white font-bold px-2 py-0.5 rounded-full animate-pulse">LIVE</span>
-                            <span className="text-white font-semibold text-sm">{liveService.title}</span>
-                          </div>
-                          {liveService.description && <p className="text-brand-200 text-xs">{liveService.description}</p>}
-                          <p className="text-brand-300 text-xs mt-1">
-                            Watch your loved one's chapel service live from home.
-                          </p>
-                        </div>
-                      </div>
-                    )}
+            {/* ── MAINTENANCE ── */}
+            {tab === 'maintenance' && (
+              <MaintenanceTab
+                myWorkOrders={myWorkOrders}
+                onNewRequest={() => setShowMaintenanceModal(true)}
+              />
+            )}
 
-                    {/* Not live — promo card */}
-                    {!liveService && (
-                      <div className="bg-gradient-to-br from-brand-800 to-brand-950 rounded-2xl p-5 flex items-center gap-4">
-                        <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center flex-shrink-0">
-                          <Church size={22} className="text-white" />
-                        </div>
-                        <div className="text-white">
-                          <div className="font-semibold text-sm">Chapel Services</div>
-                          <p className="text-brand-200 text-xs mt-0.5">
-                            Watch services live or catch up on past recordings — stay connected to your loved one's community.
-                          </p>
-                        </div>
-                      </div>
-                    )}
+            {/* ── HOUSEKEEPING (Independent Living) ── */}
+            {tab === 'housekeeping' && selectedResident && (
+              <PortalHousekeeping resident={selectedResident} source="family" profile={profile} orgId={orgId} />
+            )}
 
-                    {/* Upcoming services */}
-                    {upcoming.length > 0 && (
-                      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-                        <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800">
-                          <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">Upcoming Services</h4>
-                        </div>
-                        <div className="divide-y divide-slate-50 dark:divide-slate-800">
-                          {upcoming.map(s => (
-                            <div key={s.id} className="px-5 py-3">
-                              <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">{s.title}</div>
-                              <div className="text-xs text-slate-400 mt-0.5">
-                                {new Date(s.service_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-                                {s.service_time ? ` · ${fmt12(s.service_time)}` : ''}
-                              </div>
-                              {s.speaker && <div className="text-xs text-slate-400 mt-0.5">Speaker: {s.speaker}</div>}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+            {/* ── DINING ── */}
+            {tab === 'dining' && (
+              <DiningTab
+                resident={selectedResident}
+                dietProfile={dietProfile}
+                mealOrders={mealOrders}
+                onNewOrder={() => setShowOrderModal(true)}
+                canOrder={organization?.meal_ordering_enabled !== false}
+                orgId={organization?.id}
+              />
+            )}
 
-                    {/* Past recordings */}
-                    {past.length > 0 && (
-                      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm">
-                        <div className="px-5 py-3 border-b border-slate-50 dark:border-slate-800">
-                          <h4 className="font-semibold text-slate-700 dark:text-slate-300 text-sm">Past Services</h4>
-                        </div>
-                        <div className="divide-y divide-slate-50 dark:divide-slate-800">
-                          {past.map(s => (
-                            <a key={s.id}
-                              href={`https://youtube.com/watch?v=${s.recording_youtube_id}`}
-                              target="_blank" rel="noopener noreferrer"
-                              className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors group">
-                              <div className="min-w-0">
-                                <div className="text-sm font-medium text-slate-700 dark:text-slate-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">{s.title}</div>
-                                <div className="text-xs text-slate-400">
-                                  {new Date(s.service_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 text-xs text-brand-600 dark:text-brand-400 font-medium flex-shrink-0 group-hover:text-brand-700 dark:group-hover:text-brand-300">
-                                <Play size={12} className="fill-brand-600 dark:fill-brand-400 group-hover:fill-brand-700 dark:group-hover:fill-brand-300" /> Watch
-                              </div>
-                            </a>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+            {/* ── PHOTOS ── */}
+            {tab === 'photos' && <PhotosTab photos={photos} />}
 
-                    {!liveService && upcoming.length === 0 && past.length === 0 && (
-                      <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
-                        <Church size={32} className="mx-auto mb-3 opacity-30" />
-                        <p className="font-medium text-slate-500 dark:text-slate-400">No chapel services yet</p>
-                        <p className="text-sm mt-1">Services and recordings will appear here.</p>
-                      </div>
-                    )}
+            {/* ── ACTIVITIES ── */}
+            {tab === 'activities' && (
+              <div className="space-y-3">
+                {activities.length === 0 ? (
+                  <div className="text-center py-12 text-base text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 px-4">
+                    <CalendarDays size={36} className="mx-auto mb-3 opacity-40" />
+                    <p className="font-semibold">No activities this week yet</p>
+                    <p className="mt-1">Check back soon.</p>
                   </div>
-                )
-              })()}
-            </>
-          )}
-        </div>
+                ) : activities.map(a => {
+                  const _now = new Date()
+                  const todayLocal = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`
+                  const isToday = a.start_date === todayLocal
+                  return (
+                    <div key={a.id} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">{a.title}</span>
+                        {isToday && <span className="text-sm bg-brand-100 dark:bg-brand-950/50 text-brand-800 dark:text-brand-300 px-2 py-0.5 rounded-full font-bold">Today</span>}
+                      </div>
+                      <div className="text-base font-semibold text-brand-700 dark:text-brand-400 mt-1">
+                        {new Date(a.start_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                        {a.start_time && ` at ${fmt12(a.start_time)}`}
+                      </div>
+                      {a.location && <div className="text-base text-slate-600 dark:text-slate-300">{a.location}</div>}
+                      {a.description && <p className="text-base text-slate-600 dark:text-slate-300 mt-2 break-words">{a.description}</p>}
+                      <div className="mt-3">
+                        <RSVPButton activity={a} occurrenceDate={a.start_date} resident={selectedResident} profile={profile}
+                          orgId={orgId} large
+                          isRSVPd={rsvps.has(`${a.id}|${a.start_date}`)}
+                          onToggled={() => toggleRsvpLocal(`${a.id}|${a.start_date}`)} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* ── CHAPEL ── */}
+            {tab === 'chapel' && (() => {
+              const today = new Date()
+              const upcoming = chapelServices
+                .filter(s => new Date(s.service_date + 'T12:00:00') >= today)
+                .slice(0, 3).reverse()
+              return (
+                <div className="space-y-4">
+                  {liveService && (
+                    <div className="bg-brand-900 rounded-2xl overflow-hidden shadow-lg">
+                      <div className="aspect-video w-full">
+                        <iframe
+                          src={`https://www.youtube.com/embed/${extractYouTubeId(liveService.stream_youtube_id || liveService.recording_youtube_id)}?autoplay=1&rel=0`}
+                          className="w-full h-full" frameBorder="0" allowFullScreen
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" />
+                      </div>
+                      <div className="p-4">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="text-sm bg-red-500 text-white font-bold px-2.5 py-0.5 rounded-full">LIVE</span>
+                          <span className="text-white font-bold text-lg">{liveService.title}</span>
+                        </div>
+                        {liveService.description && <p className="text-brand-100 text-base">{liveService.description}</p>}
+                        <p className="text-brand-200 text-base mt-1">Watch the chapel service live from home.</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {upcoming.length > 0 && (
+                    <div className={cardCls}>
+                      <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Upcoming Services</h2>
+                      </div>
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {upcoming.map(s => (
+                          <div key={s.id} className="px-5 py-4">
+                            <div className="text-lg font-semibold text-slate-800 dark:text-slate-100">{s.title}</div>
+                            <div className="text-base font-semibold text-brand-700 dark:text-brand-400 mt-0.5">
+                              {new Date(s.service_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                              {s.service_time ? ` at ${fmt12(s.service_time)}` : ''}
+                            </div>
+                            {s.speaker && <div className="text-base text-slate-600 dark:text-slate-300 mt-0.5">Speaker: {s.speaker}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Past recordings, paged and searchable (same as the resident portal) */}
+                  <PastServicesList orgId={orgId} />
+                </div>
+              )
+            })()}
+          </>
+        ))}
       </div>
 
       {/* Modals */}
       {showNewMsg && selectedResident && (
         <NewMessageModal
           resident={selectedResident}
-          orgId={organization?.id || profile?.organization_id}
+          orgId={orgId}
           profile={profile}
           onClose={() => setShowNewMsg(false)}
-          onSent={() => { setShowNewMsg(false); fetchResidentData(); setTab('messages') }}
+          onSent={() => { setShowNewMsg(false); fetchResidentData(); if (tab !== 'messages') go('messages') }}
         />
       )}
 
       {showMaintenanceModal && selectedResident && (
         <MaintenanceModal
           resident={selectedResident}
-          orgId={organization?.id || profile?.organization_id}
+          orgId={orgId}
           profile={profile}
           onClose={() => setShowMaintenanceModal(false)}
           onSubmitted={() => { setShowMaintenanceModal(false); fetchResidentData() }}
@@ -1472,7 +1440,7 @@ export default function FamilyPortal() {
         <MealOrderModal
           resident={selectedResident}
           profile={profile}
-          orgId={organization?.id || profile?.organization_id}
+          orgId={orgId}
           onClose={() => setShowOrderModal(false)}
           onSaved={() => { setShowOrderModal(false); fetchResidentData() }}
         />

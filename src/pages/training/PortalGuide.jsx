@@ -24,7 +24,7 @@ export default function PortalGuide() {
         eyebrow="For Families & Residents"
         title="Family & Resident Portal"
         dek="Stay connected with the community from your phone or computer: updates and photos, messages with staff, maintenance and meal requests, activities, chapel services, and rides."
-        chips={['For: Family members, Independent Living residents', 'Where: elderloop.xyz/login', 'Works on any phone']}
+        chips={['For: Family members and residents', 'Where: elderloop.xyz/login', 'Works on any phone']}
       />
 
       <div className="max-w-5xl mx-auto px-6 grid md:grid-cols-[200px_minmax(0,1fr)] gap-10 py-4">
@@ -44,28 +44,29 @@ export default function PortalGuide() {
           </SectionBlock>
 
           <SectionBlock id="family" num="02" title="Family Portal"
-            dek="For family members linked to a resident. If you're linked to more than one resident, tap their name at the top to switch.">
+            dek="For family members linked to a resident. The Home screen has a big button for each part of the portal. Every page has a large Back to Home button, and your phone's Back button works too.">
+            <P><B>Home</B> shows your loved one's name, room and care level (tap it to open their Profile), a banner when a chapel service is live, the buttons below, the latest update from staff, and community announcements. If you're linked to more than one resident, tap a name under <B>Choose who to see</B> to switch.</P>
             <Steps items={[
               { k: '•', text: <><B>Updates</B>: news and photos the staff post about your loved one.</> },
               { k: '•', text: <><B>Profile</B>: their room, care level, and the emergency and medical contacts on file, plus your relationship to them.</> },
-              { k: '•', text: <><B>Messages</B>: tap <B>New Message</B>, choose a department (Nursing, Dining, Maintenance, Activities, and so on), and write. Staff reply in the same conversation, and a dot shows what's unread.</> },
-              { k: '•', text: <><B>Requests</B>: tap <B>New Maintenance Request</B> to report something in their room. You'll see it go from Open to Completed.</> },
+              { k: '•', text: <><B>Messages</B>: tap <B>Write a New Message</B>, choose who should get it (Nursing, Dining, Maintenance, Activities, and so on), and write. Staff reply in the same conversation, and a red <B>New reply</B> label shows what you haven't read.</> },
+              { k: '•', text: <><B>Repairs</B>: tap <B>Request a Repair</B> to report something in their room. You'll see it go from Open to Completed, and you'll get an email when it's finished or cancelled.</> },
               { k: '•', text: <><B>Dining</B>: the <B>Dining Menu</B> for today and the next six days (the menu for their resident's area), their diet details, and <B>Order Meal Delivery</B> to have a meal brought to their room (if your community offers it).</> },
               { k: '•', text: <><B>Housekeeping</B> (Independent Living residents): their regular cleaning schedule and upcoming cleanings. Tap <B>Request a Cleaning</B>, or <B>Cancel</B> one visit. See <B>Housekeeping</B> below.</> },
-              { k: '•', text: <><B>Photos</B>, <B>Activities</B> (tap <B>RSVP</B> to sign them up), and <B>Chapel</B>, where you can watch services live or past recordings.</> },
+              { k: '•', text: <><B>Photos</B>, <B>Activities</B> (tap <B>I'll be there</B> to sign them up), and <B>Chapel</B>, where you can watch services live or past recordings.</> },
             ]} />
-            <P>The bell at the top shows community announcements and messages sent to families.</P>
+            <P><B>Alerts</B> at the top shows community announcements and messages sent to families. <B>Account</B>, <B>Help</B> and <B>Sign Out</B> are next to it.</P>
           </SectionBlock>
 
           <SectionBlock id="resident" num="03" title="Resident Portal"
-            dek="For Independent Living residents with their own login.">
+            dek="For residents with their own login. The Home screen has a big button for each part of the portal. Every page has a large Back to Home button, and your phone's Back button works too.">
             <Steps items={[
-              { k: '•', text: <><B>Home</B>: today's activities, announcements, and quick buttons for <B>Request Repair</B> and <B>Order Food</B>. When a chapel service is live, a banner lets you watch it.</> },
-              { k: '•', text: <><B>Maintenance</B>: tap <B>New Maintenance Request</B>, describe the problem, and choose how urgent it is. Housekeeping requests go straight to the housekeeping team.</> },
-              { k: '•', text: <><B>Dining</B>: the <B>Dining Menu</B> for today and the next six days (the menu for your area), your diet details, recent meal orders, and <B>My Food Preferences</B>, where you tell the kitchen what you love and what to avoid.</> },
-              { k: '•', text: <><B>Activities</B> (tap <B>RSVP</B> to sign up) and <B>Chapel</B> services.</> },
+              { k: '•', text: <><B>Home</B>: the date, a banner when a chapel service is live, the big buttons, <B>Today's Activities</B>, <B>Today's Menu</B>, and community announcements.</> },
+              { k: '•', text: <><B>Repairs</B>: tap <B>Request a Repair</B>, say what needs fixing, what kind of problem it is and how soon (No rush, Soon, Right away), then tap <B>Send Request</B>. Housekeeping requests go straight to the housekeeping team. You'll get an email when the repair is finished or cancelled.</> },
+              { k: '•', text: <><B>Dining</B>: the <B>Dining Menu</B> for today and the next six days (the menu for your area), your diet details, recent meal orders, and <B>My Food Likes and Dislikes</B>, where you tell the kitchen what you love and what to skip.</> },
+              { k: '•', text: <><B>Activities</B> (tap <B>I'll be there</B> to sign up) and <B>Chapel</B> services.</> },
               { k: '•', text: <><B>Rides</B>: your upcoming rides and ride requests. See the next section.</> },
-              { k: '•', text: <><B>Housekeeping</B>: your regular cleaning schedule and upcoming cleanings, <B>Request a Cleaning</B>, and <B>Cancel</B>. See <B>Housekeeping</B> below.</> },
+              { k: '•', text: <><B>Housekeeping</B> (Independent Living): your regular cleaning schedule and upcoming cleanings, <B>Request a Cleaning</B>, and <B>Cancel</B>. See <B>Housekeeping</B> below.</> },
             ]} />
             <Tip warn>For emergencies, call the front desk or press your call button. Don't use the portal.</Tip>
           </SectionBlock>
@@ -95,12 +96,14 @@ export default function PortalGuide() {
           </SectionBlock>
 
           <SectionBlock id="account" num="06" title="Your account & texts"
-            dek="Tap the person icon at the top (My Account) to update your details.">
+            dek="Tap Account at the top to update your details.">
             <Steps items={[
               { k: '•', text: <><B>Profile</B>: your name and phone number.</> },
               { k: '•', text: <><B>Password</B>: choose a new password.</> },
               { k: '•', text: <><B>Notifications</B>: email notifications, and <B>Text Messages</B>.</> },
             ]} />
+            <H3>Text size</H3>
+            <P>At the bottom of the Home screen, choose <B>Normal</B>, <B>Large</B> or <B>Largest</B> to make everything bigger. Your choice is saved on that phone or computer.</P>
             <H3>Text messages</H3>
             <P>Texts are off until you turn them on. Add a mobile number to your profile first, then switch on <B>Text Messages</B> to get community announcements by text. Texts start with the community's name and are sent by Loopware Solutions LLC through ElderLoop. Message frequency varies, and message and data rates may apply. Reply <B>STOP</B> to any text to stop them, or <B>HELP</B> for help.</P>
           </SectionBlock>
