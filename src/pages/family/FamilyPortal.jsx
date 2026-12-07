@@ -10,6 +10,7 @@ import MealOrderModal, { MEAL_TYPES, MEAL_STATUS } from '../../components/MealOr
 import RSVPButton from '../../components/RSVPButton'
 import PortalMenu from '../../components/dining/PortalMenu'
 import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
+import PortalGuestStays, { useGuestStaysAvailable } from '../../components/property/PortalGuestStays'
 import { residentPlace } from '../../lib/residentPlace'
 import {
   Heart, Bell, MessageSquare, CalendarDays, ChevronRight,
@@ -17,7 +18,7 @@ import {
   Wrench, Camera, Phone, User, Home, ChevronDown,
   CheckCircle2, Clock, AlertCircle, Image, Users,
   Cake, MapPin, HeartHandshake, Shield, ClipboardList,
-  Church, Play, Radio, UtensilsCrossed, SprayCan,
+  Church, Play, Radio, UtensilsCrossed, SprayCan, BedDouble,
 } from 'lucide-react'
 import { RichBody } from '../../components/RichText'
 import PastServicesList from '../../components/chapel/PastServicesList'
@@ -951,6 +952,7 @@ export default function FamilyPortal() {
 
   const viewingThread = tab === 'messages' && activeThread
   const isIL = selectedResident?.care_level === 'independent'
+  const hasGuestStays = useGuestStaysAvailable(orgModules.includes('property_management'))
   // Home tiles = the portal's sections
   const SECTIONS = [
     { key: 'updates',     label: 'Updates',      hint: 'News from staff',          icon: Bell,            color: 'bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-400' },
@@ -958,6 +960,7 @@ export default function FamilyPortal() {
     { key: 'maintenance', label: 'Repairs',      hint: 'Report something broken',  icon: Wrench,          color: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400', badge: openWOCount, badgeLabel: 'open' },
     orgModules.includes('dietary') && { key: 'dining', label: 'Dining', hint: organization?.meal_ordering_enabled !== false ? 'Menu and meal delivery' : 'Menu', icon: UtensilsCrossed, color: 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400' },
     orgModules.includes('housekeeping') && isIL && { key: 'housekeeping', label: 'Housekeeping', hint: 'Cleaning visits', icon: SprayCan, color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400' },
+    hasGuestStays && { key: 'guests', label: 'Guest Stays', hint: 'Book the guest apartment', icon: BedDouble, color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400' },
     { key: 'activities',  label: 'Activities',   hint: "This week's events",       icon: CalendarDays,    color: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400' },
     { key: 'chapel',      label: 'Chapel',       hint: liveService ? 'Live now' : 'Services and videos', icon: Church, color: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400' },
     { key: 'photos',      label: 'Photos',       hint: 'Pictures from staff',      icon: Camera,          color: 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-400' },
@@ -1306,6 +1309,8 @@ export default function FamilyPortal() {
             {tab === 'housekeeping' && selectedResident && (
               <PortalHousekeeping resident={selectedResident} source="family" profile={profile} orgId={orgId} />
             )}
+
+            {tab === 'guests' && selectedResident && <PortalGuestStays resident={selectedResident} />}
 
             {/* ── DINING ── */}
             {tab === 'dining' && (

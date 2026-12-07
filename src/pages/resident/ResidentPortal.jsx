@@ -17,10 +17,11 @@ import {
   CheckCircle2, AlertCircle, Activity, Send,
   ThumbsUp, ThumbsDown, Save, Home, Radio,
   Maximize, Star, Sun, Coffee, Soup, Cookie,
-  MapPin, User, Car, SprayCan,
+  MapPin, User, Car, SprayCan, BedDouble,
 } from 'lucide-react'
 import { TripRequestModal, TripRequestList } from '../../components/transportation/TripRequests'
 import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
+import PortalGuestStays, { useGuestStaysAvailable } from '../../components/property/PortalGuestStays'
 import { daysUntil } from '../../lib/dates'
 import { residentPlace } from '../../lib/residentPlace'
 import { useTextSize, TextSizePicker, SectionHeader, usePortalNav, greeting, portalCardCls, portalHeadBtnCls, PortalTiles } from '../../components/portal/SeniorPortal'
@@ -486,6 +487,8 @@ export default function ResidentPortal() {
   // IL housekeeping requests, visits and cancelling (20261130_il_cleaning_portal.sql)
   const hasHousekeeping = (orgModules || []).includes('housekeeping') && resident?.care_level === 'independent'
   const mealOrdering = organization?.meal_ordering_enabled !== false
+  // Guest apartments families can stay in (20261207_short_term_rentals.sql)
+  const hasGuestStays = useGuestStaysAvailable((orgModules || []).includes('property_management') && !!resident)
   const pendingRides = rideRequests.filter(r => r.status === 'pending').length
 
   // Home tiles = the portal's sections
@@ -496,6 +499,7 @@ export default function ResidentPortal() {
     { key: 'chapel',      label: 'Chapel',      hint: liveService ? 'Live now' : 'Services and videos', icon: Church, color: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400' },
     hasRides && { key: 'rides', label: 'Rides', hint: 'Request a ride', icon: Car, color: 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400', badge: pendingRides, badgeLabel: 'waiting' },
     hasHousekeeping && { key: 'housekeeping', label: 'Housekeeping', hint: 'Cleaning visits', icon: SprayCan, color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400' },
+    hasGuestStays && { key: 'guests', label: 'Guest Stays', hint: 'Book the guest apartment', icon: BedDouble, color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400' },
   ].filter(Boolean)
   const section = SECTIONS.find(s => s.key === tab)
 
@@ -694,6 +698,9 @@ export default function ResidentPortal() {
             {tab === 'housekeeping' && resident && (
               <PortalHousekeeping resident={resident} source="resident" profile={profile} orgId={orgId} />
             )}
+
+            {/* ── GUEST STAYS ── */}
+            {tab === 'guests' && resident && <PortalGuestStays resident={resident} />}
 
             {/* ── RIDES ── */}
             {tab === 'rides' && !resident && (

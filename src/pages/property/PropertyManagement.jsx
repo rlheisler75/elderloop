@@ -5,12 +5,13 @@ import { useAuth } from '../../context/AuthContext'
 import { useTierAccess } from '../../hooks/useTierAccess'
 import { residentPlace } from '../../lib/residentPlace'
 import { fetchLocationPath } from '../../components/ui/LocationPickerButton'
+import ShortTermRentals from './ShortTermRentals'
 import {
   Plus, X, Edit2, Trash2, Search, Home, FileText, Key,
   DollarSign, AlertTriangle, ClipboardCheck, ChevronDown,
   CheckCircle, XCircle, Clock, User, Building2, Filter,
   ArrowUpRight, ArrowDownRight, MoreHorizontal, Banknote,
-  Bell, Calendar, ShieldAlert, RotateCcw, Eye, Heart
+  Bell, Calendar, ShieldAlert, RotateCcw, Eye, Heart, BedDouble
 } from 'lucide-react'
 
 // ── Constants ────────────────────────────────────────────────
@@ -1080,7 +1081,12 @@ export default function PropertyManagement() {
   const maintenanceOnly = !tierAccess.member && can('work_orders', 'edit')
   const canCreateWO = can('work_orders', 'create')
   const orgId = organization?.id || profile?.organization_id
-  const [tab, setTab] = useState(maintenanceOnly ? 'walkthroughs' : 'units')
+  // ?tab=rentals opens Short-Term Rentals (the guest stay request bell links here)
+  const [tab, setTab] = useState(() => {
+    if (maintenanceOnly) return 'walkthroughs'
+    const t = new URLSearchParams(window.location.search).get('tab')
+    return t === 'rentals' ? 'rentals' : 'units'
+  })
 
   // Data
   const [units, setUnits]     = useState([])
@@ -1221,6 +1227,7 @@ export default function PropertyManagement() {
     { key:'keys',        label:'Keys',         icon: Key },
     { key:'walkthroughs',label:'Walkthroughs', icon: ClipboardCheck },
     { key:'notices',     label:'Notices',      icon: Bell, managerOnly: true },
+    { key:'rentals',     label:'Short-Term Rentals', icon: BedDouble },
   ].filter(t => (!t.managerOnly || isPropertyManager) && (!maintenanceOnly || t.key === 'walkthroughs'))
 
   return (
@@ -1553,6 +1560,10 @@ export default function PropertyManagement() {
         )}
 
         {/* ── KEYS TAB ── */}
+        {tab === 'rentals' && (
+          <ShortTermRentals orgId={orgId} units={units} staff={staff} isManager={isPropertyManager} />
+        )}
+
         {tab === 'keys' && (
           <KeysTab orgId={orgId} units={units} leases={leases} tenants={tenants} staff={staff} />
         )}

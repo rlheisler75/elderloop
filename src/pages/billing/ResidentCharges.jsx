@@ -16,6 +16,7 @@ export const SOURCES = {
   supply:         { label: 'Central Supply',  cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300' },
   transportation: { label: 'Transportation',  cls: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300' },
   meter:          { label: 'Utility meter',   cls: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300' },
+  guest_stay:     { label: 'Guest stay',      cls: 'bg-violet-50 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300' },
   manual:         { label: 'Added by hand',   cls: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
 }
 const STATUS = {
@@ -473,6 +474,7 @@ function PriceListTab({ items, canEdit, reload }) {
     supply: 'Central Supply items issued to a resident. The price comes from each item\'s sale price; set the charge code here.',
     transportation: 'Rides marked "Bill the resident" on the trip, once Completed. Per mile uses the trip\'s odometer readings.',
     meter: 'Each meter reading, split by move-in and move-out dates (Meter Moves tab). Leave the price blank to use the rate on the reading.',
+    guest_stay: 'Short-term rental stays billed to the resident, once checked out. The nightly rate comes from each stay; set the charge code here.',
     manual: 'A preset for charges added by hand.',
   }
   async function save(r) {
@@ -511,7 +513,7 @@ function PriceListTab({ items, canEdit, reload }) {
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
             <div className="col-span-2"><label className={label}>Name on the charge</label><input value={r.label} disabled={!canEdit} onChange={e => set(r.id, 'label', e.target.value)} className={input} /></div>
             <div><label className={label}>Charge code</label><input value={r.charge_code || ''} disabled={!canEdit} onChange={e => set(r.id, 'charge_code', e.target.value)} className={input} /></div>
-            {r.source !== 'supply' ? <>
+            {!['supply', 'guest_stay'].includes(r.source) ? <>
               <div><label className={label}>Price</label><input type="number" step="0.01" min="0" value={r.price ?? ''} disabled={!canEdit} onChange={e => set(r.id, 'price', e.target.value)} className={input} placeholder={r.source === 'meter' ? 'Rate on the reading' : 'Not set'} /></div>
               <div><label className={label}>Per</label>
                 <select value={r.unit} disabled={!canEdit || r.source === 'il_late_cancel'} onChange={e => set(r.id, 'unit', e.target.value)} className={input}>
@@ -520,7 +522,7 @@ function PriceListTab({ items, canEdit, reload }) {
                   {r.source === 'meter' && <option value="usage">Per unit used (kWh)</option>}
                   {!['il_cleaning', 'transportation', 'meter'].includes(r.source) && <option value="each">Each</option>}
                 </select></div>
-            </> : <div className="col-span-2 text-xs text-slate-400 pb-2">Priced per item in Central Supply</div>}
+            </> : <div className="col-span-2 text-xs text-slate-400 pb-2">{r.source === 'guest_stay' ? 'Priced per night on each stay (Property Management → Short-Term Rentals)' : 'Priced per item in Central Supply'}</div>}
           </div>
           {r.source === 'meter' && (
             <div className="mt-3 max-w-xs">
