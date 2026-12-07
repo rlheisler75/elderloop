@@ -77,6 +77,10 @@ export const PERMISSION_MODULES = [
     view: 'See everyone\'s in-service records and reports', create: 'Add sessions',
     edit: 'Run in-services: sessions, attendance, makeups for everyone', delete: 'Delete sessions',
     settings: 'Yearly requirements' } },
+  // 20261207_hiring_and_website.sql: job postings and applications from the website
+  { key: 'hiring', label: 'Hiring', actions: {
+    view: 'See applications and resumes', create: 'Post and close jobs', edit: 'Work applications, interview notes',
+    approve: 'Mark Hired or Not hired', delete: 'Delete applications and jobs', settings: 'Website settings' } },
   { key: 'communication', label: 'Communication', actions: {
     view: 'Read announcements', create: 'Post announcements, send broadcasts', edit: 'Edit announcements' } },
   { key: 'directory', label: 'Residents', actions: {

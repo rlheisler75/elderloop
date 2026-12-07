@@ -11,6 +11,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Bell } from 'lucide-react'
 import { ShoppingBag } from 'lucide-react'
 import { Eye } from 'lucide-react'
+import { Briefcase } from 'lucide-react'
 import { getOrgDepartments, STAFF_LEVELS, LEVEL_RANK } from '../../lib/departments'
 import EmergencyEditBar from './EmergencyEditBar'
 import ErrorBoundary from '../ErrorBoundary'
@@ -112,6 +113,7 @@ const NAV_GROUPS = [
       { to: '/app/staff',           label: 'Staff',           icon: UserCheck,     module: 'staff' },
       { to: '/app/directory-staff', label: 'Staff Directory', icon: Users,         module: 'staff', allStaff: true },
       { to: '/app/scheduling',      label: 'Scheduling',      icon: CalendarCheck, module: 'scheduling' },
+      { to: '/app/hiring',          label: 'Hiring',          icon: Briefcase,     module: 'hiring' },
       { to: '/app/education',       label: 'Education',       icon: GraduationCap, module: 'education' },
       { to: '/app/timeclock',       label: 'Time Clock',      icon: Clock,         module: 'timeclock' },
     ],

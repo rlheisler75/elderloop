@@ -106,6 +106,7 @@ function ActivityModal({ activity, canEdit, canDelete = true, onClose, onSave, o
     color:          activity?.color          || getCat(activity?.category || 'other').color,
     show_on_signage: activity?.show_on_signage ?? true,
     show_on_portal:  activity?.show_on_portal  ?? true,
+    show_on_website: activity?.show_on_website ?? false,
     signage_screen_ids: activity?.signage_screen_ids || [],
     department:    activity?.department     || '',
   })
@@ -271,6 +272,13 @@ function ActivityModal({ activity, canEdit, canDelete = true, onClose, onSave, o
               <div>
                 <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Show on Digital Signage</div>
                 <div className="text-xs text-slate-400">Appears on the TV display board</div>
+              </div>
+            </label>
+            <label className={`flex items-center gap-2 cursor-pointer p-3 rounded-xl border transition-all ${form.show_on_website ? 'bg-brand-50 dark:bg-brand-950/30 border-brand-200 dark:border-brand-800' : 'border-slate-200 dark:border-slate-700'}`}>
+              <input type="checkbox" checked={form.show_on_website} onChange={e => set('show_on_website', e.target.checked)} className="w-4 h-4 rounded text-brand-600" />
+              <div>
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-300">Show on website</div>
+                <div className="text-xs text-slate-400">Listed on the community's public website (if connected)</div>
               </div>
             </label>
           </div>
