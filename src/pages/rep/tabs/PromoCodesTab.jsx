@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../context/AuthContext'
 import { Copy, Check, Link as LinkIcon, MousePointerClick, Building2, TrendingUp, Power, PowerOff, Loader2 } from 'lucide-react'
+import { useSortable, SortTh } from '../../../hooks/useSortable'
 
 function MyLinkCard() {
   const { profile } = useAuth()
@@ -191,6 +192,14 @@ export default function PromoCodesTab() {
     }
   }
 
+  const codeSort = useSortable(codes, {
+    code: c => c.code,
+    discount: c => Number(c.discount_value),
+    plan: c => c.applies_to_plan || 'Any',
+    used: c => Number(c.times_redeemed || 0),
+    status: c => c.is_active ? 0 : 1,
+    expires: c => c.expires_at,
+  })
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
@@ -214,12 +223,12 @@ export default function PromoCodesTab() {
         <table className="w-full text-sm min-w-[700px]">
           <thead>
             <tr className="text-left text-xs uppercase text-slate-400 border-b border-slate-200">
-              <th className="px-4 py-3 font-medium">Code</th>
-              <th className="px-4 py-3 font-medium">Discount</th>
-              <th className="px-4 py-3 font-medium">Plan</th>
-              <th className="px-4 py-3 font-medium">Redemptions</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Expires</th>
+              <SortTh sort={codeSort} col="code" className="px-4 py-3 font-medium">Code</SortTh>
+              <SortTh sort={codeSort} col="discount" className="px-4 py-3 font-medium">Discount</SortTh>
+              <SortTh sort={codeSort} col="plan" className="px-4 py-3 font-medium">Plan</SortTh>
+              <SortTh sort={codeSort} col="used" className="px-4 py-3 font-medium">Redemptions</SortTh>
+              <SortTh sort={codeSort} col="status" className="px-4 py-3 font-medium">Status</SortTh>
+              <SortTh sort={codeSort} col="expires" className="px-4 py-3 font-medium">Expires</SortTh>
               <th className="px-4 py-3 font-medium"></th>
             </tr>
           </thead>
@@ -230,7 +239,7 @@ export default function PromoCodesTab() {
             {!loading && codes.length === 0 && (
               <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-400">No promo codes yet</td></tr>
             )}
-            {codes.map((c) => (
+            {codeSort.rows.map((c) => (
               <tr key={c.id} className="border-b border-slate-100 last:border-0">
                 <td className="px-4 py-3 font-mono font-semibold text-slate-800">{c.code}</td>
                 <td className="px-4 py-3 text-slate-600">

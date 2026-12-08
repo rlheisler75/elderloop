@@ -19,6 +19,7 @@ import {
   ClipboardList, Link, Copy, Star, Image as ImageIcon,
   Trash2, Upload, AlertTriangle, RefreshCw, FileText, UserPlus, DollarSign, Landmark, Menu
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const BILLING_LABELS = {
   pilot:    { label: 'Pilot',     color: 'bg-blue-900/50 text-blue-400 border-blue-700' },
@@ -577,6 +578,16 @@ export default function SuperAdminDashboard() {
     setTimeout(() => setCopiedToken(null), 2000)
   }
 
+  const orgSort = useSortable(orgs, {
+    Organization: o => o.name,
+    Location: o => [o.state, o.city].filter(Boolean).join(' ') || null,
+    Plan: o => PLAN_LABELS[o.plan] || o.plan || 'Pilot',
+    Billing: o => o.billing_status || 'pilot',
+    "2FA": o => o.is_demo ? null : (o.require_mfa ? 0 : 1),
+    "Health data": o => o.is_demo ? null : (o.phi_allowed ? 0 : 1),
+    Users: o => Number(o.user_count || 0),
+    Rep: o => o.rep_code,
+  })
   // Super Admin is always dark. `dark` here turns on the dark: styles of the tabs
   // shared with the light app (Rep Tracking, Rep Accounts, Corporations) whatever
   // the person's own theme is.
@@ -795,12 +806,12 @@ export default function SuperAdminDashboard() {
                     <thead>
                       <tr className="border-b border-slate-800">
                         {['Organization','Location','Plan','Billing','2FA','Health data','Users','Rep','Modules','Contact','Actions'].map(h => (
-                          <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
+                          h ? <SortTh key={h} sort={orgSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap" />
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {orgs.map(org => {
+                      {orgSort.rows.map(org => {
                         const billing = BILLING_LABELS[org.billing_status || 'pilot']
                         return (
                           <tr key={org.id} className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">

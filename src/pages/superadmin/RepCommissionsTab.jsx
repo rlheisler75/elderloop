@@ -4,6 +4,7 @@ import {
   DollarSign, Clock, CheckCircle2, Loader2, ClipboardList,
   ChevronRight, X, Save
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const STATUS_TABS = [
   { key: 'all',      label: 'All' },
@@ -89,6 +90,14 @@ export default function RepCommissionsTab() {
     fetchEvents()
   }
 
+  const repCommSort = useSortable(tab === 'all' ? events : events.filter(e => e.status === tab), {
+    Rep: e => `${e.profiles?.last_name || ''} ${e.profiles?.first_name || ''}`,
+    Account: e => e.organizations?.name,
+    Type: e => e.event_type,
+    Period: e => e.period_start,
+    Amount: e => Number(e.amount),
+    Status: e => e.status,
+  })
   if (loading) return (
     <div className="flex items-center justify-center py-24">
       <Loader2 size={28} className="animate-spin text-brand-400" />
@@ -155,12 +164,12 @@ export default function RepCommissionsTab() {
             <thead className="border-b border-slate-800">
               <tr>
                 {['Rep', 'Account', 'Type', 'Period', 'Amount', 'Status', 'Notes', 'Actions'].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
+                  h ? <SortTh key={h} sort={repCommSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide" />
                 ))}
               </tr>
             </thead>
             <tbody>
-              {filtered.map(e => (
+              {repCommSort.rows.map(e => (
                 <tr key={e.id} className="border-b border-slate-800/60 hover:bg-slate-800/30 transition-colors">
                   <td className="px-5 py-3">
                     <div className="text-white text-sm font-medium">{e.profiles?.first_name} {e.profiles?.last_name}</div>

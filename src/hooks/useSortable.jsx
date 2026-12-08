@@ -52,11 +52,13 @@ export function useSortable(rows, columns, initial = null) {
   const toggle = col => setState(s =>
     !s || s.col !== col ? { col, dir: 'asc' } : s.dir === 'asc' ? { col, dir: 'desc' } : null)
 
-  return { rows: sorted, col: state?.col ?? null, dir: state?.dir ?? null, toggle, active: !!state }
+  return { rows: sorted, col: state?.col ?? null, dir: state?.dir ?? null, toggle, active: !!state, can: c => !!columns[c] }
 }
 
 // A <th> whose label sorts the column. Pass the same className as the table's other headers.
 export function SortTh({ sort, col, className = '', align = 'left', children, title }) {
+  // A column with no sort value (Notes, Actions) stays a plain header
+  if (sort.can && !sort.can(col)) return <th className={className}>{children}</th>
   const on = sort.col === col
   const Icon = !on ? ChevronsUpDown : sort.dir === 'asc' ? ChevronUp : ChevronDown
   return (

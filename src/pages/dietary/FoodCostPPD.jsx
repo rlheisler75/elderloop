@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { DollarSign, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { money, monthLabel, shiftMonth, categoryLabel } from '../../lib/budgets'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Food cost per resident day (budget layer Phase 2). Spend is the dietary rows of
 // the spend ledger, the same numbers as the Dietary budget on the Budgets page:
@@ -35,6 +36,15 @@ export default function FoodCostPPD({ orgId, month: initialMonth }) {
     ]).then(([r, t]) => { setTrend(r.data || []); setTop(t.data || []) })
   }, [month, orgId])
 
+  const foodSort = useSortable(trend, {
+    month: r => r.month,
+    food: r => Number(r.food_spend || 0),
+    days: r => Number(r.resident_days) > 0 ? Number(r.resident_days) : null,
+    ppd: r => r.food_ppd == null ? null : Number(r.food_ppd),
+    waste: r => r.waste_pct == null ? null : Number(r.waste_pct),
+    dietary: r => r.dietary_ppd == null ? null : Number(r.dietary_ppd),
+    budget: r => r.budget_ppd == null ? null : Number(r.budget_ppd),
+  })
   const cur = trend?.[trend.length - 1]
   const prev = trend?.[trend.length - 2]
   const ppdChange = cur?.food_ppd != null && prev?.food_ppd != null && Number(prev.food_ppd) > 0
@@ -77,11 +87,11 @@ export default function FoodCostPPD({ orgId, month: initialMonth }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm min-w-[600px]">
                 <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                  <th className="py-2">Month</th><th className="py-2 text-right">Food spend</th><th className="py-2 text-right">Resident days</th>
-                  <th className="py-2 text-right">Food / day</th><th className="py-2 text-right">Waste</th><th className="py-2 text-right">All Dietary / day</th><th className="py-2 text-right">Budget / day</th>
+                  <SortTh sort={foodSort} col="month" className="py-2">Month</SortTh><SortTh sort={foodSort} col="food" className="py-2 text-right">Food spend</SortTh><SortTh sort={foodSort} col="days" className="py-2 text-right">Resident days</SortTh>
+                  <SortTh sort={foodSort} col="ppd" className="py-2 text-right">Food / day</SortTh><SortTh sort={foodSort} col="waste" className="py-2 text-right">Waste</SortTh><SortTh sort={foodSort} col="dietary" className="py-2 text-right">All Dietary / day</SortTh><SortTh sort={foodSort} col="budget" className="py-2 text-right">Budget / day</SortTh>
                 </tr></thead>
                 <tbody>
-                  {trend.map(r => (
+                  {foodSort.rows.map(r => (
                     <tr key={r.month} className={`border-b border-slate-50 dark:border-slate-800 ${r.month === month ? 'font-semibold' : ''}`}>
                       <td className="py-2 text-slate-700 dark:text-slate-200">{shortMonth(r.month)}</td>
                       <td className="py-2 text-right text-slate-600 dark:text-slate-300">{money(r.food_spend)}</td>

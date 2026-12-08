@@ -10,6 +10,7 @@ import {
   BUDGET_DEPARTMENTS, BUDGET_DEPARTMENT_KEYS, SPEND_CATEGORIES, departmentLabel, categoryLabel,
   money, firstOfMonth, monthLabel, shiftMonth
 } from '../../lib/budgets'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Budgets (add-on). What each person sees comes from the database:
 // budget_status() returns only the departments the caller may see (department
@@ -119,6 +120,13 @@ function RequestsPanel({ month, statusRows }) {
     setForm(null); load()
   }
 
+  const reqSort = useSortable(rows, {
+    dept: r => departmentLabel(r.department),
+    month: r => r.month,
+    amount: r => Number(r.requested_amount),
+    reason: r => r.reason,
+    status: r => r.status,
+  })
   const STATUS = { pending: 'bg-amber-100 text-amber-700', approved: 'bg-green-100 text-green-700', declined: 'bg-red-100 text-red-700', withdrawn: 'bg-slate-100 text-slate-500' }
   return (
     <div className="space-y-4">
@@ -130,11 +138,11 @@ function RequestsPanel({ month, statusRows }) {
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-            <th className="px-4 py-3">Department</th><th className="px-4 py-3">Month</th><th className="px-4 py-3">From → to</th><th className="px-4 py-3">Reason</th><th className="px-4 py-3">Status</th>
+            <SortTh sort={reqSort} col="dept" className="px-4 py-3">Department</SortTh><SortTh sort={reqSort} col="month" className="px-4 py-3">Month</SortTh><SortTh sort={reqSort} col="amount" className="px-4 py-3">From → to</SortTh><SortTh sort={reqSort} col="reason" className="px-4 py-3">Reason</SortTh><SortTh sort={reqSort} col="status" className="px-4 py-3">Status</SortTh>
           </tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">No requests yet.</td></tr>}
-            {rows.map(r => (
+            {reqSort.rows.map(r => (
               <tr key={r.id} className="border-b border-slate-50 dark:border-slate-800 align-top">
                 <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{departmentLabel(r.department)}</td>
                 <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{monthLabel(r.month)}</td>
@@ -197,6 +205,12 @@ function ManualSpendPanel({ month, writableDepartments }) {
     setForm(null); load()
   }
 
+  const spendSort = useSortable(rows, {
+    date: r => r.spend_date,
+    dept: r => departmentLabel(r.department),
+    what: r => r.description,
+    amount: r => Number(r.amount),
+  })
   const remove = async (id) => {
     const { error } = await supabase.from('budget_manual_spend').delete().eq('id', id)
     if (error) setError(error.message); else load()
@@ -215,11 +229,11 @@ function ManualSpendPanel({ month, writableDepartments }) {
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table className="w-full text-sm min-w-[560px]">
           <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-            <th className="px-4 py-3">Date</th><th className="px-4 py-3">Department</th><th className="px-4 py-3">What</th><th className="px-4 py-3 text-right">Amount</th><th />
+            <SortTh sort={spendSort} col="date" className="px-4 py-3">Date</SortTh><SortTh sort={spendSort} col="dept" className="px-4 py-3">Department</SortTh><SortTh sort={spendSort} col="what" className="px-4 py-3">What</SortTh><SortTh sort={spendSort} col="amount" className="px-4 py-3 text-right">Amount</SortTh><th />
           </tr></thead>
           <tbody>
             {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">None this month.</td></tr>}
-            {rows.map(r => (
+            {spendSort.rows.map(r => (
               <tr key={r.id} className="border-b border-slate-50 dark:border-slate-800">
                 <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{r.spend_date}</td>
                 <td className="px-4 py-3 text-slate-700 dark:text-slate-200">{departmentLabel(r.department)} <span className="text-xs text-slate-400">· {categoryLabel(r.category)}</span></td>

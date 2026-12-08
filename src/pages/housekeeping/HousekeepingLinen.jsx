@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { ChevronLeft, ChevronRight, Loader2, Plus, X, Pencil } from 'lucide-react'
 import BudgetStatusCard from '../../components/budgets/BudgetStatusCard'
 import { money, firstOfMonth, monthLabel, shiftMonth } from '../../lib/budgets'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Linen (budget layer Phase 4). Any Housekeeping staff member logs discarded linen
 // (torn, stained, worn out, lost); entries are never deleted, only marked entered in
@@ -57,6 +58,15 @@ function LinenCosts({ orgId, month, canSetCirculation }) {
     setEditCirc(null); load()
   }
 
+  const linenTrendSort = useSortable(trend, {
+    month: r => r.month,
+    days: r => Number(r.occupied_room_days) > 0 ? Number(r.occupied_room_days) : null,
+    linen: r => r.linen_per_room_day == null ? null : Number(r.linen_per_room_day),
+    chem: r => r.chemical_units_per_room_day == null ? null : Number(r.chemical_units_per_room_day),
+    discarded: r => Number(r.linen_discarded),
+    loss: r => r.linen_loss_pct == null ? null : Number(r.linen_loss_pct),
+    spend: r => Number(r.housekeeping_spend || 0),
+  })
   if (!trend || trend.length === 0) return null
   const cur = trend[trend.length - 1]
   return (
@@ -93,11 +103,11 @@ function LinenCosts({ orgId, month, canSetCirculation }) {
         <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-3">Last 6 months</h3>
         <table className="w-full text-sm min-w-[600px]">
           <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-            <th className="py-2">Month</th><th className="py-2 text-right">Occupied room days</th><th className="py-2 text-right">Linen / room day</th>
-            <th className="py-2 text-right">Chemicals / room day</th><th className="py-2 text-right">Discarded</th><th className="py-2 text-right">Loss rate</th><th className="py-2 text-right">All Housekeeping</th>
+            <SortTh sort={linenTrendSort} col="month" className="py-2">Month</SortTh><SortTh sort={linenTrendSort} col="days" className="py-2 text-right">Occupied room days</SortTh><SortTh sort={linenTrendSort} col="linen" className="py-2 text-right">Linen / room day</SortTh>
+            <SortTh sort={linenTrendSort} col="chem" className="py-2 text-right">Chemicals / room day</SortTh><SortTh sort={linenTrendSort} col="discarded" className="py-2 text-right">Discarded</SortTh><SortTh sort={linenTrendSort} col="loss" className="py-2 text-right">Loss rate</SortTh><SortTh sort={linenTrendSort} col="spend" className="py-2 text-right">All Housekeeping</SortTh>
           </tr></thead>
           <tbody>
-            {trend.map(r => (
+            {linenTrendSort.rows.map(r => (
               <tr key={r.month} className={`border-b border-slate-50 dark:border-slate-800 ${r.month === month ? 'font-semibold' : ''}`}>
                 <td className="py-2 text-slate-700 dark:text-slate-200">{shortMonth(r.month)}</td>
                 <td className="py-2 text-right text-slate-500">{Number(r.occupied_room_days) > 0 ? Number(r.occupied_room_days).toLocaleString() : '—'}</td>
@@ -162,6 +172,13 @@ export default function HousekeepingLinen({ canLog, canCorrectAny }) {
     if (error) setError(error.message); else load()
   }
 
+  const discardSort = useSortable(rows, {
+    date: r => r.discard_date,
+    item: r => r.item_name,
+    qty: r => Number(r.quantity),
+    reason: r => REASONS.find(x => x.key === r.reason)?.label ?? r.reason,
+    by: r => r.profiles ? `${r.profiles.last_name || ''} ${r.profiles.first_name || ''}` : null,
+  })
   const total = (rows || []).filter(r => !r.entered_in_error).reduce((s, r) => s + r.quantity, 0)
   return (
     <div className="space-y-5">
@@ -191,11 +208,11 @@ export default function HousekeepingLinen({ canLog, canCorrectAny }) {
         {!rows ? <div className="flex justify-center py-8"><Loader2 className="animate-spin text-slate-400" /></div> : (
           <table className="w-full text-sm min-w-[560px]">
             <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-              <th className="px-5 py-2">Date</th><th className="px-3 py-2">Item</th><th className="px-3 py-2 text-right">Qty</th><th className="px-3 py-2">Reason</th><th className="px-3 py-2">Logged by</th><th />
+              <SortTh sort={discardSort} col="date" className="px-5 py-2">Date</SortTh><SortTh sort={discardSort} col="item" className="px-3 py-2">Item</SortTh><SortTh sort={discardSort} col="qty" className="px-3 py-2 text-right">Qty</SortTh><SortTh sort={discardSort} col="reason" className="px-3 py-2">Reason</SortTh><SortTh sort={discardSort} col="by" className="px-3 py-2">Logged by</SortTh><th />
             </tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-400">Nothing logged this month.</td></tr>}
-              {rows.map(r => (
+              {discardSort.rows.map(r => (
                 <tr key={r.id} className={`border-b border-slate-50 dark:border-slate-800 ${r.entered_in_error ? 'opacity-50 line-through' : ''}`}>
                   <td className="px-5 py-2 text-slate-500 whitespace-nowrap">{r.discard_date}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{r.item_name}{r.notes && <div className="text-xs text-slate-400 no-underline">{r.notes}</div>}</td>

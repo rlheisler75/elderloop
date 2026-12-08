@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { Building2, Copy, Check, Loader2, Calendar, TrendingUp, AlertTriangle, Clock } from 'lucide-react'
+import { useSortable, SortTh } from '../../../hooks/useSortable'
 
 const PLAN_LABELS = {
   starter:      'Starter',
@@ -58,6 +59,13 @@ export default function AccountsTab({ repCode }) {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  const acctSort = useSortable(orgs, {
+    Community: o => o.name,
+    Plan: o => PLAN_LABELS[o.plan] || o.plan,
+    Status: o => o.subscription_status,
+    Onboarded: o => o.onboarded_at || o.created_at,
+    Renews: o => o.current_period_end,
+  })
   if (loading) return (
     <div className="flex items-center justify-center py-24">
       <Loader2 size={28} className="animate-spin text-brand-400" />
@@ -122,12 +130,12 @@ export default function AccountsTab({ repCode }) {
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 {['Community', 'Plan', 'Status', 'Onboarded', 'Renews'].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  h ? <SortTh key={h} sort={acctSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {orgs.map(org => {
+              {acctSort.rows.map(org => {
                 const pastDue = org.subscription_status === 'past_due'
                 const soon = renewsSoon(org)
                 return (

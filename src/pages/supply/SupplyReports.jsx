@@ -7,6 +7,7 @@ import {
   Package, ArrowUpCircle, ArrowDownCircle, RefreshCw,
   User, Building2
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const TYPE_CFG = {
   receive:       { label: 'Received',       color: 'bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-400',   icon: ArrowUpCircle },
@@ -80,6 +81,22 @@ export default function SupplyReports() {
   // Filtered transactions for history tab
   const filteredTx = txType === 'all' ? transactions : transactions.filter(t => t.transaction_type === txType)
 
+  const lowSort = useSortable(lowItems, {
+    Item: i => i.name,
+    Category: i => i.category,
+    "On Hand": i => Number(i.quantity_on_hand),
+    Par: i => Number(i.par_level),
+    "Reorder Point": i => Number(i.reorder_point),
+    Status: i => ({ out: 0, critical: 1, low: 2 })[stockStatus(i)],
+  })
+  const txSort = useSortable(filteredTx.slice(0, 100), {
+    Date: t => t.created_at,
+    Item: t => t.supply_items?.name,
+    Type: t => (TYPE_CFG[t.transaction_type] || TYPE_CFG.adjustment).label,
+    Qty: t => Number(t.quantity),
+    "To / From": t => t.department || (t.residents ? `${t.residents.last_name} ${t.residents.first_name}` : null),
+    By: t => t.profiles ? `${t.profiles.last_name} ${t.profiles.first_name}` : null,
+  })
   const REPORT_TABS = [
     { k: 'overview', label: 'Overview' },
     { k: 'low_stock', label: `Low Stock (${lowItems.length})` },
@@ -197,12 +214,12 @@ export default function SupplyReports() {
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
                   {['Item', 'Category', 'On Hand', 'Par', 'Reorder Point', 'Status'].map(h => (
-                    <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{h}</th>
+                    h ? <SortTh key={h} sort={lowSort} col={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{h}</SortTh> : <th key="_blank" className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" />
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {lowItems.map(item => {
+                {lowSort.rows.map(item => {
                   const status = stockStatus(item)
                   return (
                     <tr key={item.id} className="border-b border-slate-100 dark:border-slate-800 last:border-0">
@@ -246,12 +263,12 @@ export default function SupplyReports() {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
                     {['Date', 'Item', 'Type', 'Qty', 'To / From', 'By'].map(h => (
-                      <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{h}</th>
+                      h ? <SortTh key={h} sort={txSort} col={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{h}</SortTh> : <th key="_blank" className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide" />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredTx.slice(0, 100).map(tx => {
+                  {txSort.rows.map(tx => {
                     const cfg = TYPE_CFG[tx.transaction_type] || TYPE_CFG.adjustment
                     const TIcon = cfg.icon
                     const qty = Number(tx.quantity)

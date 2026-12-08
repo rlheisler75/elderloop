@@ -5,6 +5,7 @@ import {
   UserPlus, Copy, Check, Loader2, AlertCircle, Edit2, Save, X,
   Power, PowerOff, RefreshCw, Eye, EyeOff, KeyRound
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const generateCode = (len = 6) => Array.from({ length: len }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('')
@@ -307,6 +308,13 @@ export default function RepAccountsTab() {
     setSendingReset(null)
   }
 
+  const repSort = useSortable(reps, {
+    Rep: r => `${r.last_name || ''} ${r.first_name || ''}`,
+    Email: r => r.email,
+    "Rep Code": r => r.rep_code?.code,
+    Status: r => r.is_active ? 0 : 1,
+    Created: r => r.created_at,
+  })
   if (loading) return (
     <div className="flex items-center justify-center py-24">
       <Loader2 size={28} className="animate-spin text-brand-400" />
@@ -350,12 +358,12 @@ export default function RepAccountsTab() {
             <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
               <tr>
                 {['Rep', 'Email', 'Rep Code', 'Status', 'Created', ''].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  h ? <SortTh key={h} sort={repSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-              {reps.map(rep => (
+              {repSort.rows.map(rep => (
                 <tr key={rep.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors ${!rep.is_active ? 'opacity-50' : ''}`}>
                   <td className="px-5 py-3 font-medium text-slate-800 dark:text-slate-100 text-sm">
                     {rep.first_name} {rep.last_name}

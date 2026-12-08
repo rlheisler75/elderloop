@@ -7,6 +7,7 @@ import {
   Zap, Building2, ChevronRight, ExternalLink, RefreshCw,
   Star, Shield, Infinity, UserCircle2, Mail, Phone, Sparkles, Wallet
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Plan definitions — update price IDs after creating in Stripe ──
 const PLANS = [
@@ -613,6 +614,12 @@ function InvoiceHistory({ organizationId, customerId }) {
     else setLoaded(true)
   }, [customerId])
 
+  const invSort = useSortable(invoices, {
+    date: i => i.created,
+    desc: i => i.description || i.lines?.data?.[0]?.description || 'Subscription',
+    amount: i => i.amount_paid,
+    status: i => i.status,
+  })
   const statusColor = (s) => ({
     paid:   'bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-400',
     open:   'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
@@ -644,15 +651,15 @@ function InvoiceHistory({ organizationId, customerId }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
-                <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Date</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Description</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Amount</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</th>
+                <SortTh sort={invSort} col="date" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Date</SortTh>
+                <SortTh sort={invSort} col="desc" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Description</SortTh>
+                <SortTh sort={invSort} col="amount" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Amount</SortTh>
+                <SortTh sort={invSort} col="status" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</SortTh>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
             <tbody>
-              {invoices.map(inv => (
+              {invSort.rows.map(inv => (
                 <tr key={inv.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-3 text-slate-500 text-xs">
                     {new Date(inv.created * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}

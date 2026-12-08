@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronRight, Building2, Calendar,
   Loader2, Edit2, Save, X
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const PLAN_MRR = { starter: 0, essential: 299, plus: 599, professional: 999, pilot: 0 }
 const PLAN_COLORS = {
@@ -211,6 +212,12 @@ export default function RepTracker() {
     setTimeout(() => setCopied(null), 2000)
   }
 
+  const unassignedSort = useSortable(unassigned, {
+    Organization: o => o.name,
+    Plan: o => o.plan,
+    MRR: o => PLAN_MRR[o.plan] || 0,
+    "Signed Up": o => o.created_at,
+  })
   if (loading) return (
     <div className="flex items-center justify-center py-24">
       <Loader2 size={28} className="animate-spin text-brand-400" />
@@ -336,12 +343,12 @@ export default function RepTracker() {
             <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
               <tr>
                 {['Organization', 'Plan', 'MRR', 'Signed Up', 'Assign Rep'].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  h ? <SortTh key={h} sort={unassignedSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-              {unassigned.map(org => (
+              {unassignedSort.rows.map(org => (
                 <tr key={org.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                   <td className="px-5 py-3">
                     <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">{org.name}</div>

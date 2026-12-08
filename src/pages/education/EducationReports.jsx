@@ -8,11 +8,13 @@ import { ChevronDown, ChevronRight, Download, Printer, Search } from 'lucide-rea
 import { PERIODS, periodRange, periodText, todayStr, fmtShort, typeLabel, isOptional, isRequired, inDept, deptsOf,
          reportStatus, emptyCounts, addTo, rateOf, fmtRate, downloadCsv, tracksMakeups } from './eduRules'
 import { printEduReport, printIndividual } from './eduPrint'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const selCls = 'px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-sm bg-white dark:bg-slate-800 dark:text-slate-100'
 const btnCls = 'flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
 const card = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm'
 const TYPE_ORDER = ['mandatory', 'department', 'orientation', 'educational', 'makeup']
+const OPT = type => ['educational', 'makeup'].includes(type)
 const MAKEUP_METHOD = { read_and_sign: 'read and sign', makeup_session: 'makeup session', other: 'other' }
 
 const rateCls = (r) => r == null ? 'text-slate-400' : r >= 90 ? 'text-green-700 dark:text-green-400' : r >= 75 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
@@ -122,6 +124,36 @@ export function ReportsTab({ sessions, people, markMap, makeupMap, departments, 
     downloadCsv(`in-service-report-${range.to}.csv`, rows)
   }
 
+  const typeSort = useSortable(data.typeRows, {
+    type: t => TYPE_ORDER.indexOf(t.type),
+    sessions: t => t.sessions,
+    present: t => t.present,
+    absent: t => OPT(t.type) ? null : t.absent,
+    excused: t => OPT(t.type) ? null : t.excused,
+    unmarked: t => OPT(t.type) ? null : t.unmarked,
+    madeUp: t => OPT(t.type) ? null : t.madeUp,
+    rate: t => OPT(t.type) ? null : rateOf(t),
+  })
+  const deptSort = useSortable(data.deptRows, {
+    dept: d => deptName(d.key),
+    people: d => d.people.size,
+    present: d => d.present,
+    absent: d => d.absent,
+    excused: d => d.excused,
+    unmarked: d => d.unmarked,
+    madeUp: d => d.madeUp,
+    rate: d => rateOf(d),
+  })
+  const sessSort = useSortable(data.sessionRows, {
+    date: r => r.session.session_date,
+    session: r => r.session.title,
+    present: r => r.present,
+    absent: r => isOptional(r.session) ? null : r.absent,
+    excused: r => isOptional(r.session) ? null : r.excused,
+    unmarked: r => isOptional(r.session) ? null : r.unmarked,
+    madeUp: r => isOptional(r.session) ? null : r.madeUp,
+    rate: r => isOptional(r.session) ? null : rateOf(r),
+  })
   const th = 'px-3 py-2 text-right'
   return (
     <div className="space-y-4">
@@ -141,11 +173,11 @@ export function ReportsTab({ sessions, people, markMap, makeupMap, departments, 
         <div className="px-4 pt-4 pb-1 font-semibold text-slate-800 dark:text-slate-100">Attendance by session type</div>
         <table className="w-full text-sm min-w-[640px]">
           <thead><tr className="text-xs uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800">
-            <th className="px-3 py-2 text-left">Session type</th><th className={th}>Sessions</th><th className={th}>Present</th><th className={th}>Absent</th>
-            <th className={th}>Excused</th><th className={th}>Not marked</th><th className={th}>Made up</th><th className={th}>Rate</th></tr></thead>
+            <SortTh sort={typeSort} col="type" className="px-3 py-2 text-left">Session type</SortTh><SortTh sort={typeSort} col="sessions" className={th}>Sessions</SortTh><SortTh sort={typeSort} col="present" className={th}>Present</SortTh><SortTh sort={typeSort} col="absent" className={th}>Absent</SortTh>
+            <SortTh sort={typeSort} col="excused" className={th}>Excused</SortTh><SortTh sort={typeSort} col="unmarked" className={th}>Not marked</SortTh><SortTh sort={typeSort} col="madeUp" className={th}>Made up</SortTh><SortTh sort={typeSort} col="rate" className={th}>Rate</SortTh></tr></thead>
           <tbody>
             {data.typeRows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">No in-services in this period.</td></tr>}
-            {data.typeRows.map(t => (
+            {typeSort.rows.map(t => (
               <tr key={t.type} className="border-b border-slate-50 dark:border-slate-800">
                 <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-100">{typeLabel(t.type)}</td>
                 <td className="px-3 py-2 text-right text-slate-600 dark:text-slate-300">{t.sessions}</td>
@@ -167,11 +199,11 @@ export function ReportsTab({ sessions, people, markMap, makeupMap, departments, 
         <div className="px-4 pt-4 pb-1 font-semibold text-slate-800 dark:text-slate-100">Attendance by department</div>
         <table className="w-full text-sm min-w-[640px]">
           <thead><tr className="text-xs uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800">
-            <th className="px-3 py-2 text-left">Department</th><th className={th}>People</th><th className={th}>Present</th><th className={th}>Absent</th>
-            <th className={th}>Excused</th><th className={th}>Not marked</th><th className={th}>Made up</th><th className={th}>Rate</th></tr></thead>
+            <SortTh sort={deptSort} col="dept" className="px-3 py-2 text-left">Department</SortTh><SortTh sort={deptSort} col="people" className={th}>People</SortTh><SortTh sort={deptSort} col="present" className={th}>Present</SortTh><SortTh sort={deptSort} col="absent" className={th}>Absent</SortTh>
+            <SortTh sort={deptSort} col="excused" className={th}>Excused</SortTh><SortTh sort={deptSort} col="unmarked" className={th}>Not marked</SortTh><SortTh sort={deptSort} col="madeUp" className={th}>Made up</SortTh><SortTh sort={deptSort} col="rate" className={th}>Rate</SortTh></tr></thead>
           <tbody>
             {data.deptRows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">No required in-services in this period.</td></tr>}
-            {data.deptRows.map(d => (
+            {deptSort.rows.map(d => (
               <DeptRows key={d.key} d={d} name={deptName(d.key)} open={!!open[d.key]} onToggle={() => setOpen(o => ({ ...o, [d.key]: !o[d.key] }))} />
             ))}
           </tbody>
@@ -186,10 +218,10 @@ export function ReportsTab({ sessions, people, markMap, makeupMap, departments, 
           <div className="overflow-x-auto border-t border-slate-100 dark:border-slate-800">
             <table className="w-full text-sm min-w-[720px]">
               <thead><tr className="text-xs uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                <th className="px-3 py-2 text-left">Date</th><th className="px-3 py-2 text-left">Session</th><th className={th}>Present</th><th className={th}>Absent</th>
-                <th className={th}>Excused</th><th className={th}>Not marked</th><th className={th}>Made up</th><th className={th}>Rate</th></tr></thead>
+                <SortTh sort={sessSort} col="date" className="px-3 py-2 text-left">Date</SortTh><SortTh sort={sessSort} col="session" className="px-3 py-2 text-left">Session</SortTh><SortTh sort={sessSort} col="present" className={th}>Present</SortTh><SortTh sort={sessSort} col="absent" className={th}>Absent</SortTh>
+                <SortTh sort={sessSort} col="excused" className={th}>Excused</SortTh><SortTh sort={sessSort} col="unmarked" className={th}>Not marked</SortTh><SortTh sort={sessSort} col="madeUp" className={th}>Made up</SortTh><SortTh sort={sessSort} col="rate" className={th}>Rate</SortTh></tr></thead>
               <tbody>
-                {data.sessionRows.map(r => (
+                {sessSort.rows.map(r => (
                   <tr key={r.session.id} className="border-b border-slate-50 dark:border-slate-800">
                     <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{fmtShort(r.session.session_date)}</td>
                     <td className="px-3 py-2"><div className="text-slate-800 dark:text-slate-100">{r.session.title}</div>
@@ -297,6 +329,13 @@ export function IndividualTab({ sessions, people, markMap, makeupMap, usedForMak
     ])
   }
 
+  const myRowSort = useSortable(view?.rows, {
+    date: r => r.s.session_date,
+    session: r => r.s.title,
+    type: r => typeLabel(r.s.session_type),
+    hours: r => r.hours || null,
+    status: r => statusBadge[r.status]?.[0],
+  })
   const tile = (label, value, cls) => (
     <div className={`rounded-2xl p-4 ${cls}`}>
       <div className="text-xs text-slate-500 dark:text-slate-400">{label}</div>
@@ -362,11 +401,11 @@ export function IndividualTab({ sessions, people, markMap, makeupMap, usedForMak
           <div className={`${card} overflow-x-auto`}>
             <table className="w-full text-sm min-w-[640px]">
               <thead><tr className="text-left text-xs uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                <th className="px-4 py-2">Date</th><th className="px-4 py-2">Session</th><th className="px-4 py-2">Type</th>
-                <th className="px-4 py-2 text-right">CE hours</th><th className="px-4 py-2">Status</th></tr></thead>
+                <SortTh sort={myRowSort} col="date" className="px-4 py-2">Date</SortTh><SortTh sort={myRowSort} col="session" className="px-4 py-2">Session</SortTh><SortTh sort={myRowSort} col="type" className="px-4 py-2">Type</SortTh>
+                <SortTh sort={myRowSort} col="hours" className="px-4 py-2 text-right">CE hours</SortTh><SortTh sort={myRowSort} col="status" className="px-4 py-2">Status</SortTh></tr></thead>
               <tbody>
                 {view.rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-400">No in-services in this period.</td></tr>}
-                {view.rows.map(r => (
+                {myRowSort.rows.map(r => (
                   <tr key={r.s.id} className="border-b border-slate-50 dark:border-slate-800">
                     <td className="px-4 py-2 text-slate-500 whitespace-nowrap">{fmtShort(r.s.session_date)}</td>
                     <td className="px-4 py-2 text-slate-800 dark:text-slate-100">{r.s.title}</td>

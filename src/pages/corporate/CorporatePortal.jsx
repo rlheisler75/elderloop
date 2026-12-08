@@ -8,6 +8,7 @@ import {
   Users, Wrench, ShieldAlert, Award, MessageSquareWarning, ChevronRight, X, CheckCircle, RefreshCw, Wallet
 } from 'lucide-react'
 import CorporateBudgets from './CorporateBudgets'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Corporate Executive portal (access tier 5). Everything here comes from the
 // corporate_* database functions, which return counts per community: no resident,
@@ -163,6 +164,11 @@ function Portfolio() {
   }, [])
   useEffect(() => { load() }, [load])
 
+  const commSort = useSortable(rows, {
+    name: r => r.name,
+    ...Object.fromEntries(KPI_COLS.map(c => [c.key, c.key === 'occupancy' ? (r => r.il_units ? r.il_occupied / r.il_units : null) : (r => Number(r[c.key] || 0))])),
+  })
+
   if (!rows) return <div className="flex justify-center py-16"><Loader2 className="animate-spin text-slate-400" /></div>
 
   const sum = (k) => rows.reduce((t, r) => t + Number(r[k] || 0), 0)
@@ -232,13 +238,13 @@ function Portfolio() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-slate-500 border-b border-slate-200">
-                <th className="px-4 py-3 font-medium">Community</th>
-                {KPI_COLS.map(c => <th key={c.key} className="px-3 py-3 font-medium whitespace-nowrap">{c.label}</th>)}
+                <SortTh sort={commSort} col="name" className="px-4 py-3 font-medium">Community</SortTh>
+                {KPI_COLS.map(c => <SortTh key={c.key} sort={commSort} col={c.key} className="px-3 py-3 font-medium whitespace-nowrap">{c.label}</SortTh>)}
                 <th />
               </tr>
             </thead>
             <tbody>
-              {rows.map(r => (
+              {commSort.rows.map(r => (
                 <tr key={r.organization_id} onClick={() => setOpen(r)} className="border-b border-slate-100 hover:bg-slate-50 cursor-pointer">
                   <td className="px-4 py-3">
                     <div className="font-medium text-slate-800">{r.name}</div>

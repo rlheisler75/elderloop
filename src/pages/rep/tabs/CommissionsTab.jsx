@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { DollarSign, Clock, TrendingUp, Loader2, ClipboardList, Download } from 'lucide-react'
+import { useSortable, SortTh } from '../../../hooks/useSortable'
 
 const STATUS_STYLES = {
   pending:  'bg-amber-100 text-amber-700',
@@ -64,6 +65,14 @@ export default function CommissionsTab() {
     setLoading(false)
   }
 
+  const commSort = useSortable(events, {
+    Account: e => e.organizations?.name,
+    Type: e => EVENT_LABELS[e.event_type] || e.event_type,
+    Plan: e => e.plan,
+    Period: e => e.period_start,
+    Amount: e => Number(e.amount),
+    Status: e => e.status,
+  })
   if (loading) return (
     <div className="flex items-center justify-center py-24">
       <Loader2 size={28} className="animate-spin text-brand-400" />
@@ -121,12 +130,12 @@ export default function CommissionsTab() {
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
                 {['Account', 'Type', 'Plan', 'Period', 'Amount', 'Status'].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  h ? <SortTh key={h} sort={commSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {events.map(e => (
+              {commSort.rows.map(e => (
                 <tr key={e.id} className="hover:bg-slate-50 transition-colors">
                   <td className="px-5 py-3 font-medium text-slate-800 text-sm">{e.organizations?.name || '—'}</td>
                   <td className="px-5 py-3 text-sm text-slate-600">{EVENT_LABELS[e.event_type] || e.event_type}</td>

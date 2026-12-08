@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { ChevronLeft, ChevronRight, Loader2, AlertTriangle } from 'lucide-react'
 import BudgetStatusCard from '../../components/budgets/BudgetStatusCard'
 import { money, firstOfMonth, monthLabel, shiftMonth } from '../../lib/budgets'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Maintenance costs (budget layer Phase 4). Costs are parts + vendor cost entered
 // when a job is closed; labor hours are shown but never priced. Repair-or-replace
@@ -13,6 +14,9 @@ import { money, firstOfMonth, monthLabel, shiftMonth } from '../../lib/budgets'
 
 const shortMonth = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', year: '2-digit' })
 const pct = (v) => v == null ? '—' : `${Number(v)}%`
+
+// Sort value for a number that may be blank
+const num = v => v == null || v === '' ? null : Number(v)
 
 function Tile({ label, value, sub }) {
   return (
@@ -48,10 +52,28 @@ export default function MaintenanceCosts({ orgId }) {
     supabase.rpc('maintenance_asset_costs', { p_org: orgId }).then(({ data }) => setAssets(data || []))
   }, [orgId])
 
+  const trendSort = useSortable(trend, {
+    month: r => r.month,
+    parts: r => num(r.parts_cost),
+    vendor: r => num(r.vendor_cost),
+    emergency: r => num(r.emergency_vendor_cost),
+    reactive: r => num(r.reactive_pct),
+    pm: r => num(r.pm_completion_pct),
+    labor: r => Number(r.labor_hours || 0),
+  })
   const cur = trend?.[trend.length - 1]
   const flagged = (assets || []).filter(a => a.replace_flag)
   const costed = (assets || []).filter(a => a.replacement_cost != null || Number(a.lifetime_repairs) > 0)
 
+  const assetCostSort = useSortable(costed, {
+    asset: a => a.name,
+    age: a => num(a.age_years),
+    repairs: a => num(a.lifetime_repairs),
+    replacement: a => num(a.replacement_cost),
+    ratio: a => num(a.repair_pct),
+    value: a => num(a.est_book_value),
+    life: a => num(a.life_used_pct),
+  })
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -83,12 +105,12 @@ export default function MaintenanceCosts({ orgId }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm min-w-[640px]">
                 <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                  <th className="py-2">Month</th><th className="py-2 text-right">Parts</th><th className="py-2 text-right">Vendor</th>
-                  <th className="py-2 text-right">Emergency vendor</th><th className="py-2 text-right">Reactive share</th>
-                  <th className="py-2 text-right">PM completion</th><th className="py-2 text-right">Labor hours</th>
+                  <SortTh sort={trendSort} col="month" className="py-2">Month</SortTh><SortTh sort={trendSort} col="parts" className="py-2 text-right">Parts</SortTh><SortTh sort={trendSort} col="vendor" className="py-2 text-right">Vendor</SortTh>
+                  <SortTh sort={trendSort} col="emergency" className="py-2 text-right">Emergency vendor</SortTh><SortTh sort={trendSort} col="reactive" className="py-2 text-right">Reactive share</SortTh>
+                  <SortTh sort={trendSort} col="pm" className="py-2 text-right">PM completion</SortTh><SortTh sort={trendSort} col="labor" className="py-2 text-right">Labor hours</SortTh>
                 </tr></thead>
                 <tbody>
-                  {trend.map(r => (
+                  {trendSort.rows.map(r => (
                     <tr key={r.month} className={`border-b border-slate-50 dark:border-slate-800 ${r.month === month ? 'font-semibold' : ''}`}>
                       <td className="py-2 text-slate-700 dark:text-slate-200">{shortMonth(r.month)}</td>
                       <td className="py-2 text-right text-slate-600 dark:text-slate-300">{money(r.parts_cost)}</td>
@@ -122,12 +144,12 @@ export default function MaintenanceCosts({ orgId }) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[720px]">
               <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                <th className="py-2">Asset</th><th className="py-2 text-right">Age</th><th className="py-2 text-right">Lifetime repairs</th>
-                <th className="py-2 text-right">Replacement</th><th className="py-2 text-right">Repairs / replacement</th>
-                <th className="py-2 text-right">Est. value today</th><th className="py-2 text-right">Life used</th>
+                <SortTh sort={assetCostSort} col="asset" className="py-2">Asset</SortTh><SortTh sort={assetCostSort} col="age" className="py-2 text-right">Age</SortTh><SortTh sort={assetCostSort} col="repairs" className="py-2 text-right">Lifetime repairs</SortTh>
+                <SortTh sort={assetCostSort} col="replacement" className="py-2 text-right">Replacement</SortTh><SortTh sort={assetCostSort} col="ratio" className="py-2 text-right">Repairs / replacement</SortTh>
+                <SortTh sort={assetCostSort} col="value" className="py-2 text-right">Est. value today</SortTh><SortTh sort={assetCostSort} col="life" className="py-2 text-right">Life used</SortTh>
               </tr></thead>
               <tbody>
-                {costed.map(a => (
+                {assetCostSort.rows.map(a => (
                   <tr key={a.asset_id} className={`border-b border-slate-50 dark:border-slate-800 ${a.replace_flag ? 'bg-red-50/50 dark:bg-red-950/20' : ''}`}>
                     <td className="py-2 text-slate-700 dark:text-slate-200">
                       {a.name}{a.replace_flag && <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-400">Replace?</span>}
