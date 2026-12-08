@@ -6,7 +6,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { parseDay } from '../../lib/dates'
-import { Plus, Trash2, Save, CalendarOff, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Plus, Trash2, Save, CalendarOff, AlertTriangle, CheckCircle2, UserMinus, UserPlus } from 'lucide-react'
 
 const pad = n => String(n).padStart(2, '0')
 export const isoDay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -101,7 +101,7 @@ export function DayWarning({ date, housekeeper = null }) {
 const inputCls = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
 const labelCls = 'block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5'
 
-function HousekeeperCard({ hk, row, canEdit, onSaved }) {
+function HousekeeperCard({ hk, row, canEdit, onSaved, onCancel }) {
   const { profile } = useAuth()
   const [f, setF] = useState(() => ({
     work_days: row?.work_days || [1, 2, 3, 4, 5],
@@ -111,6 +111,7 @@ function HousekeeperCard({ hk, row, canEdit, onSaved }) {
   }))
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const dirty = !row || JSON.stringify(f) !== JSON.stringify({
     work_days: row.work_days, hours_per_day: row.hours_per_day,
     start_time: row.start_time?.slice(0, 5) || '', end_time: row.end_time?.slice(0, 5) || '' })
@@ -129,11 +130,20 @@ function HousekeeperCard({ hk, row, canEdit, onSaved }) {
     setMsg('Saved'); onSaved()
   }
 
+  // Not an Independent Living housekeeper: drop their hours so no IL days are counted for them
+  async function remove() {
+    setSaving(true); setMsg('')
+    const { error } = await supabase.from('il_hk_availability').delete().eq('profile_id', hk.id)
+    setSaving(false)
+    if (error) { setMsg(error.message); return }
+    onSaved()
+  }
+
   return (
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4">
       <div className="flex items-center justify-between gap-2 mb-3">
         <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100">{personName(hk)}{hk.id === profile?.id && <span className="text-xs font-normal text-slate-400"> (you)</span>}</h3>
-        {!row && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Not set up yet</span>}
+        {!row && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-900">New: not saved yet</span>}
       </div>
       <label className={labelCls}>Work days</label>
       <div className="flex flex-wrap gap-1.5 mb-3">
@@ -170,7 +180,18 @@ function HousekeeperCard({ hk, row, canEdit, onSaved }) {
             className="flex items-center gap-1.5 px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg">
             <Save size={14} /> {saving ? 'Saving…' : row ? 'Save' : 'Set availability'}
           </button>
+          {!row && onCancel && <button onClick={onCancel} className="px-3 py-2 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-200">Cancel</button>}
           {msg && <span className={`text-sm ${msg === 'Saved' ? 'text-green-600' : 'text-red-600'}`}>{msg}</span>}
+          {row && (confirmRemove
+            ? <span className="ml-auto flex items-center gap-2 text-sm">
+                <span className="text-slate-500 dark:text-slate-400">Remove from IL?</span>
+                <button onClick={remove} disabled={saving} className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium">Remove</button>
+                <button onClick={() => setConfirmRemove(false)} className="px-2 py-1.5 text-slate-500">Keep</button>
+              </span>
+            : <button onClick={() => setConfirmRemove(true)} title="This housekeeper does not clean Independent Living homes"
+                className="ml-auto flex items-center gap-1.5 px-3 py-2 text-sm text-slate-500 hover:text-red-600 rounded-lg">
+                <UserMinus size={14} /> Doesn't work IL
+              </button>)}
         </div>
       )}
     </div>
@@ -271,6 +292,7 @@ export function AvailabilityPanel({ housekeepers, canEdit }) {
   const [rows, setRows] = useState(null)
   const today = isoDay(new Date())
   const [who, setWho] = useState('')
+  const [adding, setAdding] = useState(() => new Set())
   const preview = useDayAvailability({ from: today, to: addDays(today, 34), housekeeper: who || null })
 
   async function load() {
@@ -281,8 +303,11 @@ export function AvailabilityPanel({ housekeepers, canEdit }) {
   useEffect(() => { load() }, [])
 
   if (!rows) return <div className="text-center py-16 text-slate-400">Loading…</div>
-  const mine = housekeepers.filter(h => h.id === profile?.id)
-  const others = housekeepers.filter(h => h.id !== profile?.id)
+  // Only housekeepers with saved hours work Independent Living; the rest are listed below the cards
+  const ordered = [...housekeepers.filter(h => h.id === profile?.id), ...housekeepers.filter(h => h.id !== profile?.id)]
+  const ilStaff = ordered.filter(h => rows[h.id] || adding.has(h.id))
+  const notIl = ordered.filter(h => !rows[h.id] && !adding.has(h.id))
+  const stopAdding = id => setAdding(a => { const n = new Set(a); n.delete(id); return n })
 
   return (
     <div className="space-y-4">
@@ -292,16 +317,39 @@ export function AvailabilityPanel({ housekeepers, canEdit }) {
       </p>
       {housekeepers.length === 0 && <p className="text-sm text-slate-400">No housekeepers found. Housekeepers are staff in the Housekeeping department.</p>}
       <div className="grid md:grid-cols-2 gap-4">
-        {[...mine, ...others].map(h => <HousekeeperCard key={h.id} hk={h} row={rows[h.id]} canEdit={canEdit} onSaved={load} />)}
+        {ilStaff.map(h => <HousekeeperCard key={h.id + (rows[h.id] ? '-saved' : '-new')} hk={h} row={rows[h.id]} canEdit={canEdit}
+          onSaved={() => { stopAdding(h.id); load() }} onCancel={() => stopAdding(h.id)} />)}
       </div>
-      <TimeOff housekeepers={housekeepers} canEdit={canEdit} onChanged={preview.reload} />
+      {housekeepers.length > 0 && ilStaff.length === 0 && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">Nobody has Independent Living hours yet, so every weekday shows as open. Add IL hours for the housekeepers who clean IL homes.</p>
+      )}
+      {notIl.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4">
+          <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100">Not working Independent Living</h3>
+          <p className="text-xs text-slate-400 mt-0.5 mb-3">Housekeeping staff with no IL hours. They are never counted when deciding which days residents can request.</p>
+          <div className="flex flex-wrap gap-2">
+            {notIl.map(h => (
+              <span key={h.id} className="inline-flex items-center gap-2 pl-3 pr-1 py-1 rounded-full border border-slate-200 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200">
+                {personName(h)}
+                {canEdit && (
+                  <button onClick={() => setAdding(a => new Set(a).add(h.id))} title="Give this housekeeper Independent Living hours"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium text-brand-700 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/40 dark:text-brand-300">
+                    <UserPlus size={12} /> Add IL hours
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <TimeOff housekeepers={ilStaff.length ? ilStaff : housekeepers} canEdit={canEdit} onChanged={preview.reload} />
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-4">
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2"><CheckCircle2 size={16} className="text-green-500" /> What residents will see</h3>
           <div className="flex-1" />
           <select value={who} onChange={e => setWho(e.target.value)} className="px-3 py-1.5 border border-slate-200 rounded-lg text-sm bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100">
             <option value="">Everyone</option>
-            {housekeepers.map(h => <option key={h.id} value={h.id}>{personName(h)}</option>)}
+            {(ilStaff.length ? ilStaff : housekeepers).map(h => <option key={h.id} value={h.id}>{personName(h)}</option>)}
           </select>
         </div>
         <DayPicker days={preview.days} from={today} weeks={5} onPick={() => {}} />
