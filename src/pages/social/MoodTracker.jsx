@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { Plus, Search, Filter, Loader2, AlertCircle, ChevronDown, X, Check } from 'lucide-react'
 import { residentPlace } from '../../lib/residentPlace'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const MOODS = [
   { key: 'happy',     label: 'Happy',     emoji: '😊', color: 'bg-green-100 dark:bg-green-950/50 text-green-700 dark:text-green-400 border-green-200 dark:border-green-900'  },
@@ -300,6 +301,15 @@ export default function MoodTracker({ canWrite }) {
     return true
   })
 
+  const moodSort = useSortable(filtered, {
+    Resident: l => l.residents ? `${l.residents.last_name} ${l.residents.first_name}` : null,
+    "Date / Shift": l => l.logged_at,
+    Mood: l => getMoodConfig(l.mood).label,
+    Score: l => l.mood_score,
+    Concerns: l => (l.behavioral_concerns ? 2 : 0) + (l.follow_up_needed ? 1 : 0) || null,
+    "Triggers / Notes": l => l.triggers || l.notes,
+    "Logged By": l => l.profiles ? `${l.profiles.last_name} ${l.profiles.first_name}` : null,
+  })
   const formatDate = (ts) => {
     if (!ts) return ''
     const d = new Date(ts)
@@ -357,12 +367,12 @@ export default function MoodTracker({ canWrite }) {
             <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
               <tr>
                 {['Resident', 'Date / Shift', 'Mood', 'Score', 'Concerns', 'Triggers / Notes', 'Logged By'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{h}</th>
+                  h ? <SortTh key={h} sort={moodSort} col={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{h}</SortTh> : <th key="_blank" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider" />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-              {filtered.map(log => (
+              {moodSort.rows.map(log => (
                 <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors">
                   <td className="px-4 py-3">
                     <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">{log.residents?.first_name} {log.residents?.last_name}</div>

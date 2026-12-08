@@ -9,6 +9,7 @@ import {
   ClipboardList, TrendingUp, Users, MessageSquare,
   ChevronDown, ChevronUp, Printer
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Question type definitions ──────────────────────────────────
 const QUESTION_TYPES = [
@@ -476,6 +477,13 @@ function SurveyResults({ survey, onClose }) {
     return null
   }
 
+  const respSort = useSortable(responses, {
+    who: r => r.respondent_name || 'Anonymous',
+    date: r => r.submitted_at,
+    type: r => r.respondent_type,
+    score: r => r.overall_score == null ? null : parseFloat(r.overall_score),
+    status: r => r.status,
+  })
   const completionRate = responses.length > 0
     ? Math.round((responses.filter(r => r.status === 'completed').length / responses.length) * 100)
     : 0
@@ -621,15 +629,15 @@ function SurveyResults({ survey, onClose }) {
                   <table className="w-full min-w-[560px]">
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Respondent</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Score</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+                        <SortTh sort={respSort} col="who" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Respondent</SortTh>
+                        <SortTh sort={respSort} col="date" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</SortTh>
+                        <SortTh sort={respSort} col="type" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</SortTh>
+                        <SortTh sort={respSort} col="score" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Score</SortTh>
+                        <SortTh sort={respSort} col="status" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</SortTh>
                       </tr>
                     </thead>
                     <tbody>
-                      {responses.map(r => (
+                      {respSort.rows.map(r => (
                         <tr key={r.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                           <td className="px-4 py-3 text-sm text-slate-800 dark:text-slate-100">{r.respondent_name || 'Anonymous'}</td>
                           <td className="px-4 py-3 text-xs text-slate-500">{fmt(r.submitted_at)}</td>

@@ -6,6 +6,7 @@ import {
   TrendingUp, AlertCircle, Loader2, RefreshCw, Shield, Phone, Globe
 } from 'lucide-react'
 import { SOCIAL_STATE_REFS } from '../../lib/socialStateRefs'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Access guard — directors and admins only ──────────────────
 
@@ -320,6 +321,14 @@ export default function SocialDashboard({ onNavigate }) {
     ? Math.round((+compliance.total_with_profiles / +compliance.total_residents) * 100)
     : 0
 
+  const caseSort = useSortable(caseload, {
+    "Staff Member": r => `${r.last_name} ${r.first_name}`,
+    Role: r => r.role,
+    "Assigned Residents": r => +r.assigned,
+    "Open Grievances": r => +r.open_grievances,
+    "Scheduled Conferences": r => +r.open_conferences,
+    Workload: r => Math.min(+r.assigned * 10 + +r.open_grievances * 5 + +r.open_conferences * 3, 100),
+  })
   const stateRef = SOCIAL_STATE_REFS[organization?.compliance_state] || SOCIAL_STATE_REFS.OTHER
 
   return (
@@ -552,12 +561,12 @@ export default function SocialDashboard({ onNavigate }) {
             <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
               <tr>
                 {['Staff Member', 'Role', 'Assigned Residents', 'Open Grievances', 'Scheduled Conferences', 'Workload'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  h ? <SortTh key={h} sort={caseSort} col={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</SortTh> : <th key="_blank" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" />
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
-              {caseload.map((row, i) => {
+              {caseSort.rows.map((row, i) => {
                 const workload = Math.min(+row.assigned * 10 + +row.open_grievances * 5 + +row.open_conferences * 3, 100)
                 const workloadColor = workload > 70 ? 'bg-red-400' : workload > 40 ? 'bg-amber-400' : 'bg-green-400'
                 return (

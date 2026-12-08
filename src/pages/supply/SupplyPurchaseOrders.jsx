@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useSupplyAccess } from '../../hooks/useSupplyAccess'
@@ -746,6 +747,15 @@ export default function SupplyPurchaseOrders() {
     return true
   })
 
+  const poSort = useSortable(filtered, {
+    'PO #':     p => p.po_number,
+    Type:       p => TYPE_CFG[p.po_type]?.label,
+    Vendor:     p => p.supply_vendors?.name || p.vendor_name_free,
+    Date:       p => p.ordered_date,
+    Expected:   p => p.expected_date,
+    Status:     p => (STATUS_CFG[p.status] || STATUS_CFG.draft).label,
+  })
+
   const statusCounts = Object.fromEntries(Object.keys(STATUS_CFG).map(k => [k, pos.filter(p => p.status === k).length]))
 
   return (
@@ -788,13 +798,13 @@ export default function SupplyPurchaseOrders() {
           <table className="w-full min-w-[680px]">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60">
-                {['PO #', 'Type', 'Vendor', 'Date', 'Expected', 'Status', ''].map(h => (
-                  <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
-                ))}
+                {['PO #', 'Type', 'Vendor', 'Date', 'Expected', 'Status', ''].map(h => h
+                  ? <SortTh key={h} sort={poSort} col={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</SortTh>
+                  : <th key="go" className="px-4 py-2.5" />)}
               </tr>
             </thead>
             <tbody>
-              {filtered.map(po => {
+              {poSort.rows.map(po => {
                 const cfg = STATUS_CFG[po.status] || STATUS_CFG.draft
                 return (
                   <tr key={po.id} onClick={() => setSelectedPO(po)} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors group">

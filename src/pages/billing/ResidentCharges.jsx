@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import { Receipt, Download, X, Plus, Search, Upload, AlertTriangle, CheckCircle2, RotateCcw, Hash, Tag, Gauge } from 'lucide-react'
 import { parseDay } from '../../lib/dates'
 import MeterMoves from './MeterMoves'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 export const SOURCES = {
   il_cleaning:    { label: 'IL housekeeping', cls: 'bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300' },
@@ -300,6 +301,15 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
   const unpriced = list.filter(c => c.status === 'pending' && c.amount == null).length
   const noNumber = chosen.filter(c => !numbers[c.resident_id]).length
   const noCode = chosen.filter(c => !c.charge_code).length
+  const chargeSort = useSortable(list, {
+    date: c => c.service_date,
+    resident: c => c.resident_name,
+    charge: c => c.description,
+    qty: c => Number(c.quantity),
+    price: c => c.unit_price == null ? null : Number(c.unit_price),
+    amount: c => c.amount == null ? null : Number(c.amount),
+    status: c => c.status,
+  })
   const toggle = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   async function exportSelected() {
@@ -370,14 +380,14 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
           <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 uppercase tracking-wide">
             <tr>
               {perms.approve && status === 'pending' && <th className="w-8 px-3 py-2" />}
-              <th className="text-left px-3 py-2">Date</th><th className="text-left px-3 py-2">Resident</th>
-              <th className="text-left px-3 py-2">Charge</th><th className="text-right px-3 py-2">Qty</th>
-              <th className="text-right px-3 py-2">Price</th><th className="text-right px-3 py-2">Amount</th><th className="text-left px-3 py-2">Status</th>
+              <SortTh sort={chargeSort} col="date" className="text-left px-3 py-2">Date</SortTh><SortTh sort={chargeSort} col="resident" className="text-left px-3 py-2">Resident</SortTh>
+              <SortTh sort={chargeSort} col="charge" className="text-left px-3 py-2">Charge</SortTh><SortTh sort={chargeSort} col="qty" className="text-right px-3 py-2">Qty</SortTh>
+              <SortTh sort={chargeSort} col="price" className="text-right px-3 py-2">Price</SortTh><SortTh sort={chargeSort} col="amount" className="text-right px-3 py-2">Amount</SortTh><SortTh sort={chargeSort} col="status" className="text-left px-3 py-2">Status</SortTh>
             </tr>
           </thead>
           <tbody>
             {list.length === 0 && <tr><td colSpan={8} className="text-center py-12 text-slate-400">No charges here.</td></tr>}
-            {list.map(c => (
+            {chargeSort.rows.map(c => (
               <tr key={c.id} onClick={() => setOpen(c)} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
                 {perms.approve && status === 'pending' && (
                   <td className="px-3 py-2" onClick={e => e.stopPropagation()}>
@@ -415,6 +425,14 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
 
 function ExportsTab({ batches, residents, perms, reload }) {
   const numbers = useMemo(() => Object.fromEntries(residents.map(r => [r.id, r.resident_number])), [residents])
+  const batchSort = useSortable(batches, {
+    num: b => b.batch_no,
+    when: b => b.created_at,
+    by: b => b.created_by_name,
+    from: b => b.date_from,
+    count: b => b.charge_count,
+    total: b => Number(b.total),
+  })
   const [busy, setBusy] = useState(null)
   async function again(b, format) {
     setBusy(b.id)
@@ -433,12 +451,12 @@ function ExportsTab({ batches, residents, perms, reload }) {
     <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 uppercase tracking-wide">
-          <tr><th className="text-left px-3 py-2">Export</th><th className="text-left px-3 py-2">When</th><th className="text-left px-3 py-2">By</th>
-            <th className="text-left px-3 py-2">Charges from</th><th className="text-right px-3 py-2">Charges</th><th className="text-right px-3 py-2">Total</th><th className="px-3 py-2" /></tr>
+          <tr><SortTh sort={batchSort} col="num" className="text-left px-3 py-2">Export</SortTh><SortTh sort={batchSort} col="when" className="text-left px-3 py-2">When</SortTh><SortTh sort={batchSort} col="by" className="text-left px-3 py-2">By</SortTh>
+            <SortTh sort={batchSort} col="from" className="text-left px-3 py-2">Charges from</SortTh><SortTh sort={batchSort} col="count" className="text-right px-3 py-2">Charges</SortTh><SortTh sort={batchSort} col="total" className="text-right px-3 py-2">Total</SortTh><th className="px-3 py-2" /></tr>
         </thead>
         <tbody>
           {batches.length === 0 && <tr><td colSpan={7} className="text-center py-12 text-slate-400">No exports yet.</td></tr>}
-          {batches.map(b => (
+          {batchSort.rows.map(b => (
             <tr key={b.id} className={`border-t border-slate-100 dark:border-slate-800 ${b.reopened_at ? 'opacity-50' : ''}`}>
               <td className="px-3 py-2 font-semibold">#{b.batch_no}{b.reopened_at && <span className="ml-2 text-xs font-normal text-slate-500">Reopened</span>}</td>
               <td className="px-3 py-2">{new Date(b.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>

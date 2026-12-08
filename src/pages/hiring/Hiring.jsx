@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { Briefcase, Inbox, Globe, Plus, X, Search, Printer, FileText, Star, Trash2, Copy, Check } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const STATUS = {
   new:       { label: 'New',        cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900' },
@@ -289,6 +290,13 @@ function ApplicationsTab({ apps, postings, perms, orgName, reload, openId, setOp
     (!job || (job === 'general' ? !a.posting_id : a.posting_id === job)) &&
     (!q || `${a.first_name} ${a.last_name} ${a.email} ${a.phone}`.toLowerCase().includes(q.toLowerCase()))
   ), [apps, show, job, q])
+  const appSort = useSortable(list, {
+    name: a => `${a.last_name} ${a.first_name}`,
+    job: a => a.position_title,
+    applied: a => a.submitted_at,
+    status: a => a.status,
+    resume: a => a.resume_path ? 0 : 1,
+  })
   const open = apps.find(a => a.id === openId)
 
   return (
@@ -318,10 +326,10 @@ function ApplicationsTab({ apps, postings, perms, orgName, reload, openId, setOp
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr><th className="px-4 py-3">Applicant</th><th className="px-4 py-3">Job</th><th className="px-4 py-3 hidden md:table-cell">Applied</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 hidden md:table-cell">Resume</th></tr>
+              <tr><SortTh sort={appSort} col="name" className="px-4 py-3">Applicant</SortTh><SortTh sort={appSort} col="job" className="px-4 py-3">Job</SortTh><SortTh sort={appSort} col="applied" className="px-4 py-3 hidden md:table-cell">Applied</SortTh><SortTh sort={appSort} col="status" className="px-4 py-3">Status</SortTh><SortTh sort={appSort} col="resume" className="px-4 py-3 hidden md:table-cell">Resume</SortTh></tr>
             </thead>
             <tbody>
-              {list.map(a => (
+              {appSort.rows.map(a => (
                 <tr key={a.id} onClick={() => setOpenId(a.id)} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer">
                   <td className="px-4 py-3"><div className="font-semibold text-slate-800 dark:text-slate-100">{a.first_name} {a.last_name}</div><div className="text-xs text-slate-500">{a.phone}</div></td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{a.position_title}</td>

@@ -7,6 +7,7 @@ import {
   LEAD_STATUSES, INQUIRY_TYPES, CARE_LEVELS, UNIT_TYPES, ACTIVITY_TYPES,
   fmt, fmtDate, getLeadStatus,
 } from '../constants'
+import { useSortable, SortTh } from '../../../hooks/useSortable'
 
 // datetime-local wants local wall-clock time; toISOString() alone is UTC.
 const localNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
@@ -321,6 +322,15 @@ export default function PipelineTab({ leads, loading, onEditLead, onLogActivity,
     return match && status
   })
 
+  const leadSort = useSortable(filteredLeads, {
+    contact: l => `${l.last_name} ${l.first_name}`,
+    for: l => l.inquiry_type !== 'self' && (l.prospect_first_name || l.prospect_last_name) ? `${l.prospect_last_name || ''} ${l.prospect_first_name || ''}` : null,
+    care: l => (l.care_level_interest || []).join(' '),
+    status: l => getLeadStatus(l.status).label,
+    source: l => l.referral_source?.name,
+    assigned: l => l.assigned ? `${l.assigned.last_name} ${l.assigned.first_name}` : null,
+    inquiry: l => l.inquiry_date,
+  })
   const deleteLead = async (id) => {
     if (!confirm('Delete this lead?')) return
     await supabase.from('leads').delete().eq('id', id)
@@ -357,18 +367,18 @@ export default function PipelineTab({ leads, loading, onEditLead, onLogActivity,
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                <th className="text-left px-4 py-3 font-medium text-slate-500">Contact</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 hidden md:table-cell">For</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 hidden lg:table-cell">Care Interest</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500">Status</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 hidden lg:table-cell">Source</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 hidden xl:table-cell">Assigned</th>
-                <th className="text-left px-4 py-3 font-medium text-slate-500 hidden lg:table-cell">Inquiry Date</th>
+                <SortTh sort={leadSort} col="contact" className="text-left px-4 py-3 font-medium text-slate-500">Contact</SortTh>
+                <SortTh sort={leadSort} col="for" className="text-left px-4 py-3 font-medium text-slate-500 hidden md:table-cell">For</SortTh>
+                <SortTh sort={leadSort} col="care" className="text-left px-4 py-3 font-medium text-slate-500 hidden lg:table-cell">Care Interest</SortTh>
+                <SortTh sort={leadSort} col="status" className="text-left px-4 py-3 font-medium text-slate-500">Status</SortTh>
+                <SortTh sort={leadSort} col="source" className="text-left px-4 py-3 font-medium text-slate-500 hidden lg:table-cell">Source</SortTh>
+                <SortTh sort={leadSort} col="assigned" className="text-left px-4 py-3 font-medium text-slate-500 hidden xl:table-cell">Assigned</SortTh>
+                <SortTh sort={leadSort} col="inquiry" className="text-left px-4 py-3 font-medium text-slate-500 hidden lg:table-cell">Inquiry Date</SortTh>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
             <tbody>
-              {filteredLeads.map(lead => {
+              {leadSort.rows.map(lead => {
                 const st = getLeadStatus(lead.status)
                 return (
                   <tr key={lead.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">

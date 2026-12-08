@@ -16,6 +16,7 @@ import {
   Plus, X, ChevronLeft, ChevronRight, CalendarDays, Inbox, List, Settings, BedDouble, Check, Ban,
   LogIn, LogOut, Undo2, Edit2, SprayCan, Receipt, Users, Phone, AlertTriangle, CheckCircle2, Search, Lock,
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Dates (calendar days as 'YYYY-MM-DD', never through toISOString) ───────────────────
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -609,6 +610,14 @@ export default function ShortTermRentals({ orgId, units, staff, isManager }) {
     return !q || `${s.guest_names || ''} ${s.resident_name || ''} ${rentalById[s.rental_id]?.name || ''}`.toLowerCase().includes(q)
   }).sort((a, b) => listFilter === 'past' ? b.check_in.localeCompare(a.check_in) : a.check_in.localeCompare(b.check_in))
 
+  const staySort = useSortable(listed, {
+    Dates: s => s.check_in,
+    Rental: s => rentalById[s.rental_id]?.name,
+    Guests: s => s.guest_names,
+    Resident: s => s.resident_name,
+    Payment: s => s.billing === 'none' ? null : Number(s.total),
+    Status: s => s.status,
+  })
   // Stats
   const inHouse = guestStays.filter(s => s.status === 'checked_in' || (s.status === 'confirmed' && s.check_in <= today && s.check_out > today)).length
   const arriving = guestStays.filter(s => s.status === 'confirmed' && s.check_in >= today && s.check_in <= addDays(today, 7)).length
@@ -698,10 +707,10 @@ export default function ShortTermRentals({ orgId, units, staff, isManager }) {
           <div className={`${card} overflow-x-auto`}>
             <table className="w-full min-w-[720px] text-sm">
               <thead><tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60">
-                {['Dates', 'Rental', 'Guests', 'Resident', 'Payment', 'Status'].map(h => <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>)}
+                {['Dates', 'Rental', 'Guests', 'Resident', 'Payment', 'Status'].map(h => h ? <SortTh key={h} sort={staySort} col={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</SortTh> : <th key="_blank" className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide" />)}
               </tr></thead>
               <tbody>
-                {listed.length === 0 ? <tr><td colSpan={6} className="py-10 text-center text-slate-400">No stays here.</td></tr> : listed.map(s => (
+                {listed.length === 0 ? <tr><td colSpan={6} className="py-10 text-center text-slate-400">No stays here.</td></tr> : staySort.rows.map(s => (
                   <tr key={s.id} onClick={() => setDetail(s)} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer">
                     <td className="px-4 py-3 text-slate-800 dark:text-slate-100 whitespace-nowrap">{fmtRange(s.check_in, s.check_out)}<span className="text-slate-400"> · {s.nights}n</span></td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{rentalById[s.rental_id]?.name}</td>

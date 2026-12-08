@@ -12,6 +12,7 @@ import {
 import BarcodeScanner from '../supply/BarcodeScanner'
 import ITAssetLabels from './ITAssetLabels'
 import { daysUntil } from '../../lib/dates'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Helpers ────────────────────────────────────────────────────
 const fmtDate = (ts) => ts
@@ -688,6 +689,25 @@ export default function ITTickets() {
     my_open:     tickets.filter(t => t.assigned_to === userId && !['resolved','closed'].includes(t.status)).length,
   }
 
+  const assetSort = useSortable(filteredAssets, {
+    Tag: a => a.asset_tag,
+    Name: a => a.name,
+    Type: a => assetTypes.find(t => t.value === a.asset_type)?.label || a.asset_type,
+    "Make / Model": a => [a.make, a.model].filter(Boolean).join(' '),
+    Location: a => a.location,
+    "Assigned To": a => a.assignee ? `${a.assignee.last_name} ${a.assignee.first_name}` : null,
+    Warranty: a => a.warranty_expiry,
+    Status: a => a.status,
+  })
+  const licenseSort = useSortable(filteredLicenses, {
+    Software: l => l.name,
+    Vendor: l => l.vendor,
+    Type: l => LICENSE_TYPES.find(t => t.value === l.license_type)?.label || l.license_type,
+    Seats: l => l.seats_total,
+    Owner: l => l.assignee ? `${l.assignee.last_name} ${l.assignee.first_name}` : null,
+    Renewal: l => l.renewal_date,
+    Status: l => l.status,
+  })
   // css helpers (Tailwind classes can't be dynamic so we inline)
   const labelClass = "block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5"
   const inputClass = "w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -872,12 +892,12 @@ export default function ITTickets() {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
                     {['Tag','Name','Type','Make / Model','Location','Assigned To','Warranty','Status',''].map(h => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
+                      h ? <SortTh key={h} sort={assetSort} col={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</SortTh> : <th key="_blank" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap" />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredAssets.map(a => {
+                  {assetSort.rows.map(a => {
                     const typeLabel = assetTypes.find(t => t.value === a.asset_type)?.label || a.asset_type
                     const now = new Date()
                     const warrantyExpired = a.warranty_expiry && new Date(a.warranty_expiry) < now
@@ -967,12 +987,12 @@ export default function ITTickets() {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
                     {['Software','Vendor','Type','Seats','Owner','Renewal','Status',''].map(h => (
-                      <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
+                      h ? <SortTh key={h} sort={licenseSort} col={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</SortTh> : <th key="_blank" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap" />
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredLicenses.map(l => {
+                  {licenseSort.rows.map(l => {
                     const typeLabel = LICENSE_TYPES.find(t => t.value === l.license_type)?.label || l.license_type
                     const now = new Date()
                     const renewalPassed = l.renewal_date && daysUntil(l.renewal_date) < 0

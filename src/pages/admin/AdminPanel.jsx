@@ -24,6 +24,7 @@ import { planAllowsModule, PHI_MODULES } from '../../lib/planModules'
 import { ALL_STATES } from '../../lib/complianceStates'
 import { DepartmentLevelEditor, getOrgDepartments } from '../staff/StaffManagement'
 import { DEFAULT_PHI_DEPARTMENTS } from '../../hooks/useSessionTimeout'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Account type is only the kind of login. A staff member's job is their department &
 // level (DepartmentLevelEditor); what they can do is their Job Roles (UserAccessPanel).
@@ -1026,6 +1027,14 @@ export default function AdminPanel() {
     !search || `${u.first_name} ${u.last_name}`.toLowerCase().includes(search.toLowerCase())
   )
 
+  const userSort = useSortable(filteredUsers, {
+    name: u => `${u.last_name} ${u.first_name}`,
+    role: u => u.role,
+    phone: u => u.phone,
+    status: u => u.is_active === false ? 1 : 0,
+    mfa: u => mfaByUser[u.id]?.enrolled ? 0 : mfaByUser[u.id]?.required ? 1 : 2,
+    joined: u => u.created_at,
+  })
   const tabs = [
     { key: 'users',        label: 'Users',              icon: Users },
     { key: 'job_roles',    label: 'Job Roles',          icon: Key },
@@ -1103,17 +1112,17 @@ export default function AdminPanel() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Name</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Role</th>
-                  <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Phone</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-                  <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">2FA</th>
-                  <th className="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Joined</th>
+                  <SortTh sort={userSort} col="name" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Name</SortTh>
+                  <SortTh sort={userSort} col="role" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Role</SortTh>
+                  <SortTh sort={userSort} col="phone" className="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Phone</SortTh>
+                  <SortTh sort={userSort} col="status" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</SortTh>
+                  <SortTh sort={userSort} col="mfa" className="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">2FA</SortTh>
+                  <SortTh sort={userSort} col="joined" className="hidden md:table-cell px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Joined</SortTh>
                   <th className="px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map(u => (
+                {userSort.rows.map(u => (
                   <tr key={u.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">

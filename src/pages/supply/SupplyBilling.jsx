@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useSupplyAccess } from '../../hooks/useSupplyAccess'
 import { ChevronLeft, ChevronRight, Loader2, AlertCircle, Receipt, Download, CheckCircle, Undo2, TrendingDown } from 'lucide-react'
 import { money, firstOfMonth, monthLabel, shiftMonth } from '../../lib/budgets'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Resident charges and billable leakage (budget layer Phase 2).
 // ElderLoop doesn't keep resident accounts: the business office bills elsewhere and
@@ -36,6 +37,12 @@ function LeakagePanel({ month, orgId }) {
     })
   }, [month, orgId, budgetsOn])
 
+  const leakSort = useSortable(rows, {
+    to: r => r.charged_to,
+    chargeable: r => Number(r.chargeable_value),
+    uncharged: r => Number(r.uncharged_value),
+    rate: r => Number(r.chargeable_value) > 0 ? r.uncharged_value / r.chargeable_value : null,
+  })
   if (!budgetsOn || !rows || (rows.length === 0 && !ppd)) return null
 
   const chargeable = rows.reduce((s, r) => s + Number(r.chargeable_value), 0)
@@ -70,10 +77,10 @@ function LeakagePanel({ month, orgId }) {
       {rows.length > 0 && (
         <table className="w-full text-sm">
           <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
-            <th className="py-2">Went to</th><th className="py-2 text-right">Chargeable</th><th className="py-2 text-right">Not charged / not billed</th><th className="py-2 text-right">Rate</th>
+            <SortTh sort={leakSort} col="to" className="py-2">Went to</SortTh><SortTh sort={leakSort} col="chargeable" className="py-2 text-right">Chargeable</SortTh><SortTh sort={leakSort} col="uncharged" className="py-2 text-right">Not charged / not billed</SortTh><SortTh sort={leakSort} col="rate" className="py-2 text-right">Rate</SortTh>
           </tr></thead>
           <tbody>
-            {rows.map(r => (
+            {leakSort.rows.map(r => (
               <tr key={r.kind + r.charged_to} className="border-b border-slate-50 dark:border-slate-800">
                 <td className="py-2 text-slate-700 dark:text-slate-200">
                   {r.charged_to}
@@ -127,6 +134,14 @@ export default function SupplyBilling() {
     load()
   }
 
+  const billSort = useSortable(rows, {
+    date: r => r.charged_on,
+    resident: r => r.resident_name,
+    item: r => r.item,
+    qty: r => Number(r.quantity),
+    amount: r => r.amount == null ? null : Number(r.amount),
+    billed: r => r.billed_at,
+  })
   const toggle = (id) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
   const unbilledRows = (rows || []).filter(r => !r.billed_at)
   const allSelected = unbilledRows.length > 0 && unbilledRows.every(r => selected.has(r.id))
@@ -203,11 +218,11 @@ export default function SupplyBilling() {
               <thead><tr className="text-left text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
                 {canBill && <th className="px-4 py-3 w-8"><input type="checkbox" checked={allSelected} disabled={unbilledRows.length === 0}
                   onChange={() => setSelected(allSelected ? new Set() : new Set(unbilledRows.map(r => r.id)))} /></th>}
-                <th className="px-4 py-3">Date</th><th className="px-4 py-3">Resident</th><th className="px-4 py-3">Item</th>
-                <th className="px-4 py-3 text-right">Qty</th><th className="px-4 py-3 text-right">Amount</th><th className="px-4 py-3">Billed</th>
+                <SortTh sort={billSort} col="date" className="px-4 py-3">Date</SortTh><SortTh sort={billSort} col="resident" className="px-4 py-3">Resident</SortTh><SortTh sort={billSort} col="item" className="px-4 py-3">Item</SortTh>
+                <SortTh sort={billSort} col="qty" className="px-4 py-3 text-right">Qty</SortTh><SortTh sort={billSort} col="amount" className="px-4 py-3 text-right">Amount</SortTh><SortTh sort={billSort} col="billed" className="px-4 py-3">Billed</SortTh>
               </tr></thead>
               <tbody>
-                {rows.map(r => (
+                {billSort.rows.map(r => (
                   <tr key={r.id} className="border-b border-slate-50 dark:border-slate-800">
                     {canBill && <td className="px-4 py-3">{!r.billed_at && <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} />}</td>}
                     <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{r.charged_on}</td>

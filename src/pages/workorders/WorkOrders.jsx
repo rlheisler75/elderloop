@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import useListNav from '../../hooks/useListNav'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -1774,6 +1775,17 @@ export default function WorkOrders() {
   if (completedView) filtered.sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''))
   // Overdue view: most overdue first
   if (filterStatus === 'overdue') filtered.sort((a, b) => (a.due_date || a.sla_completion_due || '').localeCompare(b.due_date || b.sla_completion_due || ''))
+  // Column headers sort on top of the view order above
+  const woSort = useSortable(filtered, {
+    num:      w => w.wo_number,
+    issue:    w => w.title,
+    location: w => (w.location_path || w.unit || w.building) ? woPlace(w) : null,
+    status:   w => STATUSES.findIndex(x => x.key === w.status),
+    priority: w => PRIORITIES.findIndex(x => x.key === w.priority),
+    assigned: w => w.assigned_profiles ? `${w.assigned_profiles.last_name} ${w.assigned_profiles.first_name}` : null,
+    due:      w => w.due_date,
+    when:     w => completedView ? w.completed_at : w.created_at,
+  })
 
   // Stats
   const stats = {
@@ -1957,7 +1969,7 @@ export default function WorkOrders() {
         </select>
         <button type="button" disabled={!filtered.length}
           onClick={() => printWorkOrderList({
-            rows: filtered, categories, orgName: organization?.name || '',
+            rows: woSort.rows, categories, orgName: organization?.name || '',
             showCompleted: completedView,
             subtitle: [
               filterAssignee === 'unassigned' ? 'Unassigned'
@@ -1991,18 +2003,18 @@ export default function WorkOrders() {
             <table className="w-full min-w-[860px]">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide whitespace-nowrap">WO #</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Issue</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Location</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Priority</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Assigned</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Due</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{completedView ? 'Completed' : 'Created'}</th>
+                  <SortTh sort={woSort} col="num" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide whitespace-nowrap">WO #</SortTh>
+                  <SortTh sort={woSort} col="issue" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Issue</SortTh>
+                  <SortTh sort={woSort} col="location" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Location</SortTh>
+                  <SortTh sort={woSort} col="status" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</SortTh>
+                  <SortTh sort={woSort} col="priority" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Priority</SortTh>
+                  <SortTh sort={woSort} col="assigned" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Assigned</SortTh>
+                  <SortTh sort={woSort} col="due" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Due</SortTh>
+                  <SortTh sort={woSort} col="when" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{completedView ? 'Completed' : 'Created'}</SortTh>
                 </tr>
               </thead>
               <tbody>
-                {filtered.map(wo => <WORow key={wo.id} wo={wo} categories={categories} showCompleted={completedView} onClick={() => handleOpen(wo)} />)}
+                {woSort.rows.map(wo => <WORow key={wo.id} wo={wo} categories={categories} showCompleted={completedView} onClick={() => handleOpen(wo)} />)}
               </tbody>
             </table>
           </div>

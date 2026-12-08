@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { X, Download, Printer, CheckCircle, Undo2, AlertCircle, Loader2, ImageOff, Receipt } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Billing Export for utility meters. ElderLoop doesn't keep resident accounts: the
 // business office bills elsewhere (Maranatha: statements on letterhead, then GP and
@@ -88,6 +89,18 @@ export default function MeterBilling({ meters, expenseCount = 0, utilityTypes, o
   const noRate   = lines.filter(l => l.charge == null).length
   const noPhoto  = lines.reduce((s, l) => s + l.missingPhotos, 0)
   const toMark   = lines.filter(l => !l.billed).flatMap(l => l.readings.filter(r => !r.billed_at).map(r => r.id))
+  const lineSort = useSortable(lines, {
+    resident: l => l.resident,
+    unit: l => [l.meter.building, l.meter.unit].filter(Boolean).join(' '),
+    utility: l => l.type?.name,
+    prev: l => l.start,
+    cur: l => l.end,
+    usage: l => l.usage,
+    rate: l => l.rate,
+    charge: l => l.charge,
+    photo: l => l.photoUrl ? 0 : 1,
+    billed: l => l.billed ? 1 : 0,
+  })
   const toUnmark = lines.filter(l => l.billed).flatMap(l => l.readings.map(r => r.id))
 
   function downloadCsv() {
@@ -218,13 +231,13 @@ export default function MeterBilling({ meters, expenseCount = 0, utilityTypes, o
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-slate-50 dark:bg-slate-800">
                   <tr className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                    <th className="px-3 py-2 text-left">Resident</th><th className="px-3 py-2 text-left">Unit</th><th className="px-3 py-2 text-left">Utility</th>
-                    <th className="px-3 py-2 text-right">Previous</th><th className="px-3 py-2 text-right">Current</th><th className="px-3 py-2 text-right">Usage</th>
-                    <th className="px-3 py-2 text-right">Rate</th><th className="px-3 py-2 text-right">Charge</th><th className="px-3 py-2 text-center">Photo</th><th className="px-3 py-2 text-left">Billed</th>
+                    <SortTh sort={lineSort} col="resident" className="px-3 py-2 text-left">Resident</SortTh><SortTh sort={lineSort} col="unit" className="px-3 py-2 text-left">Unit</SortTh><SortTh sort={lineSort} col="utility" className="px-3 py-2 text-left">Utility</SortTh>
+                    <SortTh sort={lineSort} col="prev" className="px-3 py-2 text-right">Previous</SortTh><SortTh sort={lineSort} col="cur" className="px-3 py-2 text-right">Current</SortTh><SortTh sort={lineSort} col="usage" className="px-3 py-2 text-right">Usage</SortTh>
+                    <SortTh sort={lineSort} col="rate" className="px-3 py-2 text-right">Rate</SortTh><SortTh sort={lineSort} col="charge" className="px-3 py-2 text-right">Charge</SortTh><SortTh sort={lineSort} col="photo" className="px-3 py-2 text-center">Photo</SortTh><SortTh sort={lineSort} col="billed" className="px-3 py-2 text-left">Billed</SortTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map(l => (
+                  {lineSort.rows.map(l => (
                     <tr key={l.meter.id} className="border-t border-slate-100 dark:border-slate-800">
                       <td className="px-3 py-2 text-slate-800 dark:text-slate-100">{l.resident || <span className="text-slate-400">Unassigned</span>}</td>
                       <td className="px-3 py-2 text-slate-500">{[l.meter.building, l.meter.unit].filter(Boolean).join(' · ')}</td>

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { ShieldCheck, Download, Loader2, X, Eye, Pencil, Plus, Trash2 } from 'lucide-react'
 import PhiAlertsPanel from './PhiAlertsPanel'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // Admin Panel → Health Data Access: who viewed and changed residents' health
 // information (HIPAA audit controls). Data comes from phi_access_report()
@@ -173,6 +174,13 @@ export default function HealthDataAccessTab({ orgId, orgName }) {
     URL.revokeObjectURL(a.href)
   }
 
+  const accessSort = useSortable(rows, {
+    when: r => r.created_at,
+    who: r => who(r),
+    action: r => (ACTIONS[r.action] || { label: r.action }).label,
+    what: r => areaLabel(r.area),
+    resident: r => r.resident_name,
+  })
   const selCls = 'px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 dark:text-slate-100 text-sm'
   const staffName = id => { const s = staff.find(x => x.id === id); return s ? `${s.first_name} ${s.last_name}` : (supportPeople[id] || '') }
   const residentName = id => { const r = residents.find(x => x.id === id); return r ? `${r.first_name} ${r.last_name}` : '' }
@@ -287,15 +295,15 @@ export default function HealthDataAccessTab({ orgId, orgName }) {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 <tr>
-                  <th className="text-left px-4 py-2.5 font-semibold">When</th>
-                  <th className="text-left px-4 py-2.5 font-semibold">Staff member</th>
-                  <th className="text-left px-4 py-2.5 font-semibold">Action</th>
-                  <th className="text-left px-4 py-2.5 font-semibold">What</th>
-                  <th className="text-left px-4 py-2.5 font-semibold">Resident</th>
+                  <SortTh sort={accessSort} col="when" className="text-left px-4 py-2.5 font-semibold">When</SortTh>
+                  <SortTh sort={accessSort} col="who" className="text-left px-4 py-2.5 font-semibold">Staff member</SortTh>
+                  <SortTh sort={accessSort} col="action" className="text-left px-4 py-2.5 font-semibold">Action</SortTh>
+                  <SortTh sort={accessSort} col="what" className="text-left px-4 py-2.5 font-semibold">What</SortTh>
+                  <SortTh sort={accessSort} col="resident" className="text-left px-4 py-2.5 font-semibold">Resident</SortTh>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {rows.map((r, i) => {
+                {accessSort.rows.map((r, i) => {
                   const a = ACTIONS[r.action] || { label: r.action, icon: Eye, cls: '' }
                   const Icon = a.icon
                   return (

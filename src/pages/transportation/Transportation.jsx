@@ -13,6 +13,7 @@ import {
 import { TRANSPORTATION_STATE_REFS } from '../../lib/transportationStateRefs'
 import RegRefBanner from '../../components/ui/RegRefBanner'
 import { TripRequestModal, TripRequestList } from '../../components/transportation/TripRequests'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Constants ─────────────────────────────────────────────────
 const TRIP_STATUSES = [
@@ -895,6 +896,14 @@ export default function Transportation() {
     return matchSearch && matchStatus
   })
 
+  const tripSort = useSortable(listTrips, {
+    resident: t => t.resident_name,
+    date: t => t.trip_date,
+    pickup: t => t.pickup_time,
+    appt: t => getApptType(t.appointment_type),
+    driver: t => t.driver_name,
+    status: t => t.status,
+  })
   // Stats
   const todayTrips    = trips.filter(t => t.trip_date === today())
   const upcomingCount = trips.filter(t => t.trip_date > today() && t.status === 'scheduled').length
@@ -1223,17 +1232,17 @@ export default function Transportation() {
             <table className="w-full min-w-[720px]">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Resident</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Date</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Pickup</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Appointment</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Driver</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
+                  <SortTh sort={tripSort} col="resident" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Resident</SortTh>
+                  <SortTh sort={tripSort} col="date" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Date</SortTh>
+                  <SortTh sort={tripSort} col="pickup" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Pickup</SortTh>
+                  <SortTh sort={tripSort} col="appt" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Appointment</SortTh>
+                  <SortTh sort={tripSort} col="driver" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Driver</SortTh>
+                  <SortTh sort={tripSort} col="status" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</SortTh>
                   <th className="px-4 py-3"></th>
                 </tr>
               </thead>
               <tbody>
-                {listTrips.map(t => (
+                {tripSort.rows.map(t => (
                   <tr key={t.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer" onClick={() => handleEdit(t)}>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">{t.resident_name}</div>

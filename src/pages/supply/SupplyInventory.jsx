@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useSupplyAccess } from '../../hooks/useSupplyAccess'
@@ -574,6 +575,16 @@ export default function SupplyInventory() {
     return true
   })
 
+  const STATUS_RANK = { out: 0, critical: 1, low: 2, ok: 3 }
+  const itemSort = useSortable(filtered, {
+    Item:     i => i.name,
+    Category: i => i.category,
+    Barcode:  i => i.barcode,
+    Stock:    i => Number(i.quantity_on_hand),
+    Cost:     i => i.cost_per_unit == null || i.cost_per_unit === '' ? null : Number(i.cost_per_unit),
+    Status:   i => STATUS_RANK[stockStatus(i)],
+  })
+
   const totalValue = items
     .filter(i => i.is_active)
     .reduce((sum, i) => sum + (Number(i.quantity_on_hand) * Number(i.cost_per_unit || 0)), 0)
@@ -711,15 +722,13 @@ export default function SupplyInventory() {
             <table className="w-full min-w-[680px]">
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                  {['Item', 'Category', 'Barcode', 'Stock', ...(showCosts ? ['Cost'] : []), 'Status', ''].map(h => (
-                    <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                      {h}
-                    </th>
-                  ))}
+                  {['Item', 'Category', 'Barcode', 'Stock', ...(showCosts ? ['Cost'] : []), 'Status', ''].map(h => h
+                    ? <SortTh key={h} sort={itemSort} col={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{h}</SortTh>
+                    : <th key="actions" className="px-4 py-2.5" />)}
                 </tr>
               </thead>
               <tbody>
-                {filtered.map(item => (
+                {itemSort.rows.map(item => (
                   <ItemRow key={item.id} item={item} onEdit={handleEdit} canEdit={canEditSupply} showCosts={showCosts} />
                 ))}
               </tbody>

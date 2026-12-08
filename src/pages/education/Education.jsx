@@ -4,6 +4,7 @@
 // marks attendance and makeups for their own people; everyone sees their own
 // record. The database enforces the same (20261107_education.sql).
 import { useState, useEffect, useMemo } from 'react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { getOrgDepartments } from '../../lib/departments'
@@ -539,6 +540,17 @@ export default function Education() {
     })
   }, [people, sessions, markMap, makeupMap, usedForMakeup, requirements, year, owed])
 
+  const shownCompliance = compliance
+    .filter(c => !deptFilter || [c.p.department, ...(c.p.departments || [])].includes(deptFilter))
+    .filter(c => !behindOnly || c.reqs.some(q => !q.met) || c.owed)
+  const complianceSort = useSortable(shownCompliance, {
+    name:   c => c.name,
+    dept:   c => c.dept,
+    hours:  c => c.hours,
+    reqs:   c => c.reqs.length ? c.reqs.filter(q => !q.met).length : null,
+    owed:   c => c.owed || null,
+  })
+
   if (loading) return <div className="flex justify-center py-20"><Loader2 size={28} className="animate-spin text-brand-400" /></div>
 
   const tabs = [
@@ -555,9 +567,6 @@ export default function Education() {
 
   const mine = compliance.find(c => c.p.profile_id === profile.id)
   const myRows = sessions.filter(s => markMap.has(`${s.id}|${profile.id}`) || makeupMap.has(`${s.id}|${profile.id}`) || (peopleById.get(profile.id) && isRequired(s, peopleById.get(profile.id)) && s.session_date <= today()))
-  const shownCompliance = compliance
-    .filter(c => !deptFilter || [c.p.department, ...(c.p.departments || [])].includes(deptFilter))
-    .filter(c => !behindOnly || c.reqs.some(q => !q.met) || c.owed)
 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
@@ -662,16 +671,16 @@ export default function Education() {
               {departments.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}
             </select>
             <label className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300"><input type="checkbox" checked={behindOnly} onChange={e => setBehindOnly(e.target.checked)} className="rounded" /> Behind only</label>
-            <button onClick={() => printCompliance(shownCompliance, { orgName: organization?.name || '', year, requirements })}
+            <button onClick={() => printCompliance(complianceSort.rows, { orgName: organization?.name || '', year, requirements })}
               className="ml-auto flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"><Printer size={14} /> Print</button>
           </div>
           {!requirements.length && <p className="text-xs text-amber-700 dark:text-amber-400">No yearly requirements are set yet{canSettings ? ' (Requirements tab)' : ''}, so only hours are shown.</p>}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs uppercase text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                <th className="px-4 py-2">Name</th><th className="px-4 py-2">Department</th><th className="px-4 py-2">Hours</th><th className="px-4 py-2">Requirements</th><th className="px-4 py-2">Makeups owed</th></tr></thead>
+                <SortTh sort={complianceSort} col="name" className="px-4 py-2">Name</SortTh><SortTh sort={complianceSort} col="dept" className="px-4 py-2">Department</SortTh><SortTh sort={complianceSort} col="hours" className="px-4 py-2">Hours</SortTh><SortTh sort={complianceSort} col="reqs" className="px-4 py-2" title="Sort by requirements not met">Requirements</SortTh><SortTh sort={complianceSort} col="owed" className="px-4 py-2">Makeups owed</SortTh></tr></thead>
               <tbody>
-                {shownCompliance.map(c => (
+                {complianceSort.rows.map(c => (
                   <tr key={c.p.profile_id} className="border-b border-slate-50 dark:border-slate-800">
                     <td className="px-4 py-2 font-medium text-slate-800 dark:text-slate-100">
                       <button onClick={() => { setPersonId(c.p.profile_id); setTab('individual') }} className="text-left hover:text-brand-600 hover:underline">{c.name}</button>

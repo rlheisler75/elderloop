@@ -8,6 +8,7 @@ import {
   Square, AlertTriangle, ChevronRight, Users,
   RefreshCw, Map, List, Crosshair, Bell, Check, FileText
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Helpers ───────────────────────────────────────────────────
 const toRad = d => d * Math.PI / 180
@@ -813,6 +814,22 @@ export default function Security() {
     return mins > 120 // overdue if not checked in 2+ hours
   }).length
 
+  const roundSort = useSortable(rounds, {
+    guard: r => r.guard ? `${r.guard.last_name} ${r.guard.first_name}` : null,
+    date: r => r.started_at,
+    started: r => r.started_at ? new Date(r.started_at).toTimeString().slice(0, 8) : null,
+    duration: r => r.completed_at ? (new Date(r.completed_at) - new Date(r.started_at)) : null,
+    status: r => r.completed_at ? 1 : 0,
+  })
+  const reportSort = useSortable(reports, {
+    num: r => r.report_number,
+    type: r => r.report_type,
+    title: r => r.title,
+    priority: r => REPORT_PRIORITIES.findIndex(p => p.key === r.priority),
+    status: r => getReportStatus(r.status).label,
+    filer: r => r.filer ? `${r.filer.last_name} ${r.filer.first_name}` : null,
+    date: r => r.created_at,
+  })
   const tabs = [
     { key: 'overview',     label: 'Overview' },
     { key: 'checkpoints',  label: 'Checkpoints' },
@@ -1016,16 +1033,16 @@ export default function Security() {
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Guard</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Started</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Duration</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+                <SortTh sort={roundSort} col="guard" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Guard</SortTh>
+                <SortTh sort={roundSort} col="date" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</SortTh>
+                <SortTh sort={roundSort} col="started" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Started</SortTh>
+                <SortTh sort={roundSort} col="duration" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Duration</SortTh>
+                <SortTh sort={roundSort} col="status" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</SortTh>
                 <th className="px-4 py-3"></th>
               </tr>
             </thead>
             <tbody>
-              {rounds.map(r => {
+              {roundSort.rows.map(r => {
                 const duration = r.completed_at
                   ? Math.round((new Date(r.completed_at) - new Date(r.started_at)) / 60000)
                   : null
@@ -1083,17 +1100,17 @@ export default function Security() {
               <table className="w-full min-w-[760px]">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">#</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Title</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Priority</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Filed By</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+                    <SortTh sort={reportSort} col="num" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">#</SortTh>
+                    <SortTh sort={reportSort} col="type" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</SortTh>
+                    <SortTh sort={reportSort} col="title" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Title</SortTh>
+                    <SortTh sort={reportSort} col="priority" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Priority</SortTh>
+                    <SortTh sort={reportSort} col="status" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</SortTh>
+                    <SortTh sort={reportSort} col="filer" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Filed By</SortTh>
+                    <SortTh sort={reportSort} col="date" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</SortTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {reports.map(r => {
+                  {reportSort.rows.map(r => {
                     const status   = getReportStatus(r.status)
                     const priority = getReportPriority(r.priority)
                     return (

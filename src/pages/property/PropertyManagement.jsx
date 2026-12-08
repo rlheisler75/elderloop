@@ -13,6 +13,7 @@ import {
   ArrowUpRight, ArrowDownRight, MoreHorizontal, Banknote,
   Bell, Calendar, ShieldAlert, RotateCcw, Eye, Heart, BedDouble
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Constants ────────────────────────────────────────────────
 
@@ -891,6 +892,14 @@ function KeysTab({ orgId, units, leases, tenants, staff }) {
     fetchKeys()
   }
 
+  const keySort = useSortable(keys, {
+    unit: k => k.unit?.unit_number,
+    tenant: k => k.tenant ? `${k.tenant.last_name} ${k.tenant.first_name}` : null,
+    type: k => k.key_type,
+    tag: k => k.key_identifier,
+    issued: k => k.issued_date,
+    status: k => k.lost ? 2 : k.returned_date ? 1 : 0,
+  })
   const markLost = async (id) => {
     await supabase.from('il_keys').update({ lost: true, lost_date: today() }).eq('id', id)
     fetchKeys()
@@ -950,18 +959,18 @@ function KeysTab({ orgId, units, leases, tenants, staff }) {
         <table className="w-full text-sm min-w-[640px]">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
-              <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Unit</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Tenant</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Type</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">ID / Tag</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Issued</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</th>
+              <SortTh sort={keySort} col="unit" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Unit</SortTh>
+              <SortTh sort={keySort} col="tenant" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Tenant</SortTh>
+              <SortTh sort={keySort} col="type" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Type</SortTh>
+              <SortTh sort={keySort} col="tag" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">ID / Tag</SortTh>
+              <SortTh sort={keySort} col="issued" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Issued</SortTh>
+              <SortTh sort={keySort} col="status" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</SortTh>
               <th className="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
             {keys.length === 0 && <tr><td colSpan={7} className="text-center py-10 text-slate-400 text-sm">No keys issued yet.</td></tr>}
-            {keys.map(k=>{
+            {keySort.rows.map(k=>{
               const isOut = !k.returned_date && !k.lost
               return (
                 <tr key={k.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
@@ -1216,6 +1225,30 @@ export default function PropertyManagement() {
     return match && st
   })
 
+  const tenantSort = useSortable(filteredTenants, {
+    name: t => `${t.last_name} ${t.first_name}`,
+    contact: t => t.email || t.phone,
+    emergency: t => t.emergency_contact_name,
+    background: t => t.background_check_status,
+  })
+  const leaseSort = useSortable(filteredLeases, {
+    num: l => l.lease_number,
+    tenant: l => l.tenant ? `${l.tenant.last_name} ${l.tenant.first_name}` : null,
+    unit: l => l.unit ? `${l.unit.building || ''} ${l.unit.unit_number}` : null,
+    type: l => l.lease_type,
+    rent: l => l.monthly_rent == null || l.monthly_rent === '' ? null : Number(l.monthly_rent),
+    status: l => getLeaseStatus(l.status).label,
+    term: l => l.start_date,
+  })
+  const noticeSort = useSortable(notices, {
+    type: n => NOTICE_TYPES.find(t => t.key === n.notice_type)?.label || n.notice_type,
+    tenant: n => n.tenant ? `${n.tenant.last_name} ${n.tenant.first_name}` : null,
+    unit: n => n.unit?.unit_number,
+    amount: n => n.amount_owed ? Number(n.amount_owed) : null,
+    status: n => getNoticeStatus(n.status).label,
+    issued: n => n.issued_date,
+    deadline: n => n.cure_deadline,
+  })
   const deleteUnit   = async (id) => { if (!confirm('Delete unit?')) return; await supabase.from('il_units').update({is_active:false}).eq('id',id); fetchAll() }
   const deleteTenant = async (id) => { if (!confirm('Delete tenant?')) return; await supabase.from('il_tenants').update({is_active:false}).eq('id',id); fetchAll() }
   const deleteNotice = async (id) => { if (!confirm('Delete notice?')) return; await supabase.from('il_notices').delete().eq('id',id); fetchAll() }
@@ -1435,16 +1468,16 @@ export default function PropertyManagement() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Name</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden md:table-cell">Contact</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Emergency Contact</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Background</th>
+                    <SortTh sort={tenantSort} col="name" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Name</SortTh>
+                    <SortTh sort={tenantSort} col="contact" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden md:table-cell">Contact</SortTh>
+                    <SortTh sort={tenantSort} col="emergency" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Emergency Contact</SortTh>
+                    <SortTh sort={tenantSort} col="background" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Background</SortTh>
                     <th className="px-4 py-3"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredTenants.length === 0 && <tr><td colSpan={5} className="text-center py-12 text-slate-400 text-sm">No tenants found.</td></tr>}
-                  {filteredTenants.map(t => {
+                  {tenantSort.rows.map(t => {
                     const activeLease = leases.find(l=>l.primary_tenant_id===t.id && l.status==='active')
                     const bgColor = {passed:'bg-green-100 text-green-700 dark:bg-green-950/50 dark:text-green-400',failed:'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',pending:'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',waived:'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}
                     return (
@@ -1510,19 +1543,19 @@ export default function PropertyManagement() {
               <table className="w-full text-sm min-w-[640px]">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Lease #</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Tenant</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Unit</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Type</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Rent</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Term</th>
+                    <SortTh sort={leaseSort} col="num" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Lease #</SortTh>
+                    <SortTh sort={leaseSort} col="tenant" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Tenant</SortTh>
+                    <SortTh sort={leaseSort} col="unit" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Unit</SortTh>
+                    <SortTh sort={leaseSort} col="type" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Type</SortTh>
+                    <SortTh sort={leaseSort} col="rent" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Rent</SortTh>
+                    <SortTh sort={leaseSort} col="status" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</SortTh>
+                    <SortTh sort={leaseSort} col="term" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Term</SortTh>
                     <th className="px-4 py-3"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredLeases.length === 0 && <tr><td colSpan={8} className="text-center py-12 text-slate-400 text-sm">No leases found.</td></tr>}
-                  {filteredLeases.map(l=>{
+                  {leaseSort.rows.map(l=>{
                     const st = getLeaseStatus(l.status)
                     return (
                       <tr key={l.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
@@ -1639,19 +1672,19 @@ export default function PropertyManagement() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-800">
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Type</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Tenant</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden md:table-cell">Unit</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Amount</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Issued</th>
-                    <th className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden xl:table-cell">Deadline</th>
+                    <SortTh sort={noticeSort} col="type" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Type</SortTh>
+                    <SortTh sort={noticeSort} col="tenant" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Tenant</SortTh>
+                    <SortTh sort={noticeSort} col="unit" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden md:table-cell">Unit</SortTh>
+                    <SortTh sort={noticeSort} col="amount" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Amount</SortTh>
+                    <SortTh sort={noticeSort} col="status" className="text-left px-4 py-3 font-medium text-slate-500 text-xs">Status</SortTh>
+                    <SortTh sort={noticeSort} col="issued" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden lg:table-cell">Issued</SortTh>
+                    <SortTh sort={noticeSort} col="deadline" className="text-left px-4 py-3 font-medium text-slate-500 text-xs hidden xl:table-cell">Deadline</SortTh>
                     <th className="px-4 py-3"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {notices.length === 0 && <tr><td colSpan={8} className="text-center py-12 text-slate-400 text-sm">No notices issued.</td></tr>}
-                  {notices.map(n=>{
+                  {noticeSort.rows.map(n=>{
                     const nt = NOTICE_TYPES.find(t=>t.key===n.notice_type)
                     const ns = getNoticeStatus(n.status)
                     const isOpen = !['resolved','withdrawn'].includes(n.status)

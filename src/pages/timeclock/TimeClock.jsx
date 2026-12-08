@@ -6,6 +6,7 @@ import {
   Navigation, Users, Download, ChevronDown, LogIn, LogOut,
   Wifi, WifiOff, Settings, TrendingUp, Calendar
 } from 'lucide-react'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 const fmtDuration = (ms) => {
   if (!ms || ms < 0) return '—'
@@ -244,6 +245,15 @@ function PayrollExport({ orgId }) {
     URL.revokeObjectURL(url)
   }
 
+  const hoursSort = useSortable(report?.rows, {
+    Employee: r => r.profile ? `${r.profile.last_name} ${r.profile.first_name}` : null,
+    Role: r => r.profile?.role,
+    Dept: r => r.profile?.department,
+    Days: r => r.days,
+    "Regular Hrs": r => r.regularHrs,
+    "OT Hrs": r => r.otHrs,
+    "Total Hrs": r => r.totalHrs,
+  })
   const fmtHrs = (h) => h == null ? '—' : `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m`
 
   return (
@@ -317,7 +327,7 @@ function PayrollExport({ orgId }) {
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
                   {['Employee','Role','Dept','Days','Regular Hrs','OT Hrs','Total Hrs'].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</th>
+                    h ? <SortTh key={h} sort={hoursSort} col={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap">{h}</SortTh> : <th key="_blank" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap" />
                   ))}
                 </tr>
               </thead>
@@ -325,7 +335,7 @@ function PayrollExport({ orgId }) {
                 {report.rows.length === 0 && (
                   <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-400 text-sm">No clock data found for this date range</td></tr>
                 )}
-                {report.rows.map(({ profile, days, regularHrs, otHrs, totalHrs }) => (
+                {hoursSort.rows.map(({ profile, days, regularHrs, otHrs, totalHrs }) => (
                   <tr key={profile?.id} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800">
                     <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">
                       {profile?.first_name} {profile?.last_name}
@@ -657,6 +667,12 @@ export default function TimeClock() {
     }
   })
 
+  const payrollSort = useSortable(Object.entries(payrollMap), {
+    "Staff Member": ([, u]) => u.profile ? `${u.profile.last_name} ${u.profile.first_name}` : null,
+    Role: ([, u]) => u.profile?.role,
+    "Total Hours": ([, u]) => u.ms,
+    Status: ([, u]) => u.onShift ? 0 : 1,
+  })
   const dist = gps && !gps.error && geofence
     ? haversineMeters(gps.lat, gps.lng, geofence.lat, geofence.lng)
     : null
@@ -859,11 +875,11 @@ export default function TimeClock() {
             <table className="w-full text-sm min-w-[480px]">
               <thead><tr className="border-b border-slate-100 dark:border-slate-800">
                 {['Staff Member','Role','Total Hours','Status'].map(h => (
-                  <th key={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
+                  h ? <SortTh key={h} sort={payrollSort} col={h} className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</SortTh> : <th key="_blank" className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide" />
                 ))}
               </tr></thead>
               <tbody>
-                {Object.entries(payrollMap).map(([uid, u]) => (
+                {payrollSort.rows.map(([uid, u]) => (
                   <tr key={uid} className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800">
                     <td className="px-5 py-3">
                       <div className="font-medium text-slate-800 dark:text-slate-100">{u.profile?.first_name} {u.profile?.last_name}</div>

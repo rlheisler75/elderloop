@@ -14,6 +14,7 @@ import { parseDay } from '../../lib/dates'
 import { useILLookups, ResidentPicker, ScheduleModal, ScheduleList, WeekView, MonthView } from './ILSchedules'
 import MyDay from '../../components/housekeeping/MyDay'
 import { AvailabilityPanel, DayWarning } from '../../components/housekeeping/ILAvailability'
+import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Status helpers ─────────────────────────────────────────────
 const IL_STATUSES = [
@@ -607,6 +608,13 @@ export default function Housekeeping() {
     ? inspections
     : inspections.filter(i => i.inspected_by === profile?.id)
 
+  const inspSort = useSortable(visibleInspections.slice(0, 30), {
+    area: i => i.inspection_areas?.name,
+    result: i => i.overall_pass ? 1 : 0,
+    by: i => i.profiles ? `${i.profiles.last_name} ${i.profiles.first_name}` : null,
+    date: i => i.inspected_at,
+    notes: i => i.notes,
+  })
   const stateRef = HOUSEKEEPING_STATE_REFS[organization?.compliance_state] || HOUSEKEEPING_STATE_REFS.OTHER
 
   return (
@@ -745,15 +753,15 @@ export default function Housekeeping() {
                   <table className="w-full min-w-[600px]">
                     <thead>
                       <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Area</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Result</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Inspected By</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Notes</th>
+                        <SortTh sort={inspSort} col="area" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Area</SortTh>
+                        <SortTh sort={inspSort} col="result" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Result</SortTh>
+                        <SortTh sort={inspSort} col="by" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Inspected By</SortTh>
+                        <SortTh sort={inspSort} col="date" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</SortTh>
+                        <SortTh sort={inspSort} col="notes" className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Notes</SortTh>
                       </tr>
                     </thead>
                     <tbody>
-                      {visibleInspections.slice(0, 30).map(ins => (
+                      {inspSort.rows.map(ins => (
                         <tr key={ins.id} onClick={() => setViewInspection(ins)}
                           className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
                           <td className="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 font-medium">{ins.inspection_areas?.name}</td>
