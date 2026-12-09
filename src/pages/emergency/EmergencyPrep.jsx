@@ -11,10 +11,11 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { ALL_STATES } from '../../lib/complianceStates'
 import {
-  FEDERAL_REQUIREMENTS, CATEGORIES, PLAN_SECTIONS, PARTS, CONTACT_CATEGORIES, EXERCISE_KINDS,
-  HAZARD_CATEGORIES, SUGGESTED_HAZARDS, EP_TOPIC, hazardRisk,
+  FEDERAL_REQUIREMENTS, STATE_PACKS, CATEGORIES, PLAN_SECTIONS, PARTS, CONTACT_CATEGORIES, EXERCISE_KINDS,
+  HAZARD_CATEGORIES, SUGGESTED_HAZARDS, EP_TOPIC, EVENT_KINDS, hazardRisk,
 } from '../../lib/emergencyPrepRefs'
-import { LifeBuoy, ListChecks, AlertTriangle, FileText, Phone, Siren, GraduationCap, Plus, X, Printer, Pencil, Trash2, Check, Settings2, PenLine } from 'lucide-react'
+import Evacuation from './Evacuation'
+import { LifeBuoy, ListChecks, AlertTriangle, FileText, Phone, Siren, GraduationCap, Plus, X, Printer, Pencil, Trash2, Check, Settings2, PenLine, Users } from 'lucide-react'
 
 const field = 'px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
 const input = `w-full ${field}`
@@ -37,6 +38,7 @@ const STATE = {
   due_soon: { label: 'Due soon',    cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900' },
   overdue:  { label: 'Overdue',     cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900' },
   missing:  { label: 'Not started', cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' },
+  info:     { label: 'Reference',   cls: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900' },
   action:   { label: 'Needs review', cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900' },
   off:      { label: "Doesn't apply", cls: 'bg-slate-50 text-slate-400 border-slate-200 dark:bg-slate-900 dark:text-slate-500 dark:border-slate-800' },
 }
@@ -85,23 +87,65 @@ function proofDate(req, d, periodStart) {
     return open.length ? { last: inPeriod[0].held_on, open: open.length } : { last: inPeriod[0].held_on }
   }
   if (p === 'training') return { last: d.sessions[0]?.session_date || null }
+  if (p.startsWith('training:')) {
+    const topic = p.slice(9).toLowerCase()
+    return { last: d.allSessions.find(s => (s.topics || []).some(t => t.toLowerCase() === topic))?.session_date || null }
+  }
+  // Fire drills (state packs); the federal exercise proofs above use d.exercises, which leaves fire drills out.
+  const yearAgo = periodStart || addMonths(todayIso(), -12)
+  const fires = d.fireDrills.filter(e => e.held_on >= yearAgo)
+  const nth = (list, n) => list.length >= n ? list[n - 1].held_on : null
+  if (p.startsWith('fire_count:')) return { last: nth(fires, Number(p.slice(11))), have: fires.length, need: Number(p.slice(11)) }
+  if (p.startsWith('fire_unannounced:')) { const u = fires.filter(e => e.unannounced); return { last: nth(u, Number(p.slice(17))), have: u.length, need: Number(p.slice(17)) } }
+  if (p === 'fire_evac') return { last: d.fireDrills.find(e => e.resident_evacuation)?.held_on || null }
+  if (p === 'fire_records') {
+    if (!fires.length) return { last: null }
+    const open = fires.filter(e => !e.held_at || e.duration_minutes == null || !(e.participant_names?.trim() || e.participants))
+    return { last: fires[0].held_on, open: open.length || undefined, openWhat: 'fire drill' }
+  }
   return { last: null }
 }
+
+// Calendar quarter helpers for "a fire drill on every shift every quarter".
+const quarterOf = iso => { const [y, m] = iso.split('-').map(Number); const q = Math.floor((m - 1) / 3); return { start: `${y}-${String(q * 3 + 1).padStart(2, '0')}-01`, end: addMonths(`${y}-${String(q * 3 + 1).padStart(2, '0')}-01`, 3) } }
+const norm = s => (s || '').trim().toLowerCase()
+export function fireQuarter(d, today) {
+  const shifts = d.settings_ep.shifts
+  const cur = quarterOf(today)
+  const prev = quarterOf(addMonths(cur.start, -3))
+  const doneIn = q => shifts.filter(s => d.fireDrills.some(e => e.held_on >= q.start && e.held_on < q.end && norm(e.shift) === norm(s)))
+  return { shifts, cur, prev, curDone: doneIn(cur), prevDone: doneIn(prev), hadEarlier: d.fireDrills.some(e => e.held_on < cur.start) }
+}
+
+const pmLast = (setting, d) => maxDate(...(setting?.pm_schedule_ids || []).map(id => d.pmLog.find(p => p.id === id)?.completions?.[0]))
 
 export function requirementStatus(req, setting, d, today) {
   const enabled = setting ? setting.enabled : !req.optional
   const frequency = setting?.frequency_months ?? req.frequency
   if (!enabled) return { state: 'off', frequency }
+  if (req.proof === 'info') return { state: 'info', frequency: null }
+  if (req.proof === 'fire_quarter') {
+    const fq = fireQuarter(d, today)
+    const last = d.fireDrills[0]?.held_on || null
+    const detail = `This quarter: ${fq.shifts.map(s => `${s} ${fq.curDone.includes(s) ? '✓' : '–'}`).join(', ')}`
+    if (!last) return { state: 'missing', frequency, detail }
+    if (fq.hadEarlier && fq.prevDone.length < fq.shifts.length) return { state: 'overdue', last, frequency, detail: `${detail}. Last quarter missed: ${fq.shifts.filter(s => !fq.prevDone.includes(s)).join(', ')}` }
+    if (fq.curDone.length === fq.shifts.length) return { state: 'met', last, due: addMonths(fq.cur.end, 3), frequency, detail }
+    const left = daysBetween(today, fq.cur.end)
+    return { state: left <= 30 ? 'due_soon' : 'met', last, due: fq.cur.end, frequency, detail }
+  }
   const periodStart = frequency ? addMonths(today, -frequency) : null
   const proof = proofDate(req, d, periodStart)
   const attested = d.attestations.find(a => a.req_key === req.key)?.done_on
-  const last = maxDate(proof.last, attested)
-  if (!last) return { state: 'missing', frequency, missing: proof.missing }
-  if (proof.open && !attested) return { state: 'action', last, frequency, open: proof.open }
-  if (!frequency) return { state: 'met', last, frequency }
+  const pm = pmLast(setting, d)
+  const last = maxDate(proof.last, attested, pm)
+  const detail = proof.need ? `${proof.have} of ${proof.need} in the last 12 months` : undefined
+  if (!last) return { state: 'missing', frequency, missing: proof.missing, detail, pm: !!setting?.pm_schedule_ids?.length }
+  if (proof.open && !attested) return { state: 'action', last, frequency, open: proof.open, openWhat: proof.openWhat, detail }
+  if (!frequency) return { state: 'met', last, frequency, detail }
   const due = addMonths(last, frequency)
   const left = daysBetween(today, due)
-  return { state: left < 0 ? 'overdue' : left <= 30 ? 'due_soon' : 'met', last, due, frequency }
+  return { state: left < 0 ? 'overdue' : left <= 30 ? 'due_soon' : 'met', last, due, frequency, detail, pm: !!pm }
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
@@ -120,7 +164,7 @@ export default function EmergencyPrep() {
   const load = useCallback(async () => {
     if (!orgId) return
     const q = t => supabase.from(t).select('*').eq('organization_id', orgId)
-    const [req, att, haz, sec, rev, con, ex, ses] = await Promise.all([
+    const [req, att, haz, sec, rev, con, ex, ses, set, pm, ev] = await Promise.all([
       q('ep_requirements'), q('ep_attestations').order('done_on', { ascending: false }),
       q('ep_hazards').order('sort').order('created_at'), q('ep_plan_sections').order('sort').order('created_at'),
       q('ep_reviews').order('reviewed_on', { ascending: false }),
@@ -129,8 +173,11 @@ export default function EmergencyPrep() {
       hasModule('education')
         ? supabase.from('edu_sessions').select('id, title, session_date, hours, topics, session_type').eq('organization_id', orgId).eq('is_active', true).order('session_date', { ascending: false })
         : Promise.resolve({ data: [] }),
+      supabase.from('ep_settings').select('*').eq('organization_id', orgId).maybeSingle(),
+      supabase.rpc('ep_pm_log'),
+      q('ep_events').order('started_at', { ascending: false }),
     ])
-    const bad = [req, att, haz, sec, rev, con, ex].find(r => r.error)
+    const bad = [req, att, haz, sec, rev, con, ex, set, pm, ev].find(r => r.error)
     if (bad) { setErr(bad.error.message); return }
     const sections = {}
     for (const s of sec.data) if (s.section_key) sections[s.section_key] = s
@@ -138,8 +185,15 @@ export default function EmergencyPrep() {
       settings: Object.fromEntries(req.data.filter(r => !r.is_custom).map(r => [r.req_key, r])),
       custom: req.data.filter(r => r.is_custom),
       attestations: att.data, hazards: haz.data, sectionRows: sec.data, sections, reviews: rev.data,
-      contacts: con.data, exercises: ex.data,
+      contacts: con.data,
+      allExercises: ex.data,
+      exercises: ex.data.filter(e => e.kind !== 'fire_drill'),
+      fireDrills: ex.data.filter(e => e.kind === 'fire_drill'),
+      allSessions: ses.data || [],
       sessions: (ses.data || []).filter(s => (s.topics || []).some(t => t.toLowerCase() === EP_TOPIC.toLowerCase())),
+      settings_ep: { shifts: ['Day', 'Evening', 'Night'], ...(set.data || {}) },
+      pmLog: pm.data || [],
+      events: ev.data,
     })
     setErr(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,12 +203,14 @@ export default function EmergencyPrep() {
   const rows = useMemo(() => {
     if (!d) return []
     const fed = FEDERAL_REQUIREMENTS.map(r => ({ ...r, ...requirementStatus(r, d.settings[r.key], d, today), setting: d.settings[r.key] }))
+    const pack = STATE_PACKS[organization?.compliance_state]
+    const st = (pack?.requirements || []).map(r => ({ ...r, category: 'state', ...requirementStatus(r, d.settings[r.key], d, today), setting: d.settings[r.key] }))
     const own = d.custom.map(c => {
       const r = { key: c.req_key, citation: c.citation, title: c.title, summary: c.summary, category: 'custom', frequency: c.frequency_months, proof: 'attest', custom: c }
       return { ...r, ...requirementStatus(r, c, d, today), setting: c }
     })
-    return [...fed, ...own]
-  }, [d, today])
+    return [...fed, ...st, ...own]
+  }, [d, today, organization?.compliance_state])
 
   const state = ALL_STATES.find(s => s.code === organization?.compliance_state)
 
@@ -165,6 +221,7 @@ export default function EmergencyPrep() {
     { key: 'plan', label: 'Plan', icon: FileText },
     ...(perms.create ? [{ key: 'contacts', label: 'Contacts', icon: Phone }] : []),
     { key: 'exercises', label: 'Drills & Exercises', icon: Siren },
+    { key: 'evacuation', label: 'Evacuation', icon: Users },
     { key: 'training', label: 'Training', icon: GraduationCap },
   ]
 
@@ -193,9 +250,10 @@ export default function EmergencyPrep() {
           {tab === 'overview' && <Overview rows={rows} d={d} state={state} perms={perms} orgId={orgId} profile={profile} today={today} onChanged={load} go={setTab} orgName={organization?.name} />}
           {tab === 'requirements' && <Requirements rows={rows} d={d} perms={perms} orgId={orgId} onChanged={load} today={today} state={state} />}
           {tab === 'hazards' && <Hazards d={d} perms={perms} orgId={orgId} onChanged={load} />}
-          {tab === 'plan' && <Plan d={d} perms={perms} orgId={orgId} onChanged={load} orgName={organization?.name} />}
+          {tab === 'plan' && <Plan d={d} perms={perms} orgId={orgId} onChanged={load} orgName={organization?.name} stateCode={organization?.compliance_state} />}
           {tab === 'contacts' && perms.create && <Contacts d={d} perms={perms} orgId={orgId} onChanged={load} />}
-          {tab === 'exercises' && <Exercises d={d} perms={perms} orgId={orgId} onChanged={load} profile={profile} />}
+          {tab === 'exercises' && <Exercises d={d} perms={perms} orgId={orgId} onChanged={load} profile={profile} stateCode={organization?.compliance_state} />}
+          {tab === 'evacuation' && <Evacuation d={d} perms={perms} orgId={orgId} onChanged={load} orgName={organization?.name} />}
           {tab === 'training' && <Training d={d} rows={rows} hasEducation={hasModule('education')} />}
         </>
       )}
@@ -220,10 +278,17 @@ function Overview({ rows, d, state, perms, orgId, profile, today, onChanged, go,
     <div className="space-y-6">
       <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/40 p-4 text-sm text-sky-900 dark:text-sky-200">
         <p><b>Federal baseline:</b> 42 CFR 483.73 (CMS emergency preparedness rule for nursing homes) applied across independent living, assisted living and skilled nursing.</p>
-        <p className="mt-1"><b>State rules:</b> {state && state.code !== 'OTHER'
-          ? <>{state.label} requirements are being added in the next update. Add any of your own on the Requirements tab now.</>
-          : <>No state picked. Org Admins choose the state in Admin Panel → Org Settings.</>}</p>
+        <p className="mt-1"><b>State rules:</b> {STATE_PACKS[state?.code]
+          ? <>{STATE_PACKS[state.code].label} ({STATE_PACKS[state.code].authority}): {STATE_PACKS[state.code].sources.map((s, i) => <span key={s.url}>{i ? '; ' : ''}<a href={s.url} target="_blank" rel="noreferrer" className="underline">{s.label}</a></span>)}. Turn off anything that doesn't apply to your levels of care.</>
+          : state && state.code !== 'OTHER'
+            ? <>{state.label}'s rules aren't built in yet. Add them on the Requirements tab with "Add our own requirement".</>
+            : <>No state picked. Org Admins choose the state in Admin Panel → Org Settings.</>}</p>
       </div>
+      {d.events.filter(e => e.status === 'active').map(e => (
+        <button key={e.id} onClick={() => go('evacuation')} className="w-full text-left rounded-xl border-2 border-red-400 bg-red-50 dark:bg-red-950/40 p-4 text-red-800 dark:text-red-200">
+          <b>{EVENT_KINDS[e.kind]} in progress:</b> {e.title} (started {new Date(e.started_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}). Open the roster.
+        </button>
+      ))}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         {tile(counts.met, 'Current', 'text-green-600')}
         {tile(counts.due_soon, 'Due within 30 days', 'text-amber-600')}
@@ -264,6 +329,7 @@ function Overview({ rows, d, state, perms, orgId, profile, today, onChanged, go,
               </details>
             )}
           </div>
+          <LifeSafetyCard rows={rows} d={d} />
           <div className={`${card} p-5`}>
             <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Highest-risk hazards</h2>
             {!topHazards.length ? <p className="text-sm text-slate-500">No hazards assessed yet. <button onClick={() => go('hazards')} className="text-brand-600 hover:underline">Start the assessment</button></p> : (
@@ -273,6 +339,28 @@ function Overview({ rows, d, state, perms, orgId, profile, today, onChanged, go,
         </div>
       </div>
       {signing && <ReviewModal d={d} orgId={orgId} profile={profile} onClose={() => setSigning(false)} onSaved={() => { setSigning(false); onChanged() }} orgName={orgName} />}
+    </div>
+  )
+}
+
+// Generator, alarm, sprinkler and emergency-light tests from Maintenance PMs linked to
+// any requirement (42 CFR 483.73(e)(2) and the state's test schedules).
+function LifeSafetyCard({ rows, d }) {
+  const linked = [...new Set(rows.flatMap(r => r.setting?.pm_schedule_ids || []))]
+    .map(id => d.pmLog.find(p => p.id === id)).filter(Boolean)
+  return (
+    <div className={`${card} p-5`}>
+      <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Generator and life-safety tests</h2>
+      {!linked.length ? (
+        <p className="text-sm text-slate-500">No Maintenance PMs linked yet. On the Requirements tab, open the gear on "Generator inspection, testing and maintenance" (and the alarm, sprinkler and emergency light items) and tick the PMs that do those tests.</p>
+      ) : (
+        <ul className="text-sm divide-y divide-slate-100 dark:divide-slate-800">{linked.map(p => (
+          <li key={p.id} className="py-1.5">
+            <div className="flex justify-between gap-2"><span className="text-slate-700 dark:text-slate-200">{p.title}</span><span className="text-slate-500 whitespace-nowrap">{p.completions[0] ? `last ${fmtDay(p.completions[0])}` : 'never done'}</span></div>
+            {p.completions.length > 1 && <p className="text-xs text-slate-400">Earlier: {p.completions.slice(1, 6).map(fmtDay).join(', ')}</p>}
+          </li>
+        ))}</ul>
+      )}
     </div>
   )
 }
@@ -323,7 +411,7 @@ function Requirements({ rows, d, perms, orgId, onChanged, state }) {
   const [editing, setEditing] = useState(null)
   const [adding, setAdding] = useState(false)
   const [filter, setFilter] = useState('all')
-  const groups = [...Object.keys(CATEGORIES), 'custom']
+  const groups = [...Object.keys(CATEGORIES), 'state', 'custom']
   const shown = rows.filter(r => filter === 'all' || (filter === 'open' ? ['overdue', 'missing', 'action', 'due_soon'].includes(r.state) : r.state === filter))
   return (
     <div>
@@ -341,7 +429,7 @@ function Requirements({ rows, d, perms, orgId, onChanged, state }) {
         return (
           <div key={g} className={`${card} mb-4 overflow-hidden`}>
             <h2 className="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 font-semibold text-sm text-slate-700 dark:text-slate-200">
-              {g === 'custom' ? `Our own requirements${state && state.code !== 'OTHER' ? ` (incl. ${state.label})` : ''}` : CATEGORIES[g]}
+              {g === 'custom' ? 'Our own requirements' : g === 'state' ? `${STATE_PACKS[state?.code]?.label} requirements` : CATEGORIES[g]}
             </h2>
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {list.map(r => (
@@ -349,18 +437,19 @@ function Requirements({ rows, d, perms, orgId, onChanged, state }) {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{r.title}</p>
-                      <p className="text-xs text-slate-400 mt-0.5">{r.citation || 'Community requirement'}{r.frequency ? ` · every ${r.frequency} months` : ' · once, kept current'}</p>
+                      <p className="text-xs text-slate-400 mt-0.5">{r.citation || 'Community requirement'}{r.state === 'info' ? ' · when it happens' : r.frequency ? ` · every ${r.frequency === 1 ? 'month' : `${r.frequency} months`}` : ' · once, kept current'}{r.setting?.pm_schedule_ids?.length ? ` · tracked from ${r.setting.pm_schedule_ids.length} Maintenance PM${r.setting.pm_schedule_ids.length > 1 ? 's' : ''}` : ''}</p>
                       <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{r.summary}</p>
                       {r.setting?.note && <p className="text-sm text-slate-500 italic mt-1">Note: {r.setting.note}</p>}
                       <p className="text-xs text-slate-500 mt-1">
                         {r.last ? `Last done ${fmtDay(r.last)}` : ''}{r.due ? ` · due ${fmtDay(r.due)}` : ''}
-                        {r.open ? ` · ${r.open} exercise${r.open > 1 ? 's' : ''} without an after-action review` : ''}
+                        {r.open ? ` · ${r.open} ${r.openWhat || 'exercise'}${r.open > 1 ? 's' : ''} ${r.openWhat ? 'missing time, people or minutes' : 'without an after-action review'}` : ''}
+                        {r.detail ? `${r.last || r.open ? " · " : ""}${r.detail}` : ""}
                         {r.missing?.length ? ` · missing: ${r.missing.map(m => CONTACT_CATEGORIES[m]?.label).join(', ')}` : ''}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge state={r.state} />
-                      {perms.create && r.state !== 'off' && <button onClick={() => setAttest(r)} className="p-1.5 text-slate-400 hover:text-green-600" title="Mark done on a date"><Check size={16} /></button>}
+                      {perms.create && !['off', 'info'].includes(r.state) && <button onClick={() => setAttest(r)} className="p-1.5 text-slate-400 hover:text-green-600" title="Mark done on a date"><Check size={16} /></button>}
                       {perms.edit && <button onClick={() => setEditing(r)} className="p-1.5 text-slate-400 hover:text-brand-600" title="Change for our community"><Settings2 size={16} /></button>}
                     </div>
                   </div>
@@ -371,7 +460,7 @@ function Requirements({ rows, d, perms, orgId, onChanged, state }) {
         )
       })}
       {attest && <AttestModal req={attest} d={d} orgId={orgId} perms={perms} onClose={() => setAttest(null)} onSaved={() => { setAttest(null); onChanged() }} />}
-      {editing && <RequirementModal req={editing} orgId={orgId} perms={perms} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged() }} />}
+      {editing && <RequirementModal req={editing} d={d} orgId={orgId} perms={perms} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged() }} />}
       {adding && <RequirementModal orgId={orgId} perms={perms} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onChanged() }} />}
     </div>
   )
@@ -416,17 +505,18 @@ function AttestModal({ req, d, orgId, perms, onClose, onSaved }) {
   )
 }
 
-function RequirementModal({ req, orgId, perms, onClose, onSaved }) {
+function RequirementModal({ req, d, orgId, perms, onClose, onSaved }) {
   const custom = !req || !!req.custom
   const s = req?.setting
   const [f, setF] = useState({
     title: req?.custom?.title || '', citation: req?.custom?.citation || '', summary: req?.custom?.summary || '',
+    pm: s?.pm_schedule_ids || [],
     enabled: s ? s.enabled : !req?.optional, frequency: s?.frequency_months ?? req?.frequency ?? 12, once: req ? (s?.frequency_months ?? req.frequency) == null : false, note: s?.note || '',
   })
   const [msg, setMsg] = useState(null)
   const save = async () => {
     const row = {
-      organization_id: orgId, enabled: f.enabled, note: f.note || null,
+      organization_id: orgId, enabled: f.enabled, note: f.note || null, pm_schedule_ids: f.pm,
       frequency_months: f.once ? null : Math.max(1, Math.min(60, Number(f.frequency) || 12)),
     }
     let res
@@ -467,6 +557,21 @@ function RequirementModal({ req, orgId, perms, onClose, onSaved }) {
           {!f.once && <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">Due every <input type="number" min={1} max={60} className={`${field} w-20`} value={f.frequency} onChange={e => setF({ ...f, frequency: e.target.value })} /> months</label>}
         </div>
         {!custom && req.frequency && !f.once && Number(f.frequency) > req.frequency && <p className="text-xs text-amber-600">The federal rule requires at least every {req.frequency} months.</p>}
+        {d?.pmLog?.length > 0 && req?.proof !== 'info' && (
+          <div>
+            <label className={label}>Tracked from Maintenance PMs (optional)</label>
+            <p className="text-xs text-slate-500 mb-1">Completing a linked PM work order counts as done (e.g. generator tests, alarm tests, emergency lights).</p>
+            <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg p-2 space-y-1">
+              {d.pmLog.map(p => (
+                <label key={p.id} className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                  <input type="checkbox" checked={f.pm.includes(p.id)} onChange={e => setF({ ...f, pm: e.target.checked ? [...f.pm, p.id] : f.pm.filter(x => x !== p.id) })} />
+                  <span className="truncate">{p.title}</span>
+                  <span className="text-xs text-slate-400 ml-auto whitespace-nowrap">{p.completions?.[0] ? `last ${fmtDay(p.completions[0])}` : 'never done'}{p.is_active ? '' : ' · paused'}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         <div><label className={label}>Our note</label><textarea rows={2} className={input} value={f.note} onChange={e => setF({ ...f, note: e.target.value })} placeholder="How we meet this, where the binder is, who owns it" /></div>
         {msg && <p className="text-sm text-red-600">{msg}</p>}
         <div className="flex justify-between gap-2">
@@ -568,10 +673,12 @@ function Hazards({ d, perms, orgId, onChanged }) {
 }
 
 // ── Plan ──────────────────────────────────────────────────────────────────────
-function Plan({ d, perms, orgId, onChanged, orgName }) {
+function Plan({ d, perms, orgId, onChanged, orgName, stateCode }) {
   const [editing, setEditing] = useState(null)
+  const stateSections = (STATE_PACKS[stateCode]?.sections || []).map(([key, title, cite, prompt]) => ({ key, part: 'state', title, citation: `${STATE_PACKS[stateCode].label} ${cite}`, prompt }))
   const entries = [
     ...PLAN_SECTIONS.map(t => ({ ...t, row: d.sections[t.key] })),
+    ...stateSections.map(t => ({ ...t, row: d.sections[t.key] })),
     ...d.sectionRows.filter(s => !s.section_key).map(s => ({ key: s.id, part: 'custom', title: s.title, citation: s.citation, row: s })),
   ]
   const written = entries.filter(e => e.row?.body?.trim()).length
@@ -756,57 +863,111 @@ function ContactModal({ c, orgId, perms, onClose, onSaved }) {
   )
 }
 
-// ── Exercises ─────────────────────────────────────────────────────────────────
-function Exercises({ d, perms, orgId, onChanged, profile }) {
+// ── Exercises and fire drills ─────────────────────────────────────────────────
+function Exercises({ d, perms, orgId, onChanged, profile, stateCode }) {
   const [editing, setEditing] = useState(null)
+  const [view, setView] = useState('all')
+  const [shiftEdit, setShiftEdit] = useState(false)
   const yearAgo = addMonths(todayIso(), -12)
   const yr = d.exercises.filter(e => e.held_on >= yearAgo)
+  const fires = d.fireDrills.filter(e => e.held_on >= yearAgo)
   const hasMain = yr.some(e => ['full_scale', 'functional', 'actual_event'].includes(e.kind))
+  const fq = fireQuarter(d, todayIso())
+  const hasState = !!STATE_PACKS[stateCode]
+  const list = d.allExercises.filter(e => view === 'all' || (view === 'fire' ? e.kind === 'fire_drill' : e.kind !== 'fire_drill'))
   return (
     <div>
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 mb-4 text-sm text-slate-600 dark:text-slate-300">
-        42 CFR 483.73(d)(2): at least two exercises a year, including unannounced staff drills. One must be a full-scale community exercise (or a facility functional exercise when none is available); an actual emergency that activates the plan counts for that one. Every drill and real event needs an after-action review.
-        <p className="mt-2 font-medium">Last 12 months: {yr.length} logged · {hasMain ? 'full-scale/functional done' : 'full-scale/functional still needed'} · {yr.some(e => e.unannounced) ? 'unannounced drill done' : 'unannounced drill still needed'}</p>
+      <div className="grid md:grid-cols-2 gap-4 mb-4">
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-600 dark:text-slate-300">
+          <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">Emergency exercises, 42 CFR 483.73(d)(2)</p>
+          Two a year, including unannounced staff drills; one full-scale community exercise (or a facility functional exercise when none is available; a real emergency counts). Every drill and real event needs an after-action review. Fire drills are tracked separately.
+          <p className="mt-2 font-medium">Last 12 months: {yr.length} · {hasMain ? 'full-scale/functional done' : 'full-scale/functional still needed'} · {yr.some(e => e.unannounced) ? 'unannounced done' : 'unannounced still needed'}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-600 dark:text-slate-300">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold text-slate-700 dark:text-slate-200 mb-1">Fire drills{hasState ? ` (${STATE_PACKS[stateCode].label})` : ''}</p>
+            {perms.settings && <button onClick={() => setShiftEdit(true)} className="text-xs text-brand-600 hover:underline">Shifts</button>}
+          </div>
+          {hasState ? 'One per shift every quarter, 12 a year, 4 unannounced, one with resident evacuation each year.' : 'Log fire drills here; add your state\'s schedule on the Requirements tab.'}
+          <p className="mt-2 font-medium">This quarter: {fq.shifts.map(s => <span key={s} className={`mr-2 ${fq.curDone.includes(s) ? 'text-green-600' : 'text-amber-600'}`}>{s} {fq.curDone.includes(s) ? '✓' : '–'}</span>)}</p>
+          <p className="font-medium">Last 12 months: {fires.length} drills · {fires.filter(e => e.unannounced).length} unannounced · {d.fireDrills.some(e => e.resident_evacuation && e.held_on >= yearAgo) ? 'resident evacuation done' : 'resident evacuation still needed'}</p>
+        </div>
       </div>
-      {perms.create && <div className="flex justify-end mb-4"><button onClick={() => setEditing({})} className={btnPrimary}><Plus size={14} className="inline -mt-0.5 mr-1" />Log a drill or event</button></div>}
-      {!d.exercises.length ? <p className="text-sm text-slate-500">Nothing logged yet.</p> : (
-        <div className="space-y-3">{d.exercises.map(e => {
-          const aar = e.to_improve?.trim() || e.actions?.trim()
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <select value={view} onChange={e => setView(e.target.value)} className={field}>
+          <option value="all">All drills and events</option><option value="fire">Fire drills</option><option value="ex">Exercises and real events</option>
+        </select>
+        {perms.create && <div className="flex gap-2">
+          <button onClick={() => setEditing({ kind: 'fire_drill', title: 'Fire drill' })} className={btnGhost}><Plus size={14} className="inline -mt-0.5 mr-1" />Log a fire drill</button>
+          <button onClick={() => setEditing({})} className={btnPrimary}><Plus size={14} className="inline -mt-0.5 mr-1" />Log an exercise or event</button>
+        </div>}
+      </div>
+      {!list.length ? <p className="text-sm text-slate-500">Nothing logged yet.</p> : (
+        <div className="space-y-3">{list.map(e => {
+          const fire = e.kind === 'fire_drill'
+          const done = fire ? (e.held_at && e.duration_minutes != null && (e.participant_names?.trim() || e.participants)) : (e.to_improve?.trim() || e.actions?.trim())
           const canEdit = perms.edit || (perms.create && e.entered_by === profile?.id)
           return (
             <div key={e.id} className={`${card} p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-medium text-slate-800 dark:text-slate-100">{e.title}</p>
-                  <p className="text-xs text-slate-500">{fmtDay(e.held_on)} · {EXERCISE_KINDS[e.kind]}{e.unannounced ? ' · unannounced' : ''}{e.community_based ? ' · with the community' : ''}{e.shift ? ` · ${e.shift}` : ''}{e.participants ? ` · ${e.participants} took part` : ''}</p>
+                  <p className="text-xs text-slate-500">{fmtDay(e.held_on)}{e.held_at ? ` ${fmtTime(e.held_at)}` : ''} · {EXERCISE_KINDS[e.kind]}{e.shift ? ` · ${e.shift}` : ''}{e.unannounced ? ' · unannounced' : ''}{e.resident_evacuation ? ' · residents evacuated' : ''}{e.community_based ? (fire ? ' · fire department took part' : ' · with the community') : ''}{e.duration_minutes != null ? ` · ${e.duration_minutes} min` : ''}{e.participants ? ` · ${e.participants} took part` : ''}</p>
                   {e.hazard_id && <p className="text-xs text-slate-400">Hazard: {d.hazards.find(h => h.id === e.hazard_id)?.name}</p>}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge state={aar ? 'met' : 'action'} />
+                  {done ? <Badge state="met" /> : <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full border ${STATE.action.cls}`}>{fire ? 'Record incomplete' : 'Needs review'}</span>}
                   <button onClick={() => printExercise(e, d)} className="p-1.5 text-slate-400 hover:text-brand-600" title="Print report"><Printer size={15} /></button>
                   {canEdit && <button onClick={() => setEditing(e)} className="p-1.5 text-slate-400 hover:text-brand-600" title="Edit"><Pencil size={15} /></button>}
                 </div>
               </div>
-              {aar && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2"><b>To improve:</b> {e.to_improve || '-'} <b className="ml-2">Actions:</b> {e.actions || '-'}</p>}
+              {!fire && (e.to_improve?.trim() || e.actions?.trim()) && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2"><b>To improve:</b> {e.to_improve || '-'} <b className="ml-2">Actions:</b> {e.actions || '-'}</p>}
+              {fire && e.scenario && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{e.scenario}</p>}
             </div>
           )
         })}</div>
       )}
       {editing && <ExerciseModal e={editing} d={d} orgId={orgId} perms={perms} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged() }} />}
+      {shiftEdit && <ShiftsModal d={d} orgId={orgId} onClose={() => setShiftEdit(false)} onSaved={() => { setShiftEdit(false); onChanged() }} />}
     </div>
+  )
+}
+
+const fmtTime = t => { if (!t) return ''; const [hh, mm] = t.split(':').map(Number); return new Date(2000, 0, 1, hh, mm).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }
+
+function ShiftsModal({ d, orgId, onClose, onSaved }) {
+  const [text, setText] = useState(d.settings_ep.shifts.join('\n'))
+  const [msg, setMsg] = useState(null)
+  const save = async () => {
+    const shifts = [...new Set(text.split('\n').map(s => s.trim()).filter(Boolean))]
+    if (!shifts.length) { setMsg('Add at least one shift.'); return }
+    const { error } = await supabase.from('ep_settings').upsert({ organization_id: orgId, shifts, updated_at: new Date().toISOString() }, { onConflict: 'organization_id' })
+    if (error) setMsg(error.message); else onSaved()
+  }
+  return (
+    <Modal title="Shifts for fire drills" onClose={onClose}>
+      <p className="text-sm text-slate-500 mb-3">One per line. Each shift needs a fire drill every quarter.</p>
+      <textarea rows={5} className={input} value={text} onChange={e => setText(e.target.value)} />
+      {msg && <p className="text-sm text-red-600 mt-2">{msg}</p>}
+      <div className="flex justify-end gap-2 mt-4"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} className={btnPrimary}>Save</button></div>
+    </Modal>
   )
 }
 
 function ExerciseModal({ e, d, orgId, perms, onClose, onSaved }) {
   const [f, setF] = useState({
     kind: e.kind || 'mock_drill', title: e.title || '', hazard_id: e.hazard_id || '', held_on: e.held_on || todayIso(),
+    held_at: e.held_at?.slice(0, 5) || '', duration_minutes: e.duration_minutes ?? '', participant_names: e.participant_names || '',
+    resident_evacuation: !!e.resident_evacuation,
     community_based: !!e.community_based, unannounced: !!e.unannounced, shift: e.shift || '', participants: e.participants ?? '',
     scenario: e.scenario || '', went_well: e.went_well || '', to_improve: e.to_improve || '', actions: e.actions || '', plan_updated: !!e.plan_updated,
   })
   const [msg, setMsg] = useState(null)
+  const fire = f.kind === 'fire_drill'
   const set = k => ev => setF({ ...f, [k]: ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value })
   const save = async () => {
     const row = { ...f, hazard_id: f.hazard_id || null, participants: f.participants === '' ? null : Number(f.participants), shift: f.shift || null,
+      held_at: f.held_at || null, duration_minutes: f.duration_minutes === '' ? null : Number(f.duration_minutes), participant_names: f.participant_names.trim() || null,
       scenario: f.scenario || null, went_well: f.went_well || null, to_improve: f.to_improve || null, actions: f.actions || null, title: f.title.trim() }
     const res = e.id ? await supabase.from('ep_exercises').update(row).eq('id', e.id) : await supabase.from('ep_exercises').insert({ ...row, organization_id: orgId })
     if (res.error) setMsg(res.error.message); else onSaved()
@@ -815,27 +976,39 @@ function ExerciseModal({ e, d, orgId, perms, onClose, onSaved }) {
     const { error } = await supabase.from('ep_exercises').delete().eq('id', e.id)
     if (error) setMsg(error.message); else onSaved()
   }
+  const shifts = d.settings_ep.shifts
   return (
-    <Modal title={e.id ? 'Drill or event' : 'Log a drill or event'} onClose={onClose} wide>
+    <Modal title={e.id ? EXERCISE_KINDS[f.kind] : fire ? 'Log a fire drill' : 'Log an exercise or event'} onClose={onClose} wide>
       <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-3">
           <div><label className={label}>Type</label><select className={input} value={f.kind} onChange={set('kind')}>{Object.entries(EXERCISE_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div><label className={label}>Date</label><input type="date" className={input} max={todayIso()} value={f.held_on} onChange={set('held_on')} /></div>
-          <div className="sm:col-span-2"><label className={label}>Title</label><input className={input} value={f.title} onChange={set('title')} placeholder="e.g. Night-shift tornado drill, Manor" /></div>
-          <div><label className={label}>Hazard</label><select className={input} value={f.hazard_id} onChange={set('hazard_id')}><option value="">-</option>{d.hazards.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className={label}>Shift</label><input className={input} value={f.shift} onChange={set('shift')} placeholder="Nights" /></div>
-            <div><label className={label}>Took part</label><input type="number" min={0} className={input} value={f.participants} onChange={set('participants')} /></div>
+            <div><label className={label}>Date</label><input type="date" className={input} max={todayIso()} value={f.held_on} onChange={set('held_on')} /></div>
+            <div><label className={label}>Time</label><input type="time" className={input} value={f.held_at} onChange={set('held_at')} /></div>
           </div>
+          <div className="sm:col-span-2"><label className={label}>Title</label><input className={input} value={f.title} onChange={set('title')} placeholder={fire ? 'e.g. Fire drill, Manor 2nd floor' : 'e.g. Night-shift tornado drill, Manor'} /></div>
+          <div><label className={label}>Shift</label>
+            <select className={input} value={f.shift} onChange={set('shift')}>
+              <option value="">-</option>{shifts.map(s => <option key={s} value={s}>{s}</option>)}
+              {f.shift && !shifts.includes(f.shift) && <option value={f.shift}>{f.shift}</option>}
+            </select>
+          </div>
+          {fire
+            ? <div><label className={label}>Minutes to complete</label><input type="number" min={0} className={input} value={f.duration_minutes} onChange={set('duration_minutes')} /></div>
+            : <div><label className={label}>Hazard</label><select className={input} value={f.hazard_id} onChange={set('hazard_id')}><option value="">-</option>{d.hazards.map(h => <option key={h.id} value={h.id}>{h.name}</option>)}</select></div>}
+          <div><label className={label}>Number who took part</label><input type="number" min={0} className={input} value={f.participants} onChange={set('participants')} /></div>
+          {!fire && <div><label className={label}>Minutes (optional)</label><input type="number" min={0} className={input} value={f.duration_minutes} onChange={set('duration_minutes')} /></div>}
         </div>
+        <div><label className={label}>Staff who took part</label><textarea rows={2} className={input} value={f.participant_names} onChange={set('participant_names')} placeholder="Names, or the attendance sheet reference" /></div>
         <div className="flex flex-wrap gap-5 text-sm text-slate-700 dark:text-slate-200">
           <label className="flex items-center gap-2"><input type="checkbox" checked={f.unannounced} onChange={set('unannounced')} />Unannounced</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={f.community_based} onChange={set('community_based')} />With community partners</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.resident_evacuation} onChange={set('resident_evacuation')} />Residents evacuated (or simulated evacuation)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={f.community_based} onChange={set('community_based')} />{fire ? 'Fire department / emergency service took part' : 'With community partners'}</label>
         </div>
-        <div><label className={label}>Scenario / what happened</label><textarea rows={3} className={input} value={f.scenario} onChange={set('scenario')} /></div>
-        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 pt-1">After-action review</p>
+        <div><label className={label}>{fire ? 'Narrative: what happened and any problems' : 'Scenario / what happened'}</label><textarea rows={3} className={input} value={f.scenario} onChange={set('scenario')} /></div>
+        <p className="text-sm font-semibold text-slate-700 dark:text-slate-200 pt-1">{fire ? 'Follow-up' : 'After-action review'}</p>
         <div><label className={label}>What went well</label><textarea rows={2} className={input} value={f.went_well} onChange={set('went_well')} /></div>
-        <div><label className={label}>What to improve</label><textarea rows={2} className={input} value={f.to_improve} onChange={set('to_improve')} /></div>
+        <div><label className={label}>What to improve{fire ? ' (training needs)' : ''}</label><textarea rows={2} className={input} value={f.to_improve} onChange={set('to_improve')} /></div>
         <div><label className={label}>Actions, who and by when</label><textarea rows={2} className={input} value={f.actions} onChange={set('actions')} /></div>
         <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" checked={f.plan_updated} onChange={set('plan_updated')} />The plan was updated because of this</label>
         {msg && <p className="text-sm text-red-600">{msg}</p>}
@@ -851,11 +1024,13 @@ function ExerciseModal({ e, d, orgId, perms, onClose, onSaved }) {
 function printExercise(e, d) {
   const w = window.open('', '_blank')
   if (!w) return
+  const fire = e.kind === 'fire_drill'
   const row = (k, v) => `<tr><th>${esc(k)}</th><td>${v ? esc(v).replace(/\n/g, '<br>') : ''}</td></tr>`
-  w.document.write(`<!doctype html><html><head><title>${esc(e.title)}</title><style>body{font-family:Arial,sans-serif;margin:32px;font-size:13px}h1{font-size:19px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{width:180px;background:#f2f2f2}</style></head><body>
-<h1>Drill / exercise report: ${esc(e.title)}</h1><table>
-${row('Date', fmtDay(e.held_on))}${row('Type', EXERCISE_KINDS[e.kind])}${row('Hazard', d.hazards.find(h => h.id === e.hazard_id)?.name)}${row('Unannounced', e.unannounced ? 'Yes' : 'No')}${row('With community partners', e.community_based ? 'Yes' : 'No')}${row('Shift', e.shift)}${row('Took part', e.participants != null ? String(e.participants) : '')}
-${row('Scenario', e.scenario)}${row('What went well', e.went_well)}${row('What to improve', e.to_improve)}${row('Actions', e.actions)}${row('Plan updated', e.plan_updated ? 'Yes' : 'No')}${row('Logged by', e.entered_by_name)}</table>
+  w.document.write(`<!doctype html><html><head><title>${esc(e.title)}</title><style>body{font-family:Arial,sans-serif;margin:32px;font-size:13px}h1{font-size:19px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{width:200px;background:#f2f2f2}</style></head><body>
+<h1>${fire ? 'Fire drill record' : 'Drill / exercise report'}: ${esc(e.title)}</h1><table>
+${row('Date', fmtDay(e.held_on))}${row('Time', fmtTime(e.held_at))}${row('Type', EXERCISE_KINDS[e.kind])}${fire ? '' : row('Hazard', d.hazards.find(h => h.id === e.hazard_id)?.name)}${row('Shift', e.shift)}${row('Unannounced', e.unannounced ? 'Yes' : 'No')}${row('Residents evacuated', e.resident_evacuation ? 'Yes' : 'No')}${row(fire ? 'Fire department took part' : 'With community partners', e.community_based ? 'Yes' : 'No')}
+${row('Minutes to complete', e.duration_minutes != null ? String(e.duration_minutes) : '')}${row('Number who took part', e.participants != null ? String(e.participants) : '')}${row('Staff who took part', e.participant_names)}
+${row(fire ? 'Narrative / problems' : 'Scenario', e.scenario)}${row('What went well', e.went_well)}${row('What to improve', e.to_improve)}${row('Actions', e.actions)}${row('Plan updated', e.plan_updated ? 'Yes' : 'No')}${row('Logged by', e.entered_by_name)}</table>
 <p style="margin-top:40px">Reviewed by: ______________________________ Date: ____________</p>
 <script>window.onload=()=>window.print()</script></body></html>`)
   w.document.close()

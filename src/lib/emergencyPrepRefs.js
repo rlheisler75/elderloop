@@ -198,6 +198,7 @@ export const PARTS = {
   plan: 'Emergency plan',
   policies: 'Policies and procedures',
   communication: 'Communication plan',
+  state: 'State requirements',
   custom: 'Our own sections',
 }
 
@@ -220,6 +221,7 @@ export const EXERCISE_KINDS = {
   mock_drill: 'Mock disaster drill',
   tabletop: 'Tabletop exercise or workshop',
   actual_event: 'Actual emergency (plan activated)',
+  fire_drill: 'Fire drill',
 }
 
 export const HAZARD_CATEGORIES = { natural: 'Natural', technological: 'Technological / utility', human: 'Human / security', facility: 'Facility / clinical' }
@@ -241,3 +243,124 @@ export function hazardRisk(h) {
   const sev = (h.human_impact + h.property_impact + h.business_impact + h.preparedness + h.internal_response + h.external_response) / 18
   return Math.round((h.probability / 3) * sev * 100)
 }
+
+// ── State packs ───────────────────────────────────────────────────────────────
+// Added on top of the federal list for the community's state (organizations.compliance_state).
+// Same shape as FEDERAL_REQUIREMENTS, category 'state'. Extra proofs used here:
+//   fire_quarter     a fire drill on every shift (ep_settings.shifts) each calendar quarter
+//   fire_count:<n>   at least n fire drills in the last 12 months
+//   fire_unannounced:<n>  at least n unannounced fire drills in the last 12 months
+//   fire_evac        a fire drill that evacuated residents in the last 12 months
+//   fire_records     every fire drill in the period has time, people and minutes
+//   training:<topic> an Education session with that topic
+//   info             reference only (what to do when it happens), no due date
+// Any requirement can also be proven by linked Maintenance PMs (ep_requirements.pm_schedule_ids).
+//
+// Missouri: 19 CSR 30-85.022 (skilled nursing / intermediate care) and 19 CSR 30-86.022
+// (residential care / assisted living), both "Fire Safety and Emergency Preparedness
+// Standards", effective Oct. 30, 2012, read 2026-12-09 from the LII copies; check the
+// Missouri Secretary of State's Code of State Regulations for later amendments.
+// Independent living isn't licensed by DHSS; the federal list covers it.
+const SNF = '19 CSR 30-85.022', RCF = '19 CSR 30-86.022'
+const both = (a, b) => `${SNF}${a}; ${RCF}${b}`
+export const STATE_PACKS = {
+  MO: {
+    label: 'Missouri',
+    authority: 'Missouri Department of Health and Senior Services (DHSS)',
+    sources: [
+      { label: '19 CSR 30-85.022 (skilled nursing / ICF)', url: 'https://www.law.cornell.edu/regulations/missouri/19-CSR-30-85-022' },
+      { label: '19 CSR 30-86.022 (residential care / assisted living)', url: 'https://www.law.cornell.edu/regulations/missouri/19-CSR-30-86-022' },
+    ],
+    requirements: [
+      { key: 'mo_plan', citation: both('(33)(A)', '(5)(A)'), frequency: 12, proof: 'review',
+        title: 'Written emergency and disaster plan',
+        summary: 'A written plan for potential emergencies or disasters, reviewed each year.' },
+      { key: 'mo_fire_consult', citation: both('(33)(A)', '(5)(A)'), frequency: 12, proof: 'attest',
+        title: 'Yearly review of fire and evacuation plans with the local fire unit',
+        summary: 'Ask the local fire unit each year to review the fire and evacuation plans. If it can\'t, tell the State Fire Marshal in writing and ask for help.' },
+      { key: 'mo_em_copy', citation: both('(33)(A)', '(5)(A)'), frequency: 12, proof: 'attest',
+        title: 'Current plan copy to the local emergency management director',
+        summary: 'Give the local emergency management director an up-to-date copy of the whole plan (send it again after changes).' },
+      { key: 'mo_phased', citation: both('(33)(B)1.', '(5)(B)1.'), frequency: 12, proof: 'section:mo_phased',
+        title: 'Plan: phased response', summary: 'From moving residents within the building, to an area of refuge, up to evacuating the building, consistent with the local fire unit or State Fire Marshal.' },
+      { key: 'mo_floor', citation: both('(33)(B)2.', '(5)(B)2.'), frequency: 12, proof: 'section:mo_floor',
+        title: 'Plan: evacuation instructions and floor plan for each floor', summary: 'Written instructions per floor (including areas of refuge) and a floor plan showing exits, pull stations, extinguishers and areas of refuge.' },
+      { key: 'mo_refuge', citation: both('(33)(B)3.', '(5)(B)3.'), frequency: 12, proof: 'section:mo_refuge',
+        title: 'Plan: from the area of refuge to safety outside', summary: 'How residents are moved from an area of refuge to a point of safety outside if needed.' },
+      { key: 'mo_water', citation: both('(33)(B)4.', '(5)(B)4.'), frequency: 12, proof: 'section:mo_water',
+        title: 'Plan: other water sources on the property', summary: 'Where any other water sources are (cisterns, wells, lagoons, ponds, creeks).' },
+      { key: 'mo_comfort', citation: both('(33)(B)5.', '(5)(B)5.'), frequency: 12, proof: 'section:mo_comfort',
+        title: 'Plan: safety and comfort of evacuated residents', summary: 'How evacuated residents are kept safe and comfortable.' },
+      { key: 'mo_staffing', citation: both('(33)(B)6.', '(5)(B)6.'), frequency: 12, proof: 'section:mo_staffing',
+        title: 'Plan: staffing assignments', summary: 'Who does what during an emergency.' },
+      { key: 'mo_call_fd', citation: both('(33)(B)7.', '(5)(B)7.'), frequency: 12, proof: 'section:mo_call_fd',
+        title: 'Plan: calling the fire department and emergency services', summary: 'Instructions for staff to call the fire department or other emergency services.' },
+      { key: 'mo_housing', citation: both('(33)(B)8.', '(5)(B)8.'), frequency: 12, proof: 'section:mo_housing',
+        title: 'Plan: alternative housing', summary: 'Instructions for staff to call other places that can house residents if needed.' },
+      { key: 'mo_admin', citation: both('(33)(B)9.', '(5)(B)9.'), frequency: 12, proof: 'section:mo_admin',
+        title: 'Plan: administrative staff duties', summary: 'What the administrative staff are responsible for.' },
+      { key: 'mo_accounting', citation: both('(33)(B)10.', '(5)(B)10.'), frequency: 12, proof: 'section:mo_accounting',
+        title: 'Plan: who accounts for every resident', summary: 'A named staff member responsible for knowing where every resident is.' },
+      { key: 'mo_posted', citation: both('(33)(C)', '(5)(C)'), frequency: 12, proof: 'attest',
+        title: 'Plan available at all times; evacuation diagram posted on each floor', summary: 'The plan is always accessible and an evacuation diagram is posted where everyone can see it on each floor. Mark done after checking each floor.' },
+      { key: 'mo_drill_quarter', citation: both('(33)(D)', '(5)(D)'), frequency: 3, proof: 'fire_quarter',
+        title: 'Fire drill on every shift every quarter', summary: 'At least one fire drill every three months on each shift.' },
+      { key: 'mo_drill_count', citation: both('(33)(D)', '(5)(D)'), frequency: 12, proof: 'fire_count:12',
+        title: '12 fire drills a year', summary: 'At least 12 fire drills each year.' },
+      { key: 'mo_drill_unannounced', citation: both('(33)(D)', '(5)(D)'), frequency: 12, proof: 'fire_unannounced:4',
+        title: '4 unannounced fire drills a year', summary: 'At least 4 of the drills unannounced to residents and staff (staff evaluating the drill excepted).' },
+      { key: 'mo_drill_evac', citation: both('(33)(D)', '(5)(D)'), frequency: 12, proof: 'fire_evac',
+        title: 'A drill with resident evacuation every year', summary: 'Skilled nursing: a simulated resident evacuation with the local fire department or emergency service each year. Assisted living / residential care: at least one drill a year that evacuates residents.' },
+      { key: 'mo_drill_records', citation: both('(33)(E)-(F)', '(5)(E)-(F)'), frequency: 12, proof: 'fire_records',
+        title: 'Fire drill records', summary: 'Every drill recorded with time, date, staff taking part, minutes to complete and a narrative of problems. The fire alarm sounds during drills (9 p.m. to 6 a.m. a predetermined message may be used instead).' },
+      { key: 'mo_training', citation: both('(34)(A)-(B)', '(6)(A)-(B)'), frequency: 6, proof: 'training:Fire safety',
+        title: 'Fire safety training every 6 months', summary: 'All employees at orientation, at least every six months, and when drills show a need: fire prevention, confining fire, moving residents to areas of refuge, alarms, calling the fire department, isolating fire, evacuating, and using the evacuation plan. Counted from Education sessions with the topic "Fire safety".' },
+      { key: 'mo_alarm_monthly', citation: both('(10)(E)', '(9)(E)'), frequency: 1, proof: 'attest',
+        title: 'Fire alarm system tested every month', summary: 'Activate the complete fire alarm system at least monthly and keep the record. Link the Maintenance PM to track it automatically.' },
+      { key: 'mo_alarm_annual', citation: both('(10)(C), (F)', '(9)(D), (F)'), frequency: 12, proof: 'attest',
+        title: 'Fire alarm inspected and certified every year', summary: 'Written certification by a qualified service representative at least yearly; keep the test, inspection and certification records.' },
+      { key: 'mo_sprinkler_annual', citation: `${SNF}(11)(A)`, frequency: 12, proof: 'attest',
+        title: 'Sprinkler system inspected and certified every year (skilled nursing)', summary: 'Sprinkler inspection and written certification by a qualified service representative at least yearly.' },
+      { key: 'mo_lights_monthly', citation: `${SNF}(25)`, frequency: 1, proof: 'attest',
+        title: 'Battery emergency lights: 30-second test every 30 days (skilled nursing)', summary: 'Test battery emergency lighting at least 30 seconds every 30 days and document it.' },
+      { key: 'mo_lights_annual', citation: `${SNF}(25)`, frequency: 12, proof: 'attest',
+        title: 'Battery emergency lights: 90-minute test every year (skilled nursing)', summary: 'A full 1.5-hour test of battery emergency lighting each year, documented. (Assisted living batteries must also last 1.5 hours, 19 CSR 30-86.022(12)(C).)' },
+      { key: 'mo_extinguishers', citation: both('(8)(D)', '(3)(D)'), frequency: 1, proof: 'attest',
+        title: 'Fire extinguishers checked every month', summary: 'Monthly documented pressure check of each extinguisher.' },
+      { key: 'mo_smoke_alarms', citation: both('(10)(K)1.', '(9)(B)1.A'), frequency: 1, proof: 'attest', optional: true,
+        title: 'Room smoke alarms tested monthly (where required)', summary: 'Only where battery smoke alarms are required in resident rooms: test monthly, record battery changes, keep records 1 year. Off unless it applies.' },
+      { key: 'mo_fire_report', citation: both('(2)(F)-(G)', '(2)(C), (E)'), frequency: null, proof: 'info',
+        title: 'After any fire: notify DHSS, report in 7 days, check hourly for 24 hours', summary: 'Notify the Department immediately once the emergency is handled, send a complete written fire report within 7 days whatever the size, and check the area hourly for 24 hours with documentation.' },
+      { key: 'mo_out_of_service', citation: both('(10)(H), (11)(E)', '(9)(H), (11)(G)'), frequency: null, proof: 'info',
+        title: 'Alarm or sprinklers out more than 4 hours: notify and fire watch', summary: 'If the fire alarm or sprinkler system is out of service more than 4 hours in 24, notify the Department (and the local fire authority for the alarm) right away and keep an approved fire watch until it is back.' },
+    ],
+    sections: [
+      ['mo_phased', 'Phased response (move within, area of refuge, full evacuation)', '(33)(B)1. / (5)(B)1.', 'Who decides each step, and the triggers for relocating within the building, moving to an area of refuge, and evacuating.'],
+      ['mo_floor', 'Evacuation instructions and floor plans', '(33)(B)2. / (5)(B)2.', 'For each floor: routes, areas of refuge, and where the floor plan showing exits, pull stations and extinguishers is posted.'],
+      ['mo_refuge', 'From the area of refuge to outside', '(33)(B)3. / (5)(B)3.', 'How residents get from each area of refuge to a safe point outside, and the equipment used (evacuation chairs, sleds).'],
+      ['mo_water', 'Other water sources on the property', '(33)(B)4. / (5)(B)4.', 'Cisterns, wells, ponds, creeks or lagoons, and where they are.'],
+      ['mo_comfort', 'Safety and comfort of evacuated residents', '(33)(B)5. / (5)(B)5.', 'Shelter, warmth, water, toileting, medications and supervision at the gathering point.'],
+      ['mo_staffing', 'Staffing assignments', '(33)(B)6. / (5)(B)6.', 'Assignments by role and shift (charge nurse, aides, dietary, maintenance, front desk).'],
+      ['mo_call_fd', 'Calling the fire department and emergency services', '(33)(B)7. / (5)(B)7.', 'Who calls 911 and what to say (address, building, number of residents, mobility).'],
+      ['mo_housing', 'Alternative housing', '(33)(B)8. / (5)(B)8.', 'Facilities, churches, hotels or other sites that can house residents, with phone numbers (also in Contacts).'],
+      ['mo_admin', 'Administrative staff responsibilities', '(33)(B)9. / (5)(B)9.', 'Administrator, DON and department heads: command, notifications to DHSS, families and media.'],
+      ['mo_accounting', 'Accounting for every resident', '(33)(B)10. / (5)(B)10.', 'The position responsible for knowing where every resident is (by shift), and how they do it. ElderLoop\'s Evacuation tab can be the roster.'],
+    ],
+  },
+}
+
+export const PERSON_STATUS = {
+  unaccounted:   { label: 'Not accounted for', tone: 'red' },
+  safe_in_place: { label: 'Safe in place', tone: 'green' },
+  relocated:     { label: 'Moved in building', tone: 'green' },
+  evacuated:     { label: 'Evacuated to', tone: 'green' },
+  hospital:      { label: 'Hospital', tone: 'amber' },
+  with_family:   { label: 'With family', tone: 'green' },
+  missing:       { label: 'MISSING', tone: 'red' },
+  returned:      { label: 'Returned home', tone: 'green' },
+  accounted:     { label: 'Accounted for', tone: 'green' },
+  off_site:      { label: 'Off site', tone: 'slate' },
+}
+export const RESIDENT_STATUSES = ['unaccounted', 'safe_in_place', 'relocated', 'evacuated', 'hospital', 'with_family', 'missing', 'returned']
+export const STAFF_STATUSES = ['unaccounted', 'accounted', 'off_site', 'missing']
+export const EVENT_KINDS = { evacuation: 'Evacuation', shelter_in_place: 'Shelter in place', relocation: 'Relocation within the campus', drill: 'Drill (practice roster)' }
