@@ -56,7 +56,7 @@ export function tierFor({ role, isSuperAdmin, departmentRoles = [] }, moduleKey)
 // (incident close-out, community announcements, family communication, facility
 // surveys, admissions/discharges). Everywhere else the NHA is view + approve.
 // The database mirror is the set of tables left OUT of nha_write_guard.
-export const NHA_WRITABLE_MODULES = ['incidents', 'communication', 'family', 'surveys', 'directory']
+export const NHA_WRITABLE_MODULES = ['incidents', 'communication', 'family', 'surveys', 'directory', 'emergency_prep']
 
 // The matrix cell for a tier in a module: { read, write, delete, approves } scopes.
 // org_admin / super_admin aren't tiers and have full access.

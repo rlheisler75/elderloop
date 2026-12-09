@@ -52,6 +52,7 @@ const CorporatePortal = lazy(() => import('./pages/corporate/CorporatePortal'))
 const Budgets        = lazy(() => import('./pages/budgets/Budgets'))
 const ResidentCharges = lazy(() => import('./pages/billing/ResidentCharges'))
 const Hiring = lazy(() => import('./pages/hiring/Hiring'))
+const EmergencyPrep = lazy(() => import('./pages/emergency/EmergencyPrep'))
 const TrainingHub    = lazy(() => import('./pages/training/TrainingHub'))
 const SocialServicesGuide = lazy(() => import('./pages/training/SocialServicesGuide'))
 const DietaryGuide   = lazy(() => import('./pages/training/DietaryGuide'))
@@ -426,6 +427,8 @@ export default function App() {
           <Route path="resident-charges"
             element={<ProtectedRoute requireModule="resident_billing"><Lazy><ResidentCharges /></Lazy></ProtectedRoute>} />
 
+          <Route path="emergency"
+            element={<ProtectedRoute requireModule="emergency_prep"><Lazy><EmergencyPrep /></Lazy></ProtectedRoute>} />
           <Route path="hiring"
             element={<ProtectedRoute requireModule="hiring"><Lazy><Hiring /></Lazy></ProtectedRoute>} />
           <Route path="central-supply" 

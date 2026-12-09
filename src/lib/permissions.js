@@ -77,6 +77,11 @@ export const PERMISSION_MODULES = [
     view: 'See everyone\'s in-service records and reports', create: 'Add sessions',
     edit: 'Run in-services: sessions, attendance, makeups for everyone', delete: 'Delete sessions',
     settings: 'Yearly requirements' } },
+  // 20261209_emergency_prep.sql: 42 CFR 483.73 plan, hazards, contacts, drills
+  { key: 'emergency_prep', label: 'Emergency Prep', actions: {
+    view: 'Read the plan, hazards and drills', create: 'Log drills and mark items done, see contacts',
+    edit: 'Write the plan, hazards, contacts, requirement list', approve: 'Sign the yearly review',
+    delete: 'Delete drills, hazards, contacts, sections', settings: 'Add our own requirements' } },
   // 20261207_hiring_and_website.sql: job postings and applications from the website
   { key: 'hiring', label: 'Hiring', actions: {
     view: 'See applications and resumes', create: 'Post and close jobs', edit: 'Work applications, interview notes',

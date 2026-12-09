@@ -16,7 +16,7 @@ const respond = (data: object, status = 200) =>
 // PLAN_MODULE_KEYS in api/webhook.js. Essential, Plus, and Professional all get every
 // module; they differ only in resident/staff caps (PLAN_LIMITS below).
 const ALL_MODULES = [
-  'activities','central_supply','chapel','communication','dietary','directory','education',
+  'activities','central_supply','chapel','communication','dietary','directory','education','emergency_prep',
   'family','hiring','housekeeping','incidents','it','marketing','meters','nursing',
   'property_management','scheduling','security','social_services','staff',
   'surveys','timeclock','transportation','work_orders'
