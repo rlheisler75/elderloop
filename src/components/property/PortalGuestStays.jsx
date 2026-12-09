@@ -4,10 +4,15 @@
 // Short-Term Rentals. Portal logins never read str_stays: open nights come from
 // str_portal_busy() (dates only, no names), their own requests from str_portal_my_stays(),
 // and requests and cancels go through str_portal_request() / str_portal_cancel().
+// 20261210_str_guest_stay_feedback.sql: a stay billed to the resident that someone else asked for
+// waits for the resident's OK (str_portal_resident_ok, resident login only); requests ask the
+// reason for the visit, how they heard, a tour, and agreement to the rules (str_portal_info);
+// approved stays show entry instructions from the day before arrival and a Pay online link.
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { parseDay } from '../../lib/dates'
-import { BedDouble, ChevronLeft, ChevronRight, X, CheckCircle2, Users, Clock, AlertTriangle, Plus } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { BedDouble, ChevronLeft, ChevronRight, X, CheckCircle2, Users, Clock, AlertTriangle, Plus, KeyRound, CreditCard, HelpCircle } from 'lucide-react'
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return iso(d) }
@@ -25,6 +30,7 @@ const STATUS = {
   declined:    { label: 'Declined',   cls: 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300' },
   cancelled:   { label: 'Cancelled',  cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' },
 }
+export const HEARD_ABOUT = ['A resident or family member', 'Our staff', 'Our website', 'Facebook or social media', 'A newsletter or flyer', 'A friend', 'Other']
 const inputCls = 'w-full px-4 py-3 text-lg border-2 border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-brand-500'
 
 // A night is taken when a booking covers it: [check_in, check_out)
@@ -83,7 +89,7 @@ function Calendar({ month, setMonth, taken, start, end, onPick, minDay, maxDay }
   )
 }
 
-function RequestFlow({ rental, resident, onClose, onSent }) {
+function RequestFlow({ rental, resident, info, isFamily, onClose, onSent }) {
   const tomorrow = addDays(iso(new Date()), 1)
   const maxDay = addDays(iso(new Date()), 365)
   const [month, setMonth] = useState(() => { const d = parseDay(tomorrow); return new Date(d.getFullYear(), d.getMonth(), 1) })
@@ -94,6 +100,12 @@ function RequestFlow({ rental, resident, onClose, onSent }) {
   const [count, setCount] = useState(1)
   const [phone, setPhone] = useState('')
   const [notes, setNotes] = useState('')
+  const [email, setEmail] = useState('')
+  const [reason, setReason] = useState('')
+  const [heard, setHeard] = useState('')
+  const [tour, setTour] = useState(false)
+  const [tourName, setTourName] = useState('')
+  const [agreed, setAgreed] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
 
@@ -123,10 +135,15 @@ function RequestFlow({ rental, resident, onClose, onSent }) {
     if (tooShort) return setError(`This apartment needs at least ${rental.min_nights} nights.`)
     if (tooLong) return setError(`This apartment can be booked for up to ${rental.max_nights} nights.`)
     if (!names.trim()) return setError('Please enter your guests\' names.')
+    if (!reason.trim()) return setError('Please tell us the reason for the visit.')
+    if (tour && !phone.trim() && !email.trim()) return setError('For a tour, please give the guest\'s phone or email so we can set it up.')
+    if (info.rules_text && !agreed) return setError('Please read and agree to the rules and conduct policy.')
     setSending(true)
     const { error: err } = await supabase.rpc('str_portal_request', {
       p_rental: rental.id, p_resident: resident.id, p_check_in: start, p_check_out: end,
       p_guest_names: names.trim(), p_guest_count: Number(count) || 1, p_guest_phone: phone.trim() || null, p_notes: notes.trim() || null,
+      p_guest_email: email.trim() || null, p_visit_reason: reason.trim(), p_heard_about: heard || null,
+      p_wants_tour: tour, p_tour_contact: tour ? (tourName.trim() || null) : null, p_rules_agreed: agreed,
     })
     setSending(false)
     if (err) { setError(err.message); loadBusy(); return }
@@ -171,9 +188,47 @@ function RequestFlow({ rental, resident, onClose, onSent }) {
             </div>
           </div>
           <div>
+            <label className="block text-lg font-medium text-slate-700 dark:text-slate-200 mb-1.5">Their email</label>
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Optional: we'll send them the entry instructions" className={inputCls} />
+          </div>
+          <div>
+            <label className="block text-lg font-medium text-slate-700 dark:text-slate-200 mb-1.5">Reason for the visit</label>
+            <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Visiting Mom for her birthday" className={inputCls} />
+          </div>
+          <div>
+            <label className="block text-lg font-medium text-slate-700 dark:text-slate-200 mb-1.5">How did you hear about the guest apartment?</label>
+            <select value={heard} onChange={e => setHeard(e.target.value)} className={inputCls}>
+              <option value="">Choose one (optional)</option>
+              {HEARD_ABOUT.map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <label className="flex items-start gap-3 px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 cursor-pointer">
+            <input type="checkbox" checked={tour} onChange={e => setTour(e.target.checked)} className="mt-1 w-6 h-6" />
+            <span className="text-lg text-slate-700 dark:text-slate-200">Would your guests like a tour of our apartments while they're here?</span>
+          </label>
+          {tour && (
+            <div>
+              <label className="block text-lg font-medium text-slate-700 dark:text-slate-200 mb-1.5">Who should we contact about the tour?</label>
+              <input value={tourName} onChange={e => setTourName(e.target.value)} placeholder="Name (we'll use the phone or email above)" className={inputCls} />
+            </div>
+          )}
+          <div>
             <label className="block text-lg font-medium text-slate-700 dark:text-slate-200 mb-1.5">Anything we should know?</label>
             <textarea rows={2} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Optional" className={`${inputCls} resize-none`} />
           </div>
+          {info.rules_text && (
+            <div>
+              <p className="text-lg font-medium text-slate-700 dark:text-slate-200 mb-1.5">Rules and conduct</p>
+              <div className="max-h-48 overflow-y-auto px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-base text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{info.rules_text}</div>
+              <label className="flex items-start gap-3 mt-2 cursor-pointer">
+                <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-1 w-6 h-6" />
+                <span className="text-lg text-slate-700 dark:text-slate-200">My guests and I agree to these rules.</span>
+              </label>
+            </div>
+          )}
+          {isFamily && rental.nightly_rate != null && (
+            <p className="flex gap-2 px-4 py-3 rounded-xl text-base bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200"><HelpCircle size={18} className="mt-0.5 flex-shrink-0" />If this goes on {resident.first_name || 'the resident'}'s bill, we'll ask {resident.first_name || 'them'} to OK it first.</p>
+          )}
           {error && <div className="flex gap-2 px-4 py-3 rounded-xl text-base bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300"><AlertTriangle size={18} className="mt-0.5 flex-shrink-0" />{error}</div>}
           <p className="text-base text-slate-500 dark:text-slate-400">The office will look at your request and let you know. Nothing is booked until it's approved.</p>
           <button onClick={send} disabled={sending} className="w-full py-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xl font-semibold disabled:opacity-50">
@@ -186,7 +241,10 @@ function RequestFlow({ rental, resident, onClose, onSent }) {
 }
 
 export default function PortalGuestStays({ resident }) {
+  const { profile } = useAuth()
   const [rentals, setRentals] = useState(null)
+  const [info, setInfo] = useState({ rules_text: null, payment_url: null })
+  const [answering, setAnswering] = useState(null)
   const [stays, setStays] = useState([])
   const [requesting, setRequesting] = useState(null)
   const [cancelling, setCancelling] = useState(null)
@@ -194,11 +252,12 @@ export default function PortalGuestStays({ resident }) {
 
   const load = useCallback(async () => {
     if (!resident?.id) return
-    const [r, s] = await Promise.all([
+    const [r, s, i] = await Promise.all([
       supabase.rpc('str_portal_rentals'),
       supabase.rpc('str_portal_my_stays', { p_resident: resident.id }),
+      supabase.rpc('str_portal_info'),
     ])
-    setRentals(r.data || []); setStays(s.data || [])
+    setRentals(r.data || []); setStays(s.data || []); setInfo(i.data?.[0] || { rules_text: null, payment_url: null })
   }, [resident?.id])
   useEffect(() => { load() }, [load])
 
@@ -206,6 +265,14 @@ export default function PortalGuestStays({ resident }) {
     const { error } = await supabase.rpc('str_portal_cancel', { p_id: stay.id, p_reason: null })
     setCancelling(null)
     setMsg(error ? error.message : 'Your request was cancelled.')
+    load()
+  }
+
+  async function answer(stay, ok) {
+    setAnswering(stay.id)
+    const { error } = await supabase.rpc('str_portal_resident_ok', { p_id: stay.id, p_ok: ok, p_note: null })
+    setAnswering(null)
+    setMsg(error ? error.message : ok ? 'Thank you. The office will look at the request now.' : 'Thank you. The office will be in touch about paying another way.')
     load()
   }
 
@@ -232,6 +299,28 @@ export default function PortalGuestStays({ resident }) {
                 <p className="text-lg text-slate-700 dark:text-slate-200">Arrive {fmtLong(s.check_in)}{s.check_in_time ? ` after ${fmtTime(s.check_in_time)}` : ''}</p>
                 <p className="text-lg text-slate-700 dark:text-slate-200">Leave {fmtLong(s.check_out)}{s.check_out_time ? ` by ${fmtTime(s.check_out_time)}` : ''}</p>
                 <p className="text-base text-slate-500 dark:text-slate-400 mt-1">{s.guest_names}{s.guest_count ? ` (${s.guest_count})` : ''}{s.total != null ? ` · ${s.nights} night${s.nights === 1 ? '' : 's'}, ${money(s.total)}` : ''}</p>
+                {s.resident_ok === 'pending' && s.status === 'requested' && (s.can_answer ? (
+                  <div className="mt-3 px-4 py-4 rounded-xl border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800">
+                    <p className="text-lg font-semibold text-amber-900 dark:text-amber-200">{s.requested_by_name ? `${s.requested_by_name.replace(/ \((Family|Resident)\)$/, '')} asked for this stay.` : 'Someone asked for this stay.'} May we put it on your bill{s.total != null ? ` (${money(s.total)})` : ''}?</p>
+                    <div className="flex flex-wrap gap-3 mt-3">
+                      <button disabled={answering === s.id} onClick={() => answer(s, true)} className="px-6 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white text-lg font-semibold">Yes, that's fine</button>
+                      <button disabled={answering === s.id} onClick={() => answer(s, false)} className="px-6 py-3 rounded-xl border-2 border-slate-300 dark:border-slate-600 text-lg font-semibold text-slate-700 dark:text-slate-200">No</button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-base text-amber-700 dark:text-amber-400">Waiting for {resident.first_name || 'the resident'} to OK putting it on their bill.</p>
+                ))}
+                {s.resident_ok === 'declined' && ['requested'].includes(s.status) && <p className="mt-2 text-base text-slate-600 dark:text-slate-300">{s.can_answer ? 'You said no to the charge.' : `${resident.first_name || 'The resident'} said no to putting it on their bill.`} The office will be in touch about paying another way.</p>}
+                {s.arrival && (
+                  <div className="mt-3 px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200">
+                    <p className="flex items-center gap-2 text-lg font-semibold mb-1"><KeyRound size={18} />Entry instructions</p>
+                    <p className="text-base whitespace-pre-wrap">{s.arrival}</p>
+                  </div>
+                )}
+                {s.billing === 'outside' && !s.paid && info.payment_url && ['confirmed', 'checked_in'].includes(s.status) && (
+                  <a href={info.payment_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-green-600 hover:bg-green-700 text-white text-lg font-semibold"><CreditCard size={20} />Pay online</a>
+                )}
+                {s.status === 'confirmed' && !s.arrival && <p className="text-base text-slate-500 dark:text-slate-400 mt-2">Entry instructions will show here and be emailed the day before arrival.</p>}
                 {s.status === 'requested' && (cancelling === s.id ? (
                   <div className="flex flex-wrap items-center gap-3 mt-3">
                     <span className="text-base text-slate-700 dark:text-slate-200">Cancel this request?</span>
@@ -295,7 +384,7 @@ export default function PortalGuestStays({ resident }) {
         </section>
       )}
 
-      {requesting && <RequestFlow rental={requesting} resident={resident} onClose={() => setRequesting(null)}
+      {requesting && <RequestFlow rental={requesting} resident={resident} info={info} isFamily={profile?.role === 'family'} onClose={() => setRequesting(null)}
         onSent={() => { setRequesting(null); setMsg('Your request was sent. The office will let you know.'); load() }} />}
     </div>
   )

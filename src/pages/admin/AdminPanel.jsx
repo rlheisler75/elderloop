@@ -847,6 +847,43 @@ function ApprovalThresholds({ org, onSaved }) {
   )
 }
 
+// ── Online payment page (organizations.online_payment_url, 20261210_str_guest_stay_feedback.sql) ──
+// The community's own payment site. ElderLoop never takes payments: it shows a "Pay online" link
+// (guest stays paid to the office: portal Guest Stays and the approval / entry-instructions emails).
+function OnlinePaymentUrl({ org, onSaved }) {
+  const [url, setUrl] = useState(org.online_payment_url || '')
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState(null)
+  useEffect(() => { setUrl(org.online_payment_url || '') }, [org.id, org.online_payment_url])
+  const dirty = url.trim() !== (org.online_payment_url || '')
+  const save = async () => {
+    const v = url.trim()
+    if (v && !/^https://S+$/i.test(v)) { setMsg({ type: 'error', text: 'Enter the full address, starting with https://' }); return }
+    setSaving(true); setMsg(null)
+    const { error } = await supabase.from('organizations').update({ online_payment_url: v || null }).eq('id', org.id)
+    setSaving(false)
+    if (error) { setMsg({ type: 'error', text: error.message }); return }
+    setMsg({ type: 'success', text: 'Saved' }); onSaved?.()
+  }
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm p-6">
+      <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100">Online Payment Page</h3>
+      <p className="text-sm text-slate-500 mt-1 mb-4">Your community's own payment website. ElderLoop shows a "Pay online" button that opens it (for now on guest stays paid to the office). ElderLoop never handles the payment.</p>
+      <label htmlFor="pay-url" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Payment page address</label>
+      <input id="pay-url" type="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://"
+        className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+      <div className="flex items-center gap-3 mt-4">
+        <button onClick={save} disabled={saving || !dirty}
+          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors">
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+        {org.online_payment_url && <a href={org.online_payment_url} target="_blank" rel="noreferrer" className="text-sm text-brand-600 hover:underline">Open it</a>}
+        {msg && <span className={`text-sm ${msg.type === 'error' ? 'text-red-600' : 'text-green-600'}`}>{msg.text}</span>}
+      </div>
+    </div>
+  )
+}
+
 // ── Idle sign-out (organizations.session_timeout_*) ─────────────
 // Robert, 2026-12-03: "make the time out for elderloop selectable for the facility in
 // the settings, maybe HIPAA = 30 min, non-HIPAA departments 8 hours". Staff in a ticked
@@ -1229,6 +1266,7 @@ export default function AdminPanel() {
           </div>
 
           <ApprovalThresholds org={selectedOrg} onSaved={fetchAll} />
+          <OnlinePaymentUrl org={selectedOrg} onSaved={fetchAll} />
           <IdleSignOut org={selectedOrg} onSaved={fetchAll} />
 
           {/* Modules */}

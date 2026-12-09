@@ -8,6 +8,11 @@
 // confirmed stay books a turnover clean in Housekeeping for its check-out day and moves or
 // cancels it with the stay, a stay billed to the resident becomes a Resident Charges row once
 // it's checked out, and decisions bell + email whoever asked.
+// 20261210_str_guest_stay_feedback.sql (Brian's answers): a stay billed to a resident who didn't
+// ask for it themselves waits for the resident's OK (portal, or staff record it after asking);
+// requests carry reason for visit / how they heard / tour (a Marketing lead) / rules agreed;
+// rentals hold entry instructions (door codes) emailed the day before arrival; the community's
+// rules and conduct text lives in str_settings.rules_text.
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -15,7 +20,9 @@ import { parseDay } from '../../lib/dates'
 import {
   Plus, X, ChevronLeft, ChevronRight, CalendarDays, Inbox, List, Settings, BedDouble, Check, Ban,
   LogIn, LogOut, Undo2, Edit2, SprayCan, Receipt, Users, Phone, AlertTriangle, CheckCircle2, Search, Lock,
+  KeyRound, Mail, ScrollText, UserCheck,
 } from 'lucide-react'
+import { HEARD_ABOUT } from '../../components/property/PortalGuestStays'
 import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Dates (calendar days as 'YYYY-MM-DD', never through toISOString) ───────────────────
@@ -46,6 +53,8 @@ const BILLING = {
   none:     'No charge',
 }
 const SOURCE = { staff: 'Staff', resident: 'Resident portal', family: 'Family portal' }
+const needsOk = s => s.kind === 'stay' && s.billing === 'resident' && s.resident_id && s.resident_ok !== 'approved'
+const OK_LABEL = { pending: 'Waiting for the resident\'s OK', approved: 'Resident OK\'d the charge', declined: 'Resident said no to the charge' }
 
 const inputCls = 'w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100'
 const card = 'bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm'
@@ -116,6 +125,13 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
       nightly_rate: stay?.nightly_rate ?? first?.nightly_rate ?? '',
       staff_notes: stay?.staff_notes || '',
       block_reason: stay?.block_reason || '',
+      guest_email: stay?.guest_email || '',
+      visit_reason: stay?.visit_reason || '',
+      heard_about: stay?.heard_about || '',
+      wants_tour: !!stay?.wants_tour,
+      tour_contact_name: stay?.tour_contact_name || '',
+      arrival_note: stay?.arrival_note || '',
+      resident_agreed: stay?.resident_ok === 'approved',
     }
   })
   const [resSearch, setResSearch] = useState('')
@@ -145,6 +161,8 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
       if (!f.guest_names.trim()) return setError('Enter the guests\' names.')
       if (f.billing === 'resident' && !f.resident_id) return setError('Pick the resident to bill, or choose another way to pay.')
       if (rental && Number(f.guest_count) > rental.sleeps) return setError(`${rental.name} sleeps up to ${rental.sleeps}.`)
+      if (f.guest_email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.guest_email.trim())) return setError('Check the guest\'s email address.')
+      if (f.wants_tour && !f.guest_phone.trim() && !f.guest_email.trim()) return setError('For a tour, add the guest\'s phone or email.')
     } else if (!f.block_reason.trim()) return setError('Say why these days are blocked (for example "Painting").')
     setSaving(true)
     const row = isBlock
@@ -155,10 +173,16 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
           resident_id: f.resident_id || null, billing: f.billing,
           nightly_rate: f.billing === 'none' || f.nightly_rate === '' ? null : Number(f.nightly_rate),
           staff_notes: f.staff_notes.trim() || null,
+          guest_email: f.guest_email.trim().toLowerCase() || null, visit_reason: f.visit_reason.trim() || null,
+          heard_about: f.heard_about || null, wants_tour: f.wants_tour, tour_contact_name: f.wants_tour ? (f.tour_contact_name.trim() || null) : null,
+          arrival_note: f.arrival_note.trim() || null,
         }
+    const askOk = !isBlock && f.billing === 'resident' && f.resident_id
+    if (askOk && (f.resident_agreed || !editing)) row.resident_ok = f.resident_agreed ? 'approved' : 'pending'
     const { error: err } = editing
       ? await supabase.from('str_stays').update(row).eq('id', stay.id)
-      : await supabase.from('str_stays').insert({ ...row, organization_id: orgId, kind, status: 'confirmed', source: 'staff' })
+      // without the resident's OK, a stay on their bill waits as a request
+      : await supabase.from('str_stays').insert({ ...row, organization_id: orgId, kind, status: askOk && !f.resident_agreed ? 'requested' : 'confirmed', source: 'staff' })
     setSaving(false)
     if (err) return setError(friendly(err))
     onSaved()
@@ -244,12 +268,44 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
           <Field label="Rate per night" hint={f.billing !== 'none' && nights > 0 && f.nightly_rate !== '' ? `${nights} night${nights === 1 ? '' : 's'} × ${money(f.nightly_rate)} = ${money(nights * Number(f.nightly_rate))}` : `${nights} night${nights === 1 ? '' : 's'}`}>
             <input type="number" min="0" step="0.01" value={f.billing === 'none' ? '' : f.nightly_rate} disabled={locked || f.billing === 'none'} onChange={e => set('nightly_rate', e.target.value)} placeholder={f.billing === 'none' ? 'No charge' : 'Not set'} className={inputCls} />
           </Field>
+          {f.billing === 'resident' && f.resident_id && (!editing || stay?.resident_ok !== 'approved' || stay?.resident_id !== f.resident_id) && (
+            <label className="sm:col-span-2 flex items-start gap-2 px-3 py-2 rounded-xl text-sm bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">
+              <input type="checkbox" className="mt-0.5" checked={f.resident_agreed} onChange={e => set('resident_agreed', e.target.checked)} />
+              <span><b>{chosenRes ? `${chosenRes.first_name} ${chosenRes.last_name}` : 'The resident'} agreed</b> to put this stay on their bill (I asked them in person or by phone).
+                {!f.resident_agreed && <span className="block text-xs mt-0.5">Without it, the stay is saved as a request and {chosenRes?.first_name || 'they'} {chosenRes ? 'is' : 'are'} asked in their portal (if they have a login).</span>}</span>
+            </label>
+          )}
+          <Field label="Guest email" hint="Gets the entry instructions the day before arrival.">
+            <input type="email" value={f.guest_email} onChange={e => set('guest_email', e.target.value)} placeholder="Optional" className={inputCls} />
+          </Field>
+          <Field label="Reason for the visit">
+            <input value={f.visit_reason} onChange={e => set('visit_reason', e.target.value)} placeholder="Birthday visit" className={inputCls} />
+          </Field>
+          <Field label="How they heard about it">
+            <select value={f.heard_about} onChange={e => set('heard_about', e.target.value)} className={inputCls}>
+              <option value="">-</option>
+              {[...HEARD_ABOUT, ...(f.heard_about && !HEARD_ABOUT.includes(f.heard_about) ? [f.heard_about] : [])].map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </Field>
+          <Field label="Tour">
+            <label className="flex items-center gap-2 py-2 text-sm text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={f.wants_tour} disabled={!!stay?.tour_lead_id} onChange={e => set('wants_tour', e.target.checked)} />Wants a tour of our apartments{stay?.tour_lead_id ? ' (lead made)' : ''}
+            </label>
+          </Field>
+          {f.wants_tour && !stay?.tour_lead_id && (
+            <Field label="Tour contact" span hint="Creates a Marketing lead with the guest phone or email.">
+              <input value={f.tour_contact_name} onChange={e => set('tour_contact_name', e.target.value)} placeholder="Name (blank = the first guest)" className={inputCls} />
+            </Field>
+          )}
+          <Field label="Entry note for this stay" span hint="Added to the rental's entry instructions for this stay only (for example a one-time code).">
+            <textarea rows={2} value={f.arrival_note} onChange={e => set('arrival_note', e.target.value)} className={`${inputCls} resize-none`} />
+          </Field>
         </>}
         <Field label="Office notes" span hint="Staff only. Never shown to residents or family.">
           <textarea rows={2} value={f.staff_notes} onChange={e => set('staff_notes', e.target.value)} className={`${inputCls} resize-none`} />
         </Field>
       </div>
-      {!editing && !isBlock && <p className="text-xs text-slate-400 mt-4">A stay entered here is confirmed right away, and Housekeeping gets a turnover clean for the check-out day.</p>}
+      {!editing && !isBlock && <p className="text-xs text-slate-400 mt-4">A stay entered here is confirmed right away (unless it waits for the resident's OK), and Housekeeping gets a turnover clean for the check-out day.</p>}
       <div className="flex justify-end gap-3 mt-6">
         <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl">Cancel</button>
         <button onClick={save} disabled={saving} className={btnPrimary}>{saving ? 'Saving…' : editing ? 'Save' : isBlock ? 'Block Dates' : 'Book Stay'}</button>
@@ -260,7 +316,8 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
 
 // ── Stay detail + actions ──────────────────────────────────────────────────────────
 function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
-  const [mode, setMode] = useState(null)           // 'decline' | 'cancel' | 'paid'
+  const [mode, setMode] = useState(null)           // 'decline' | 'cancel' | 'paid' | 'res_no'
+  const [sent, setSent] = useState('')
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -273,6 +330,13 @@ function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
     setBusy(false)
     if (err) return setError(friendly(err))
     onChanged()
+  }
+  async function sendArrival() {
+    setBusy(true); setError(''); setSent('')
+    const { data, error: err } = await supabase.rpc('str_send_arrival_now', { p_stay: stay.id })
+    setBusy(false)
+    if (err) return setError(friendly(err))
+    setSent(`Entry instructions emailed (${data} ${data === 1 ? 'person' : 'people'}).`)
   }
   async function remove() {
     if (!confirm('Delete this entry for good? Cancelling keeps a record instead.')) return
@@ -307,6 +371,17 @@ function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
           <Row k="Resident">{stay.resident_name}</Row>
           <Row k="Asked by">{stay.requested_by_name ? `${stay.requested_by_name} · ${SOURCE[stay.source]}` : SOURCE[stay.source]}</Row>
           <Row k="Their note">{stay.request_notes}</Row>
+          <Row k="Guest email">{stay.guest_email}</Row>
+          <Row k="Reason for visit">{stay.visit_reason}</Row>
+          <Row k="Heard about it">{stay.heard_about}</Row>
+          <Row k="Tour">{stay.wants_tour ? <span className="inline-flex items-center gap-1">Wants a tour{stay.tour_contact_name ? ` (${stay.tour_contact_name})` : ''}{stay.tour_lead_id ? <> · <a href="/app/marketing" className="text-brand-600 hover:underline">lead in Marketing</a></> : ''}</span> : null}</Row>
+          <Row k="Rules">{stay.rules_agreed_at ? `Agreed ${fmtDay(stay.rules_agreed_at.slice(0, 10))}` : null}</Row>
+          {stay.billing === 'resident' && stay.resident_id && <Row k="Resident's OK">
+            <span className={stay.resident_ok === 'approved' ? 'text-green-700 dark:text-green-400' : stay.resident_ok === 'declined' ? 'text-red-600' : 'text-amber-600'}>
+              {OK_LABEL[stay.resident_ok] || ''}{stay.resident_ok_by_name && stay.resident_ok_at ? ` · ${stay.resident_ok_method === 'staff' ? `recorded by ${stay.resident_ok_by_name}` : stay.resident_ok_method === 'before' ? 'before this was asked' : 'in their portal'}, ${fmtDay(stay.resident_ok_at.slice(0, 10))}` : ''}{stay.resident_ok_note ? ` · ${stay.resident_ok_note}` : ''}
+            </span>
+          </Row>}
+          <Row k="Entry note">{stay.arrival_note}</Row>
           <Row k="Payment">{BILLING[stay.billing]}</Row>
           {stay.billing !== 'none' && <Row k="Cost">{stay.nightly_rate != null ? `${stay.nights} × ${money(stay.nightly_rate)} = ${money(stay.total)}` : <span className="text-amber-600">No rate set</span>}</Row>}
           {stay.billing === 'resident' && stay.status === 'checked_out' && (
@@ -325,7 +400,7 @@ function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
       {mode && (
         <div className="mt-4">
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-            {mode === 'decline' ? 'Reason (they will see this)' : mode === 'cancel' ? 'Reason' : 'Note (check number, how paid)'}
+            {mode === 'decline' ? 'Reason (they will see this)' : mode === 'cancel' ? 'Reason' : mode === 'res_no' ? 'Note (what the resident said)' : 'Note (check number, how paid)'}
           </label>
           <textarea rows={2} autoFocus value={text} onChange={e => setText(e.target.value)} className={`${inputCls} resize-none`} />
           <div className="flex justify-end gap-2 mt-2">
@@ -333,14 +408,19 @@ function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
             {mode === 'decline' && <button disabled={busy} onClick={() => update({ status: 'declined', decline_reason: text.trim() || null })} className={`${btn} bg-red-600 hover:bg-red-700 text-white`}>Decline Request</button>}
             {mode === 'cancel' && <button disabled={busy} onClick={() => update({ status: 'cancelled', cancel_reason: text.trim() || null })} className={`${btn} bg-red-600 hover:bg-red-700 text-white`}>{isBlock ? 'Remove Block' : 'Cancel Stay'}</button>}
             {mode === 'paid' && <button disabled={busy} onClick={() => update({ paid_at: new Date().toISOString(), paid_note: text.trim() || null })} className={btnPrimary}>Mark Paid</button>}
+            {mode === 'res_no' && <button disabled={busy} onClick={() => update({ resident_ok: 'declined', resident_ok_note: text.trim() || null })} className={`${btn} bg-red-600 hover:bg-red-700 text-white`}>Record No</button>}
           </div>
         </div>
       )}
 
       {!mode && (
         <div className="flex flex-wrap gap-2 mt-5">
+          {stay.status === 'requested' && needsOk(stay) && <>
+            <button disabled={busy} onClick={() => update({ resident_ok: 'approved' })} className={`${btn} bg-amber-500 hover:bg-amber-600 text-white`} title="After asking the resident in person or by phone"><UserCheck size={15} />Resident said OK</button>
+            {stay.resident_ok !== 'declined' && <button disabled={busy} onClick={() => setMode('res_no')} className={btnGhost}>Resident said no</button>}
+          </>}
           {stay.status === 'requested' && <>
-            <button disabled={busy} onClick={() => update({ status: 'confirmed' })} className={`${btn} bg-green-600 hover:bg-green-700 text-white`}><Check size={15} />Approve</button>
+            <button disabled={busy || needsOk(stay)} title={needsOk(stay) ? 'Needs the resident\'s OK first, or change Payment' : undefined} onClick={() => update({ status: 'confirmed' })} className={`${btn} bg-green-600 hover:bg-green-700 text-white`}><Check size={15} />Approve</button>
             <button disabled={busy} onClick={() => setMode('decline')} className={`${btn} border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40`}><Ban size={15} />Decline</button>
           </>}
           {stay.status === 'confirmed' && !isBlock && <button disabled={busy} onClick={() => update({ status: 'checked_in' })} className={btnPrimary}><LogIn size={15} />Check In</button>}
@@ -352,11 +432,15 @@ function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
           {stay.billing === 'outside' && !isBlock && LIVE.includes(stay.status) && (stay.paid_at
             ? <button disabled={busy} onClick={() => update({ paid_at: null, paid_note: null })} className={btnGhost}><Undo2 size={15} />Not Paid</button>
             : <button disabled={busy} onClick={() => setMode('paid')} className={btnGhost}><CheckCircle2 size={15} />Mark Paid</button>)}
+          {['confirmed', 'checked_in'].includes(stay.status) && !isBlock && (rental?.arrival_instructions || stay.arrival_note) && (stay.requested_by || stay.guest_email) &&
+            <button disabled={busy} onClick={sendArrival} className={btnGhost} title="Otherwise they go out automatically the day before arrival"><Mail size={15} />Email entry instructions now</button>}
           {['requested', 'confirmed', 'checked_in'].includes(stay.status) && !stay.billed_at && <button onClick={onEdit} className={btnGhost}><Edit2 size={15} />Edit</button>}
           {['requested', 'confirmed'].includes(stay.status) && <button onClick={() => setMode('cancel')} className={`${btnGhost} sm:ml-auto`}>{isBlock ? 'Remove Block' : 'Cancel Stay'}</button>}
           {canDelete && ['declined', 'cancelled'].includes(stay.status) && <button disabled={busy} onClick={remove} className={`${btnGhost} sm:ml-auto text-red-600`}>Delete</button>}
         </div>
       )}
+      {sent && <p className="text-sm text-green-600 mt-3">{sent}</p>}
+      {stay.status === 'requested' && needsOk(stay) && <p className="text-xs text-amber-600 mt-3">{stay.resident_ok === 'declined' ? 'The resident said no to putting this on their bill. Change Payment (Edit) to paid to the office or no charge, or decline.' : 'This goes on the resident\'s bill, so they OK it first: in their portal, or ask them and press Resident said OK. Or change Payment (Edit).'}</p>}
       {stay.status === 'confirmed' && !isBlock && stay.check_out <= today && (
         <p className="text-xs text-amber-600 mt-3">The check-out day has come. Check the guests in and out so the stay is finished{stay.billing === 'resident' ? ' and billed' : ''}.</p>
       )}
@@ -454,7 +538,7 @@ function RentalForm({ rental, units, orgId, onClose, onSaved }) {
     name: rental?.name || '', unit_id: rental?.unit_id || '', sleeps: rental?.sleeps || 2,
     nightly_rate: rental?.nightly_rate ?? '', min_nights: rental?.min_nights || 1, max_nights: rental?.max_nights ?? '',
     check_in_time: (rental?.check_in_time || '15:00').slice(0, 5), check_out_time: (rental?.check_out_time || '11:00').slice(0, 5),
-    description: rental?.description || '', house_rules: rental?.house_rules || '',
+    description: rental?.description || '', house_rules: rental?.house_rules || '', arrival_instructions: rental?.arrival_instructions || '',
     default_billing: rental?.default_billing || 'resident', portal_requests: rental?.portal_requests ?? true, is_active: rental?.is_active ?? true,
   })
   const [saving, setSaving] = useState(false)
@@ -471,7 +555,7 @@ function RentalForm({ rental, units, orgId, onClose, onSaved }) {
       nightly_rate: f.nightly_rate === '' ? null : Number(f.nightly_rate),
       min_nights: Number(f.min_nights) || 1, max_nights: f.max_nights === '' ? null : Number(f.max_nights),
       check_in_time: f.check_in_time, check_out_time: f.check_out_time,
-      description: f.description.trim() || null, house_rules: f.house_rules.trim() || null,
+      description: f.description.trim() || null, house_rules: f.house_rules.trim() || null, arrival_instructions: f.arrival_instructions.trim() || null,
       default_billing: f.default_billing, portal_requests: f.portal_requests, is_active: f.is_active, updated_at: new Date().toISOString(),
     }
     const { error: err } = rental?.id
@@ -509,6 +593,9 @@ function RentalForm({ rental, units, orgId, onClose, onSaved }) {
         </Field>
         <Field label="House rules" span hint="Shown to residents and family.">
           <textarea rows={2} value={f.house_rules} onChange={e => set('house_rules', e.target.value)} className={`${inputCls} resize-none`} />
+        </Field>
+        <Field label="Entry instructions (private)" span hint="Building and apartment door codes, parking, where the key is. Emailed the day before arrival and shown in the portal from then until check-out. Never shown before a stay is approved.">
+          <textarea rows={3} value={f.arrival_instructions} onChange={e => set('arrival_instructions', e.target.value)} placeholder={'Front door code: ____\nApartment door code: ____'} className={`${inputCls} resize-none`} />
         </Field>
         <label className="sm:col-span-2 flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
           <input type="checkbox" className="mt-0.5" checked={f.portal_requests} onChange={e => set('portal_requests', e.target.checked)} />
@@ -567,6 +654,35 @@ function NoticeSettings({ orgId, staff }) {
         </div>
       )}
       {msg && <p className={`text-xs mt-2 ${msg.startsWith('Couldn') ? 'text-red-600' : 'text-green-600'}`}>{msg}</p>}
+    </div>
+  )
+}
+
+function RulesSettings({ orgId }) {
+  const { profile } = useAuth()
+  const [text, setText] = useState(null)
+  const [saved, setSaved] = useState('')
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    supabase.from('str_settings').select('rules_text').eq('organization_id', orgId).maybeSingle()
+      .then(({ data }) => { setText(data?.rules_text || ''); setSaved(data?.rules_text || '') })
+  }, [orgId])
+  async function save() {
+    setMsg('')
+    const { error } = await supabase.from('str_settings').upsert({ organization_id: orgId, rules_text: text.trim() || null, updated_by: profile.id, updated_at: new Date().toISOString() })
+    if (error) return setMsg(`Couldn't save: ${error.message}`)
+    setSaved(text); setMsg('Saved.')
+  }
+  if (text === null) return null
+  return (
+    <div className={`${card} p-5`}>
+      <h3 className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2"><ScrollText size={16} />Rules and conduct</h3>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-3">Shown on every guest stay request; the person asking must agree before sending. Leave blank to skip. Each rental's own house rules are on the rental.</p>
+      <textarea rows={8} value={text} onChange={e => setText(e.target.value)} placeholder="Quiet hours 10 PM to 7 AM. No smoking anywhere on campus. No pets…" className={`${inputCls} resize-y`} />
+      <div className="flex items-center gap-3 mt-2">
+        <button onClick={save} disabled={text === saved} className={btnPrimary}>Save Rules</button>
+        {msg && <span className={`text-xs ${msg.startsWith('Couldn') ? 'text-red-600' : 'text-green-600'}`}>{msg}</span>}
+      </div>
     </div>
   )
 }
@@ -682,7 +798,9 @@ export default function ShortTermRentals({ orgId, units, staff, isManager }) {
                     <p className="font-semibold text-slate-800 dark:text-slate-100">{r?.name} · {fmtRange(s.check_in, s.check_out)} <span className="font-normal text-slate-400">({s.nights} night{s.nights === 1 ? '' : 's'})</span></p>
                     <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">{s.guest_names}{s.guest_count ? ` (${s.guest_count})` : ''}{s.resident_name ? ` · visiting ${s.resident_name}` : ''}</p>
                     <p className="text-xs text-slate-400 mt-0.5">From {s.requested_by_name || SOURCE[s.source]} · {fmtDay(s.requested_at.slice(0, 10))}{s.guest_phone ? <> · <Phone size={10} className="inline" /> {s.guest_phone}</> : ''}</p>
+                    {s.visit_reason && <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">Reason: {s.visit_reason}{s.wants_tour ? ' · wants a tour' : ''}</p>}
                     {s.request_notes && <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 italic">"{s.request_notes}"</p>}
+                    {needsOk(s) && <p className={`text-xs mt-1.5 flex items-center gap-1 ${s.resident_ok === 'declined' ? 'text-red-600' : 'text-amber-600'}`}><UserCheck size={12} />{OK_LABEL[s.resident_ok]}</p>}
                     {clash && <p className="text-xs text-red-600 dark:text-red-400 mt-1.5 flex items-center gap-1"><AlertTriangle size={12} />Overlaps {clash.kind === 'block' ? 'blocked dates' : clash.guest_names}, {fmtRange(clash.check_in, clash.check_out)}</p>}
                   </div>
                   <button onClick={() => setDetail(s)} className={btnPrimary}>Review</button>
@@ -759,6 +877,7 @@ export default function ShortTermRentals({ orgId, units, staff, isManager }) {
             ))}
           </div>
           {isManager && <NoticeSettings orgId={orgId} staff={staff} />}
+          {isManager && <RulesSettings orgId={orgId} />}
         </div>
       )}
 
