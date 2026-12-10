@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
+import { sortCategories } from '../../lib/workOrderCategories'
 import { useAuth } from '../../context/AuthContext'
 import { Plus, X, Edit2, Trash2, ChevronRight, ChevronDown, Tag, Lock } from 'lucide-react'
 
@@ -175,8 +176,7 @@ export default function CategoryManager({ orgId }) {
       .from('wo_categories').select('*')
       .or(`organization_id.is.null,organization_id.eq.${orgId}`)
       .eq('is_active', true)
-      .order('sort_order')
-    setCategories(data || [])
+    setCategories(sortCategories(data || []))
     setLoading(false)
   }
 

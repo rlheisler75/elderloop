@@ -7,10 +7,16 @@ export async function fetchWOCategories(orgId, { activeOnly = true } = {}) {
     .from('wo_categories')
     .select('*')
     .or(`organization_id.is.null,organization_id.eq.${orgId}`)
-    .order('sort_order')
   if (activeOnly) query = query.eq('is_active', true)
   const { data } = await query
-  return data || []
+  return sortCategories(data || [])
+}
+
+// A to Z by name, with "Other" (and "Other ...") last in each list
+export function sortCategories(cats) {
+  const isOther = c => /^other/i.test((c.label || '').trim())
+  return [...cats].sort((a, b) =>
+    (isOther(a) - isOther(b)) || (a.label || '').localeCompare(b.label || '', undefined, { sensitivity: 'base', numeric: true }))
 }
 
 export const topLevelCategories = (cats) => cats.filter(c => !c.parent_id)
