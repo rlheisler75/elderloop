@@ -60,36 +60,6 @@ function LiveClock({ large }) {
   )
 }
 
-// ── Progress Bar ───────────────────────────────────────────────
-function ProgressBar({ duration, active, accent }) {
-  const [w, setW] = useState(0)
-  useEffect(() => {
-    if (!active) { setW(0); return }
-    setW(0)
-    const raf = requestAnimationFrame(() => requestAnimationFrame(() => setW(100)))
-    return () => cancelAnimationFrame(raf)
-  }, [active, duration])
-  return (
-    <div className="h-1 bg-white/10 rounded-full overflow-hidden">
-      <div className="h-full rounded-full"
-        style={{ width: `${w}%`, background: accent, transition: active ? `width ${duration}ms linear` : 'none', opacity: 0.7 }} />
-    </div>
-  )
-}
-
-// ── Dot Nav ────────────────────────────────────────────────────
-function DotNav({ total, current, setCurrent, accent }) {
-  return (
-    <div className="flex items-center gap-2">
-      {Array.from({ length: total }).map((_, i) => (
-        <button key={i} onClick={() => setCurrent(i)} className="rounded-full transition-all"
-          style={{ width: i === current ? 28 : 8, height: 8,
-            background: i === current ? accent : 'rgba(255,255,255,0.2)' }} />
-      ))}
-    </div>
-  )
-}
-
 // ── "Today at a Glance" slide — activities + time ─────────────
 function TodaySlide({ activities, orgName, orgLogo, visible }) {
   const now = new Date()
@@ -518,12 +488,6 @@ export default function Signage({ orgSlug, screenId, menuId }) {
     return () => clearTimeout(timerRef.current)
   }, [current, slides])
 
-  const goTo = (i) => {
-    clearTimeout(timerRef.current)
-    setVisible(false)
-    setTimeout(() => { setCurrent(i); setVisible(true) }, TRANSITION_MS)
-  }
-
   const slide = slides[current]
   const curAnnouncement = slide?.type === 'announcement' ? slide.data : null
   const accent = curAnnouncement ? getCat(curAnnouncement.category).accent : slide?.type === 'weather' ? '#38bdf8' : '#818cf8'
@@ -559,7 +523,6 @@ export default function Signage({ orgSlug, screenId, menuId }) {
 
       {/* Global footer overlay */}
       <div className="absolute bottom-0 left-0 right-0 z-50 px-12 pb-6 pointer-events-none">
-        <ProgressBar duration={SLIDE_DURATION} active={visible} accent={accent} />
         <div className="flex items-center justify-between mt-3 pointer-events-auto">
           <div className="flex items-center gap-2">
             {online
@@ -568,8 +531,6 @@ export default function Signage({ orgSlug, screenId, menuId }) {
             }
             {!online && <span className="text-red-400 text-xs">Offline</span>}
           </div>
-          <DotNav total={slides.length} current={current} setCurrent={goTo} accent={accent} />
-          <div className="text-white/20 text-xs font-sans">{current + 1} / {slides.length}</div>
         </div>
       </div>
     </div>
