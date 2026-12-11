@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
+import ScreenFrame, { usePortrait } from '../signage/ScreenFrame'
 import { useParams } from 'react-router-dom'
 import { RichBody } from '../../components/RichText'
 import { supabasePublic } from '../../lib/supabasePublic'
@@ -202,7 +203,13 @@ function getTag(type, category) {
 
 // ── component ───────────────────────────────────────────────────────────────
 // slugOverride / screenUrl: set when opened from a screen address (/<facility number>-<name>)
-export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
+// orientation: signage_screens.orientation (ScreenFrame.jsx)
+export default function TV({ orientation, ...rest }) {
+  return <ScreenFrame orientation={orientation}><Board {...rest} /></ScreenFrame>
+}
+
+function Board({ slugOverride, screenUrl, screenId, menuId }) {
+  const portrait = usePortrait()
   const params = useParams()
   const slug = slugOverride || params.slug
   const shownUrl = screenUrl || `elderloop.xyz/tv/${slug}`
@@ -409,7 +416,7 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
       </div>
 
       {/* ── Body ── */}
-      <div style={styles.body}>
+      <div style={portrait ? { ...styles.body, flexDirection: 'column' } : styles.body}>
         {/* Main slide */}
         <div style={styles.mainSlide}>
           {slide?.image && (
@@ -425,9 +432,9 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
             <span style={{ ...styles.tag, background: tag.bg, color: tag.text }}>
               {tag.label}
             </span>
-            <h1 style={styles.slideTitle}>{slide?.title}</h1>
-            {slide?.body && <RichBody key={slide.title} value={slide.body} style={styles.slideBody} fit fontSize={18} />}
-            {slide?.meta && <p style={styles.slideMeta}>{slide.meta}</p>}
+            <h1 style={portrait ? { ...styles.slideTitle, fontSize: 60 } : styles.slideTitle}>{slide?.title}</h1>
+            {slide?.body && <RichBody key={slide.title} value={slide.body} style={portrait ? { ...styles.slideBody, maxWidth: 'none' } : styles.slideBody} fit fontSize={portrait ? 30 : 18} />}
+            {slide?.meta && <p style={portrait ? { ...styles.slideMeta, fontSize: 22 } : styles.slideMeta}>{slide.meta}</p>}
           </div>
           )}
           <div style={styles.slideCounter}>
@@ -436,10 +443,10 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
         </div>
 
         {/* Side panel */}
-        <div style={styles.sidePanel}>
+        <div style={portrait ? { ...styles.sidePanel, width: 'auto', flexDirection: 'row', flexShrink: 0 } : styles.sidePanel}>
           {/* Today's menu */}
           {menu && (
-            <div style={styles.sideCard}>
+            <div style={portrait ? { ...styles.sideCard, flex: 1, minWidth: 0 } : styles.sideCard}>
               <div style={styles.sideLabel}>{menu.isTomorrow ? "Tomorrow's" : "Today's"} {menu.period}</div>
               {menu.courses.slice(0, 4).map((item, i) => (
                 <div key={i} style={{ ...styles.sideItem, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
@@ -451,7 +458,7 @@ export default function TV({ slugOverride, screenUrl, screenId, menuId }) {
 
           {/* Upcoming activities */}
           {upcomingActivities.length > 0 && (
-            <div style={styles.sideCard}>
+            <div style={portrait ? { ...styles.sideCard, flex: 1, minWidth: 0 } : styles.sideCard}>
               <div style={styles.sideLabel}>Coming Up</div>
               {upcomingActivities.slice(0, 3).map((a, i) => {
                 const time = a.start_time

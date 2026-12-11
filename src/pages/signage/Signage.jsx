@@ -6,6 +6,7 @@ import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
 import { signageWeather, dailyOutlook } from '../../lib/weather'
+import ScreenFrame, { usePortrait } from './ScreenFrame'
 import {
   Cake, Star, Calendar, CloudSun, Church,
   UtensilsCrossed, Bell, Megaphone, Wifi, WifiOff,
@@ -62,6 +63,7 @@ function LiveClock({ large }) {
 
 // ── "Today at a Glance" slide — activities + time ─────────────
 function TodaySlide({ activities, orgName, orgLogo, visible }) {
+  const portrait = usePortrait()
   const now = new Date()
   const todayStr = localDateStr(now)
   const todayActs = activities
@@ -96,9 +98,9 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
       </div>
 
       {/* Main content */}
-      <div className="flex-1 flex items-center px-12 gap-12 relative z-10">
-        {/* Left: Big time + greeting */}
-        <div className="w-1/3 flex flex-col justify-center">
+      <div className={`flex-1 flex px-12 relative z-10 ${portrait ? 'flex-col justify-center gap-10' : 'items-center gap-12'}`}>
+        {/* Left (top when vertical): greeting */}
+        <div className={`${portrait ? 'w-full' : 'w-1/3'} flex flex-col justify-center`}>
           <div className="mb-6">
             {now.getHours() < 12
               ? <><Sun size={40} className="text-amber-300 mb-3" /><div className="text-amber-300 text-xl font-medium">Good Morning!</div></>
@@ -119,8 +121,8 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
           {todayActs.length === 0 ? (
             <div className="text-white/30 text-xl text-center py-12">Check back tomorrow for activities</div>
           ) : (
-            <div className="space-y-3 max-h-96 overflow-hidden">
-              {todayActs.slice(0, 6).map((act, i) => (
+            <div className={`space-y-3 overflow-hidden ${portrait ? '' : 'max-h-96'}`}>
+              {todayActs.slice(0, portrait ? 10 : 6).map((act, i) => (
                 <div key={act.id}
                   className="flex items-center gap-4 p-4 rounded-2xl"
                   style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
@@ -137,8 +139,8 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
                   </div>
                 </div>
               ))}
-              {todayActs.length > 6 && (
-                <div className="text-white/30 text-sm text-center">+ {todayActs.length - 6} more activities</div>
+              {todayActs.length > (portrait ? 10 : 6) && (
+                <div className="text-white/30 text-sm text-center">+ {todayActs.length - (portrait ? 10 : 6)} more activities</div>
               )}
             </div>
           )}
@@ -155,6 +157,7 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
 
 // ── Menu slide ─────────────────────────────────────────────────
 function MenuSlide({ menu, orgName, orgLogo, visible, isTomorrow }) {
+  const portrait = usePortrait()
   const accent = '#4ade80'
   return (
     <div className="fixed inset-0 overflow-hidden select-none flex flex-col"
@@ -181,7 +184,7 @@ function MenuSlide({ menu, orgName, orgLogo, visible, isTomorrow }) {
       </div>
 
       {/* Meal columns */}
-      <div className="flex-1 flex items-stretch gap-4 px-12 pb-8 pt-4 relative z-10">
+      <div className={`flex-1 min-h-0 flex items-stretch gap-4 px-12 pb-8 pt-4 relative z-10 ${portrait ? 'flex-col' : ''}`}>
         {menu.map(meal => (
           <div key={meal.period} className="flex-1 flex flex-col rounded-3xl overflow-hidden"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(74,222,128,0.15)' }}>
@@ -208,6 +211,7 @@ function MenuSlide({ menu, orgName, orgLogo, visible, isTomorrow }) {
 
 // ── Weather slide (signage_settings; lib/weather.js) ───────────
 function WeatherSlide({ weather, orgName, orgLogo, visible }) {
+  const portrait = usePortrait()
   const days = dailyOutlook(weather.periods, 5)
   const first = weather.periods[0]
   const now = weather.now || (first && { temp: first.temp, text: first.text, icon: first.icon })
@@ -239,9 +243,9 @@ function WeatherSlide({ weather, orgName, orgLogo, visible }) {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex items-center gap-12 px-12 pb-16 relative z-10">
+      <div className={`flex-1 min-h-0 flex px-12 pb-16 relative z-10 ${portrait ? 'flex-col justify-center gap-10 pt-8' : 'items-center gap-12'}`}>
         {now && (
-          <div className="w-2/5 flex items-center gap-6">
+          <div className={`${portrait ? 'w-full justify-center' : 'w-2/5'} flex items-center gap-6`}>
             {now.icon && <img src={now.icon} alt="" className="w-40 h-40 rounded-3xl shadow-2xl" />}
             <div>
               <div className="text-white font-light leading-none" style={{ fontSize: '8rem' }}>{now.temp}°</div>
@@ -249,12 +253,12 @@ function WeatherSlide({ weather, orgName, orgLogo, visible }) {
             </div>
           </div>
         )}
-        <div className="flex-1 grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}>
+        <div className={`grid gap-4 ${portrait ? '' : 'flex-1'}`} style={{ gridTemplateColumns: portrait ? '1fr' : `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}>
           {days.map((d, i) => (
-            <div key={i} className="rounded-3xl px-4 py-6 flex flex-col items-center text-center"
+            <div key={i} className={`rounded-3xl px-6 flex ${portrait ? 'py-3 flex-row items-center gap-6 text-left' : 'py-6 flex-col items-center text-center'}`}
               style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(125,211,252,0.2)' }}>
-              <div className="text-sky-300 text-lg font-semibold tracking-widest uppercase">{d.name}</div>
-              {d.icon && <img src={d.icon} alt="" className="w-20 h-20 rounded-2xl my-4" />}
+              <div className={`text-sky-300 text-lg font-semibold tracking-widest uppercase ${portrait ? 'w-36 flex-shrink-0' : ''}`}>{d.name}</div>
+              {d.icon && <img src={d.icon} alt="" className={`w-20 h-20 rounded-2xl ${portrait ? 'flex-shrink-0' : 'my-4'}`} />}
               <div className="text-white text-3xl font-semibold">
                 {d.high != null ? `${d.high}°` : ''}{d.low != null && <span className="text-white/50 font-light">{d.high != null ? ' / ' : ''}{d.low}°</span>}
               </div>
@@ -270,6 +274,7 @@ function WeatherSlide({ weather, orgName, orgLogo, visible }) {
 
 // ── Announcement slide ─────────────────────────────────────────
 function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
+  const portrait = usePortrait()
   const cat  = getCat(slide.category)
   const Icon = cat.icon
   const bg   = slide.bg_custom ? { background: slide.bg_custom } : null
@@ -299,10 +304,10 @@ function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
 
       {/* Content */}
       {slide.image_url ? (
-        <div className="flex-1 min-h-0 flex items-center px-12 py-8 gap-14 relative z-10">
-          <div className="flex-shrink-0 w-2/5 h-full max-h-[70vh] rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 bg-black/20 flex items-center justify-center">
+        <div className={`flex-1 min-h-0 flex px-12 py-8 relative z-10 ${portrait ? 'flex-col gap-8' : 'items-center gap-14'}`}>
+          <div className={`flex-shrink-0 rounded-3xl ${portrait ? 'w-full h-[42%]' : 'w-2/5 h-full max-h-[70vh]'}`}><div className="w-full h-full rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 bg-black/20 flex items-center justify-center">
             <img src={slide.image_url} alt={slide.title} className="max-w-full max-h-full object-contain" />
-          </div>
+          </div></div>
           <div className="flex-1 min-w-0 min-h-0 max-h-full flex flex-col justify-center">
             <div className="flex items-center gap-3 mb-6 flex-shrink-0">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center"
@@ -345,7 +350,12 @@ function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
 
 // ── Main Signage ───────────────────────────────────────────────
 // orgSlug: set when opened from a screen address (/<facility number>-<name>)
-export default function Signage({ orgSlug, screenId, menuId }) {
+// orientation: signage_screens.orientation (ScreenFrame.jsx)
+export default function Signage({ orientation, ...rest }) {
+  return <ScreenFrame orientation={orientation}><SignageSlides {...rest} /></ScreenFrame>
+}
+
+function SignageSlides({ orgSlug, screenId, menuId }) {
   const [org, setOrg]                   = useState(null)
   const [announcements, setAnnouncements] = useState([])
   const [activities, setActivities]     = useState([])

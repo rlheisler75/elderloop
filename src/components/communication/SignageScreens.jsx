@@ -16,6 +16,11 @@ const LAYOUTS = [
   { key: 'signage', label: 'Signage', hint: 'Announcements, activities, and the menu together' },
   { key: 'tv',      label: 'TV slideshow', hint: 'One full-screen slide at a time' },
 ]
+const ORIENTATIONS = [
+  { key: 'landscape', label: 'Horizontal' },
+  { key: 'portrait', label: 'Vertical' },
+  { key: 'portrait_flip', label: 'Vertical (flipped)' },
+]
 const toUrlName = (s) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
 
 export default function SignageScreens({ onClose }) {
@@ -90,6 +95,9 @@ export default function SignageScreens({ onClose }) {
   async function setLayout(s, display) {
     await supabase.from('signage_screens').update({ display }).eq('id', s.id); load()
   }
+  async function setOrientation(s, orientation) {
+    await supabase.from('signage_screens').update({ orientation }).eq('id', s.id); load()
+  }
   async function setMenu(s, cycle_menu_id) {
     await supabase.from('signage_screens').update({ cycle_menu_id: cycle_menu_id || null }).eq('id', s.id); load()
   }
@@ -113,6 +121,12 @@ export default function SignageScreens({ onClose }) {
           {LAYOUTS.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
         </select>
       ) : <span className="text-xs text-slate-400">{LAYOUTS.find(l => l.key === display)?.label}</span>}
+      {screen && canManage ? (
+        <select value={screen.orientation || 'landscape'} onChange={e => setOrientation(screen, e.target.value)} title="Vertical = TV mounted on its side. If the picture comes up upside down, pick Vertical (flipped)." aria-label={`${name} orientation`}
+          className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 dark:text-slate-100">
+          {ORIENTATIONS.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+        </select>
+      ) : screen?.orientation && screen.orientation !== 'landscape' && <span className="text-xs text-slate-400">{ORIENTATIONS.find(o => o.key === screen.orientation)?.label}</span>}
       {screen && canManage && menus.length > 1 ? (
         <select value={screen.cycle_menu_id || ''} onChange={e => setMenu(screen, e.target.value)} title="Which menu this screen shows" aria-label={`${name} menu`}
           className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-lg text-xs bg-white dark:bg-slate-800 dark:text-slate-100 max-w-[11rem]">
@@ -134,7 +148,7 @@ export default function SignageScreens({ onClose }) {
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="font-display font-bold text-slate-800 dark:text-slate-100">Digital Signage</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Facility number <b className="text-slate-700 dark:text-slate-200">{number ?? '—'}</b>. Each screen gets its own address; open it on the TV's browser and leave it full screen.</p>
+            <p className="text-xs text-slate-500 mt-0.5">Facility number <b className="text-slate-700 dark:text-slate-200">{number ?? '—'}</b>. Each screen gets its own address; open it on the TV's browser and leave it full screen. For a TV mounted on its side, set the screen to Vertical.</p>
           </div>
           <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800"><X size={18} /></button>
         </div>
