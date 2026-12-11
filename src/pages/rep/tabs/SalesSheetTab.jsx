@@ -6,9 +6,12 @@ import FitToWidth from '../FitToWidth'
 
 const MODULES = [
   'Communication & Signage', 'Activities & Events', 'Chapel & Streaming', 'Resident Directory',
-  'Nursing & Clinical', 'Maintenance & Work Orders', 'Dietary & Cycle Menus', 'Housekeeping',
-  'Security & Guard Rounds', 'Transportation', 'Meter Readings', 'Incident Reports',
-  'Surveys & Analytics', 'Staff Management', 'Time Clock', 'IT & Technology', 'Family Portal',
+  'Nursing & Clinical', 'Social Services', 'Incident Reports', 'Maintenance & Work Orders',
+  'Dietary & Cycle Menus', 'Housekeeping', 'Central Supply', 'Independent Living',
+  'Guest-Stay Rentals', 'Resident Charges', 'Emergency Preparedness', 'Security & Guard Rounds',
+  'Transportation', 'Meter Readings', 'Surveys & Analytics', 'Staff & Scheduling',
+  'Time Clock', 'Education & In-Services', 'Hiring', 'IT & Technology',
+  'Marketing & Leads', 'Family & Resident Portals',
 ]
 
 export default function SalesSheetTab() {
@@ -75,7 +78,7 @@ export default function SalesSheetTab() {
           {[
             ['12+', 'Years senior living experience'],
             ['44,000+', 'Work orders moved for our first community'],
-            ['23', 'Modules on one platform'],
+            [String(MODULES.length), 'Modules on one platform'],
           ].map(([v, l], i) => (
             <div key={l} className="text-center py-3.5 px-2" style={{ borderRight: i < 2 ? '1px solid rgba(255,255,255,0.12)' : 'none' }}>
               <div style={{ fontFamily: 'Georgia, "Playfair Display", serif', fontSize: 22, fontWeight: 700, color: '#fff' }}>{v}</div>
@@ -95,7 +98,7 @@ export default function SalesSheetTab() {
                 </div>
               ))}
             </div>
-            <p style={{ fontSize: 10.5, color: '#55636f', marginTop: 8, fontStyle: 'italic' }}>Nursing and Incidents require a signed BAA. AI and Budgets are add-ons on Essential and Plus.</p>
+            <p style={{ fontSize: 10.5, color: '#55636f', marginTop: 8, fontStyle: 'italic' }}>Nursing, Social Services and Incidents require a signed BAA. AI and Budgets are add-ons on Essential and Plus.</p>
           </div>
 
           <div>

@@ -7,7 +7,7 @@ import {
   Menu, X, MapPin, Mail, Clock, Monitor,
   ClipboardList, Users, HeartHandshake, Stethoscope,
   Package, Building2, GraduationCap, Megaphone, Wallet, UserRound,
-  Lock, Eye, BellRing, KeyRound, Timer, FileCheck, Layers, History
+  Lock, Eye, BellRing, KeyRound, Timer, FileCheck, Layers, History, Siren, UserPlus
 } from 'lucide-react'
 
 // baa: health-record module, turned on only after a signed BAA (phi_module_keys in the database)
@@ -24,7 +24,8 @@ const MODULES = [
   { icon: UtensilsCrossed,label: 'Dietary',             desc: 'Resident dietary profiles, IDDSI textures, 4-week cycle menus, meal tickets, allergen alerts' },
   { icon: SprayCan,       label: 'Housekeeping',        desc: 'Room inspections, compliance checklists, linen tracking, audit-ready reports' },
   { icon: Package,        label: 'Central Supply',      desc: 'Inventory, checkout, purchase orders with approvals, vendor ordering, resident charges' },
-  { icon: Building2,      label: 'Independent Living',  desc: 'IL homes, tenants, leases and rent, plus maintenance walkthroughs' },
+  { icon: Building2,      label: 'Independent Living',  desc: 'IL homes, tenants, leases and rent, maintenance walkthroughs, and guest-stay rentals for visiting family' },
+  { icon: Wallet,         label: 'Resident Charges',    desc: 'Charges from supply, dining, housekeeping and guest stays in one place, exported for billing each month' },
   { icon: Shield,         label: 'Security',            desc: 'GPS-verified guard rounds, geofenced checkpoints, round history and alerts' },
   { icon: Car,            label: 'Transportation',      desc: 'Medical trip scheduling, ride requests, daily trip sheets, driver assignments, mileage logs' },
   { icon: Gauge,          label: 'Meter Readings',      desc: 'Utility tracking for communities that resell electric, gas, and water' },
@@ -33,6 +34,8 @@ const MODULES = [
   { icon: GraduationCap,  label: 'Education & In-Services', desc: 'In-service sessions, QR check-in, CE hours, required training and makeups' },
   { icon: Clock,          label: 'Time Clock',          desc: 'GPS-verified clock in/out, geofence enforcement, payroll hour summaries' },
   { icon: Monitor,        label: 'IT & Technology',     desc: 'Support ticket system, device asset inventory, warranty tracking' },
+  { icon: Siren,          label: 'Emergency Preparedness', desc: 'Federal and state emergency rules, hazard assessment, plan, drills and exercises, evacuation tracking, generator log' },
+  { icon: UserPlus,       label: 'Hiring',              desc: 'Job postings, applicants, interviews, references, and offers' },
   { icon: Megaphone,      label: 'Marketing & Leads',   desc: 'Lead tracking, email campaigns, and landing pages for move-ins' },
   { icon: Wallet,         label: 'Budgets',             desc: 'Monthly department budgets, food cost per resident day, pace alerts, over-budget approvals', addon: true },
   { icon: UserRound,      label: 'Family & Resident Portals', desc: 'Family messaging, resident updates, visit scheduling, and a resident portal for menus and ride requests' },
@@ -74,6 +77,7 @@ const PLANS = [
       'Maintenance, Housekeeping & Scheduling',
       'Security, Transportation & Central Supply',
       'Marketing, Surveys & Property Management',
+      'Emergency Preparedness & Hiring',
       'Time Clock, IT, Meters & Resident Portal',
       'AI and Budgets add-ons available',
       'Priority email support',

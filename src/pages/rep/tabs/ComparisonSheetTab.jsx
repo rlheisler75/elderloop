@@ -8,10 +8,10 @@ const ROWS = [
   ['Family communication', 'Phone tag and printed newsletters', 'Family Portal — real-time updates, photos, and messaging'],
   ['Staff scheduling & records', 'Paper binders or a generic spreadsheet', 'Built for senior living — scheduling, time clock, and staff records in one place'],
   ['Compliance & incident tracking', 'Manual forms, easy to lose, hard to audit', 'Digital incident reports with a full audit trail, survey-ready'],
+  ['Emergency preparedness', 'A binder updated once a year', 'Drills, training, and plan tracked against federal and state rules'],
   ['Getting started', 'Weeks to months of manual setup', 'Live in about a day — we help migrate your existing data'],
   ['Pricing', 'Per-seat or per-module add-ons that creep up over time', 'One flat price per plan, every module included, no surprise charges'],
   ['Contract terms', 'Annual contracts that are hard to exit', 'No contract — 14-day free trial, cancel any time'],
-  ['Your current clinical/billing system', '—', "Runs alongside it — ElderLoop isn't a rip-and-replace"],
 ]
 
 const FAQS = [

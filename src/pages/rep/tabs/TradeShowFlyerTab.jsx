@@ -4,7 +4,7 @@ import { supabase } from '../../../lib/supabase'
 import { Printer } from 'lucide-react'
 import FitToWidth from '../FitToWidth'
 
-const HIGHLIGHTS = ['17 Modules', 'Live in a Day', 'No Contract', 'Free 14-Day Trial']
+const HIGHLIGHTS = ['26 Modules', 'Your History Brought Over', 'No Contract', 'Free 14-Day Trial']
 
 export default function TradeShowFlyerTab() {
   const { profile } = useAuth()
@@ -64,7 +64,7 @@ export default function TradeShowFlyerTab() {
         </h1>
 
         <p style={{ fontSize: 15, color: '#55636f', margin: '0 0 30px', maxWidth: 460 }}>
-          Resident records, staff scheduling, family communication, and more — one login, no add-on pricing.
+          Maintenance, dietary, housekeeping, activities, staff, emergency preparedness, and resident and family portals — one login, one flat price.
         </p>
 
         <div className="flex justify-center mb-3" style={{ padding: 14, border: '2px solid #0c2340', borderRadius: 20 }}>
