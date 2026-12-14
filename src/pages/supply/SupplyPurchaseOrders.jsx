@@ -734,10 +734,6 @@ export default function SupplyPurchaseOrders() {
     setSelectedPO(null)
   }
 
-  if (selectedPO) {
-    return <PODetail po={selectedPO} orgId={organization.id} profileId={profile.id} canEdit={canEditSupply} canManagePO={canCreatePO} onBack={() => setSelectedPO(null)} onRefresh={() => { fetchAll(); setSelectedPO(null) }} onEdit={() => handleEditDraft(selectedPO)} />
-  }
-
   const filtered = pos.filter(p => {
     if (statusFilter !== 'all' && p.status !== statusFilter) return false
     if (search) {
@@ -755,6 +751,11 @@ export default function SupplyPurchaseOrders() {
     Expected:   p => p.expected_date,
     Status:     p => (STATUS_CFG[p.status] || STATUS_CFG.draft).label,
   })
+
+  // Below the hooks: an early return above useSortable crashes the page (hook count changes)
+  if (selectedPO) {
+    return <PODetail po={selectedPO} orgId={organization.id} profileId={profile.id} canEdit={canEditSupply} canManagePO={canCreatePO} onBack={() => setSelectedPO(null)} onRefresh={() => { fetchAll(); setSelectedPO(null) }} onEdit={() => handleEditDraft(selectedPO)} />
+  }
 
   const statusCounts = Object.fromEntries(Object.keys(STATUS_CFG).map(k => [k, pos.filter(p => p.status === k).length]))
 

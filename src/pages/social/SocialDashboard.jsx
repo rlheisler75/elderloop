@@ -287,6 +287,16 @@ export default function SocialDashboard({ onNavigate }) {
     setTriggerData(sorted)
   }
 
+  // Hooks must run on every render, so this sits above the early returns below
+  const caseSort = useSortable(caseload, {
+    "Staff Member": r => `${r.last_name} ${r.first_name}`,
+    Role: r => r.role,
+    "Assigned Residents": r => +r.assigned,
+    "Open Grievances": r => +r.open_grievances,
+    "Scheduled Conferences": r => +r.open_conferences,
+    Workload: r => Math.min(+r.assigned * 10 + +r.open_grievances * 5 + +r.open_conferences * 3, 100),
+  })
+
   // Access guard — rendered conditionally (not as early return) to respect Rules of Hooks
   if (!isDirector) {
     return (
@@ -321,14 +331,6 @@ export default function SocialDashboard({ onNavigate }) {
     ? Math.round((+compliance.total_with_profiles / +compliance.total_residents) * 100)
     : 0
 
-  const caseSort = useSortable(caseload, {
-    "Staff Member": r => `${r.last_name} ${r.first_name}`,
-    Role: r => r.role,
-    "Assigned Residents": r => +r.assigned,
-    "Open Grievances": r => +r.open_grievances,
-    "Scheduled Conferences": r => +r.open_conferences,
-    Workload: r => Math.min(+r.assigned * 10 + +r.open_grievances * 5 + +r.open_conferences * 3, 100),
-  })
   const stateRef = SOCIAL_STATE_REFS[organization?.compliance_state] || SOCIAL_STATE_REFS.OTHER
 
   return (

@@ -19,6 +19,12 @@ npm run preview   # preview the production build
 
 There is no lint, typecheck, or test tooling configured in this repo (no ESLint/Prettier config, no `tsconfig.json`, no Jest/Vitest/Playwright, no test files). Don't invent commands for these — verify changes by running `npm run dev` and exercising the affected page/flow manually.
 
+## Tool use (Robert's rules)
+- Always use the native Edit/MultiEdit tools to change files. Never use `sed` (or `awk`/`perl` one-liners) in Bash to edit files.
+- Always use the native Grep tool to search file contents. Never run `grep` (or `rg`) in Bash.
+- File searching: never use PowerShell `Select-String`, `grep`, or `findstr` in shell commands to search file contents. Always use the native Grep tool instead.
+- Give these tools explicit, static paths (for example `C:\Users\Robert\OneDrive\Documents\GitHub\elderloop\elderloop\src\pages\social\SocialDashboard.jsx`), not paths built from shell variables, globs or `cd`.
+
 Local env setup: `cp .env.example .env.local` and fill in `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`. Other env vars referenced in code but not in `.env.example`:
 - Client (Vite, must be prefixed `VITE_`): `VITE_STRIPE_PRICE_ESSENTIAL`, `VITE_STRIPE_PRICE_PLUS`, `VITE_STRIPE_PRICE_PROFESSIONAL` (read by `src/pages/admin/BillingTab.jsx` only to gray out/label upgrade buttons — the real price ID resolution happens server-side), `VITE_VAPID_PUBLIC_KEY` (web push)
 - Server, Vercel env (used only by `api/*.js`): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_AI_ADDON`, `STRIPE_PRICE_BUDGETS_ADDON`, `STRIPE_PRICE_ESSENTIAL`/`STRIPE_PRICE_PLUS`/`STRIPE_PRICE_PROFESSIONAL`/`STRIPE_PRICE_COMMUNITY` (legacy alias, maps to professional), `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
