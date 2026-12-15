@@ -14,6 +14,12 @@ import { createContext, useContext, useEffect, useState } from 'react'
 const PortraitCtx = createContext(false)
 export const usePortrait = () => useContext(PortraitCtx)
 
+// Text size for TVs (Robert, 2026-12-14: activities were too small to read across the room).
+// 1 on a 1080p screen, bigger on 4K, smaller in a small browser window: multiply a size picked
+// for 1080p by it. Uses the short side, so a vertical screen scales the same way.
+const ScaleCtx = createContext(1)
+export const useScreenScale = () => useContext(ScaleCtx)
+
 const size = () => ({ w: window.innerWidth, h: window.innerHeight })
 
 export default function ScreenFrame({ orientation, children }) {
@@ -28,9 +34,11 @@ export default function ScreenFrame({ orientation, children }) {
   const mode = ['landscape', 'portrait', 'portrait_flip'].includes(q) ? q : (orientation || 'landscape')
   const sideways = mode !== 'landscape' && win.w > win.h   // TV sends a wide picture: turn it
   const portrait = sideways || win.h > win.w
+  const scale = Math.min(2.2, Math.max(0.6, Math.min(win.w, win.h) / 1080))
 
-  if (!sideways) return <PortraitCtx.Provider value={portrait}>{children}</PortraitCtx.Provider>
+  if (!sideways) return <ScaleCtx.Provider value={scale}><PortraitCtx.Provider value={portrait}>{children}</PortraitCtx.Provider></ScaleCtx.Provider>
   return (
+    <ScaleCtx.Provider value={scale}>
     <PortraitCtx.Provider value={portrait}>
       <div style={{
         position: 'fixed', top: '50%', left: '50%',
@@ -40,5 +48,6 @@ export default function ScreenFrame({ orientation, children }) {
         {children}
       </div>
     </PortraitCtx.Provider>
+    </ScaleCtx.Provider>
   )
 }

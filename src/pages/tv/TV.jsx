@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import ScreenFrame, { usePortrait } from '../signage/ScreenFrame'
+import ScreenFrame, { usePortrait, useScreenScale } from '../signage/ScreenFrame'
 import { useParams } from 'react-router-dom'
 import { RichBody } from '../../components/RichText'
 import { supabasePublic } from '../../lib/supabasePublic'
@@ -210,6 +210,7 @@ export default function TV({ orientation, ...rest }) {
 
 function Board({ slugOverride, screenUrl, screenId, menuId }) {
   const portrait = usePortrait()
+  const u = useScreenScale()   // TV text: sizes below are for 1080p, times u
   const params = useParams()
   const slug = slugOverride || params.slug
   const shownUrl = screenUrl || `elderloop.xyz/tv/${slug}`
@@ -432,9 +433,16 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
             <span style={{ ...styles.tag, background: tag.bg, color: tag.text }}>
               {tag.label}
             </span>
+            {slide?.type === 'activity' ? <>
+              {/* Activities: big enough to read across the room (Robert, 2026-12-14) */}
+              <h1 style={{ ...styles.slideTitle, fontSize: Math.round((portrait ? 84 : 72) * u), lineHeight: 1.15, marginBottom: 16 * u }}>{slide.title}</h1>
+              {slide.meta && <p style={{ margin: `0 0 ${18 * u}px`, fontSize: Math.round(34 * u), fontWeight: 600, color: 'rgba(255,255,255,0.9)' }}>{slide.meta}</p>}
+              {slide.body && <RichBody key={slide.title} value={slide.body} style={{ ...styles.slideBody, maxWidth: 'none', color: 'rgba(255,255,255,0.82)', lineHeight: 1.45 }} fit fontSize={Math.round(36 * u)} minScale={0.65} />}
+            </> : <>
             <h1 style={portrait ? { ...styles.slideTitle, fontSize: 60 } : styles.slideTitle}>{slide?.title}</h1>
             {slide?.body && <RichBody key={slide.title} value={slide.body} style={portrait ? { ...styles.slideBody, maxWidth: 'none' } : styles.slideBody} fit fontSize={portrait ? 30 : 18} />}
             {slide?.meta && <p style={portrait ? { ...styles.slideMeta, fontSize: 22 } : styles.slideMeta}>{slide.meta}</p>}
+            </>}
           </div>
           )}
           <div style={styles.slideCounter}>
@@ -443,7 +451,7 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
         </div>
 
         {/* Side panel */}
-        <div style={portrait ? { ...styles.sidePanel, width: 'auto', flexDirection: 'row', flexShrink: 0 } : styles.sidePanel}>
+        <div style={portrait ? { ...styles.sidePanel, width: 'auto', flexDirection: 'row', flexShrink: 0 } : { ...styles.sidePanel, width: Math.round(320 * u) }}>
           {/* Today's menu */}
           {menu && (
             <div style={portrait ? { ...styles.sideCard, flex: 1, minWidth: 0 } : styles.sideCard}>
@@ -459,7 +467,7 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
           {/* Upcoming activities */}
           {upcomingActivities.length > 0 && (
             <div style={portrait ? { ...styles.sideCard, flex: 1, minWidth: 0 } : styles.sideCard}>
-              <div style={styles.sideLabel}>Coming Up</div>
+              <div style={{ ...styles.sideLabel, fontSize: Math.round(17 * u), color: 'rgba(255,255,255,0.6)', marginBottom: 8 * u }}>Coming Up</div>
               {upcomingActivities.slice(0, 3).map((a, i) => {
                 const time = a.start_time
                   ? new Date(`1970-01-01T${a.start_time}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
@@ -468,9 +476,9 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
                   ? (time || 'Today')
                   : new Date(a.start_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
                 return (
-                  <div key={a.id} style={{ ...styles.sideItem, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.06)' : 'none' }}>
-                    <div style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: 500 }}>{a.title}</div>
-                    <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11, marginTop: 2 }}>{dateLabel}</div>
+                  <div key={a.id} style={{ ...styles.sideItem, padding: `${10 * u}px 0`, lineHeight: 1.25, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
+                    <div style={{ color: '#fff', fontSize: Math.round(25 * u), fontWeight: 600 }}>{a.title}</div>
+                    <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: Math.round(21 * u), marginTop: 3 * u }}>{dateLabel}</div>
                   </div>
                 )
               })}

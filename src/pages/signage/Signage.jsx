@@ -6,7 +6,7 @@ import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
 import { signageWeather, dailyOutlook } from '../../lib/weather'
-import ScreenFrame, { usePortrait } from './ScreenFrame'
+import ScreenFrame, { usePortrait, useScreenScale } from './ScreenFrame'
 import {
   Cake, Star, Calendar, CloudSun, Church,
   UtensilsCrossed, Bell, Megaphone, Wifi, WifiOff,
@@ -64,11 +64,13 @@ function LiveClock({ large }) {
 // ── "Today at a Glance" slide — activities + time ─────────────
 function TodaySlide({ activities, orgName, orgLogo, visible }) {
   const portrait = usePortrait()
+  const u = useScreenScale()   // sizes below are for 1080p, times u (Robert, 2026-12-14: too small on TVs)
   const now = new Date()
   const todayStr = localDateStr(now)
   const todayActs = activities
     .filter(a => a.start_date === todayStr)
     .sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''))
+  const shown = portrait ? 8 : 5
 
   return (
     <div className="fixed inset-0 overflow-hidden select-none flex flex-col"
@@ -109,7 +111,7 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
               : <><ClockIcon size={40} className="text-indigo-300 mb-3" /><div className="text-indigo-300 text-xl font-medium">Good Evening!</div></>
             }
           </div>
-          <div className="text-white/80 text-base leading-relaxed" style={{ fontFamily: '"Playfair Display", serif' }}>
+          <div className="text-white/80 leading-snug" style={{ fontFamily: '"Playfair Display", serif', fontSize: Math.round(30 * u) }}>
             {todayActs.length > 0
               ? `${todayActs.length} activit${todayActs.length > 1 ? 'ies' : 'y'} planned for today`
               : 'No activities scheduled for today'}
@@ -119,28 +121,28 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
         {/* Right: Activity list */}
         <div className="flex-1">
           {todayActs.length === 0 ? (
-            <div className="text-white/30 text-xl text-center py-12">Check back tomorrow for activities</div>
+            <div className="text-white/60 text-center py-12" style={{ fontSize: Math.round(30 * u) }}>Check back tomorrow for activities</div>
           ) : (
-            <div className={`space-y-3 overflow-hidden ${portrait ? '' : 'max-h-96'}`}>
-              {todayActs.slice(0, portrait ? 10 : 6).map((act, i) => (
+            <div className="overflow-hidden flex flex-col" style={{ gap: 12 * u }}>
+              {todayActs.slice(0, shown).map((act, i) => (
                 <div key={act.id}
-                  className="flex items-center gap-4 p-4 rounded-2xl"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                  <div className="w-2 h-10 rounded-full flex-shrink-0"
-                    style={{ background: act.color || '#818cf8' }} />
+                  className="flex items-center rounded-2xl"
+                  style={{ gap: 18 * u, padding: `${14 * u}px ${20 * u}px`, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                  <div className="rounded-full flex-shrink-0"
+                    style={{ width: 8 * u, height: 64 * u, background: act.color || '#818cf8' }} />
                   <div className="flex-1 min-w-0">
-                    <div className="text-white font-semibold text-lg truncate" style={{ fontFamily: '"Playfair Display", serif' }}>
+                    <div className="text-white font-semibold truncate leading-tight" style={{ fontFamily: '"Playfair Display", serif', fontSize: Math.round(38 * u) }}>
                       {act.title}
                     </div>
-                    <div className="flex items-center gap-3 text-white/50 text-sm mt-0.5">
-                      {act.start_time && <span className="flex items-center gap-1"><ClockIcon size={12} />{fmtTime(act.start_time)}{act.end_time ? ` – ${fmtTime(act.end_time)}` : ''}</span>}
-                      {act.location && <span className="flex items-center gap-1"><MapPin size={12} />{act.location}</span>}
+                    <div className="flex items-center flex-wrap text-white/85" style={{ gap: `0 ${22 * u}px`, fontSize: Math.round(27 * u), marginTop: 4 * u }}>
+                      {act.start_time && <span className="flex items-center" style={{ gap: 8 * u }}><ClockIcon size={Math.round(24 * u)} />{fmtTime(act.start_time)}{act.end_time ? ` – ${fmtTime(act.end_time)}` : ''}</span>}
+                      {act.location && <span className="flex items-center" style={{ gap: 8 * u }}><MapPin size={Math.round(24 * u)} />{act.location}</span>}
                     </div>
                   </div>
                 </div>
               ))}
-              {todayActs.length > (portrait ? 10 : 6) && (
-                <div className="text-white/30 text-sm text-center">+ {todayActs.length - (portrait ? 10 : 6)} more activities</div>
+              {todayActs.length > shown && (
+                <div className="text-white/70 text-center" style={{ fontSize: Math.round(24 * u) }}>+ {todayActs.length - shown} more activities</div>
               )}
             </div>
           )}
