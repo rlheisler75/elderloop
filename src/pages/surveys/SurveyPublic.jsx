@@ -171,7 +171,8 @@ export default function SurveyPublic() {
         {/* Respondent info (optional) */}
         {survey.allow_anonymous && (
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
-            <h3 className="font-semibold text-slate-700 text-sm mb-4">Your Information <span className="text-slate-400 font-normal">(optional)</span></h3>
+            <h3 className="font-semibold text-slate-700 text-sm mb-1">Your Information <span className="text-slate-400 font-normal">(optional)</span></h3>
+            <p className="text-xs text-slate-500 mb-4">Leave these blank to answer anonymously.</p>
             <div className="grid grid-cols-2 gap-3">
               <input value={responderName} onChange={e => setResponderName(e.target.value)}
                 className="px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"

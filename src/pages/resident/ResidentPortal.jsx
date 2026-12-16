@@ -17,11 +17,12 @@ import {
   CheckCircle2, AlertCircle, Activity, Send,
   ThumbsUp, ThumbsDown, Save, Home, Radio,
   Maximize, Star, Sun, Coffee, Soup, Cookie,
-  MapPin, User, Car, SprayCan, BedDouble,
+  MapPin, User, Car, SprayCan, BedDouble, ClipboardList,
 } from 'lucide-react'
 import { TripRequestModal, TripRequestList } from '../../components/transportation/TripRequests'
 import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
 import PortalGuestStays, { useGuestStaysAvailable } from '../../components/property/PortalGuestStays'
+import PortalSurveys, { usePortalSurveys } from '../../components/surveys/PortalSurveys'
 import { daysUntil } from '../../lib/dates'
 import { residentPlace } from '../../lib/residentPlace'
 import { useTextSize, TextSizePicker, SectionHeader, usePortalNav, greeting, portalCardCls, portalHeadBtnCls, PortalTiles } from '../../components/portal/SeniorPortal'
@@ -490,6 +491,7 @@ export default function ResidentPortal() {
   // Guest apartments families can stay in (20261207_short_term_rentals.sql)
   const hasGuestStays = useGuestStaysAvailable((orgModules || []).includes('property_management') && !!resident)
   const pendingRides = rideRequests.filter(r => r.status === 'pending').length
+  const portalSurveys = usePortalSurveys()
 
   // Home tiles = the portal's sections
   const SECTIONS = [
@@ -500,6 +502,7 @@ export default function ResidentPortal() {
     hasRides && { key: 'rides', label: 'Rides', hint: 'Request a ride', icon: Car, color: 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400', badge: pendingRides, badgeLabel: 'waiting' },
     hasHousekeeping && { key: 'housekeeping', label: 'Housekeeping', hint: 'Cleaning visits', icon: SprayCan, color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400' },
     hasGuestStays && { key: 'guests', label: 'Guest Stays', hint: 'Book the guest apartment', icon: BedDouble, color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400' },
+    portalSurveys.surveys.length > 0 && { key: 'surveys', label: 'Surveys', hint: 'Tell us how we are doing', icon: ClipboardList, color: 'bg-lime-100 text-lime-700 dark:bg-lime-950/60 dark:text-lime-400', badge: portalSurveys.open, badgeLabel: 'new' },
   ].filter(Boolean)
   const section = SECTIONS.find(s => s.key === tab)
 
@@ -701,6 +704,9 @@ export default function ResidentPortal() {
 
             {/* ── GUEST STAYS ── */}
             {tab === 'guests' && resident && <PortalGuestStays resident={resident} />}
+
+            {/* ── SURVEYS ── */}
+            {tab === 'surveys' && <PortalSurveys surveys={portalSurveys.surveys} reload={portalSurveys.reload} />}
 
             {/* ── RIDES ── */}
             {tab === 'rides' && !resident && (

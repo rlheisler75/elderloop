@@ -11,6 +11,7 @@ import RSVPButton from '../../components/RSVPButton'
 import PortalMenu from '../../components/dining/PortalMenu'
 import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping'
 import PortalGuestStays, { useGuestStaysAvailable } from '../../components/property/PortalGuestStays'
+import PortalSurveys, { usePortalSurveys } from '../../components/surveys/PortalSurveys'
 import { residentPlace } from '../../lib/residentPlace'
 import {
   Heart, Bell, MessageSquare, CalendarDays, ChevronRight,
@@ -953,6 +954,7 @@ export default function FamilyPortal() {
   const viewingThread = tab === 'messages' && activeThread
   const isIL = selectedResident?.care_level === 'independent'
   const hasGuestStays = useGuestStaysAvailable(orgModules.includes('property_management'))
+  const portalSurveys = usePortalSurveys()
   // Home tiles = the portal's sections
   const SECTIONS = [
     { key: 'updates',     label: 'Updates',      hint: 'News from staff',          icon: Bell,            color: 'bg-brand-100 text-brand-700 dark:bg-brand-950/60 dark:text-brand-400' },
@@ -961,6 +963,7 @@ export default function FamilyPortal() {
     orgModules.includes('dietary') && { key: 'dining', label: 'Dining', hint: organization?.meal_ordering_enabled !== false ? 'Menu and meal delivery' : 'Menu', icon: UtensilsCrossed, color: 'bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400' },
     orgModules.includes('housekeeping') && isIL && { key: 'housekeeping', label: 'Housekeeping', hint: 'Cleaning visits', icon: SprayCan, color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-400' },
     hasGuestStays && { key: 'guests', label: 'Guest Stays', hint: 'Book the guest apartment', icon: BedDouble, color: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400' },
+    portalSurveys.surveys.length > 0 && { key: 'surveys', label: 'Surveys', hint: 'Tell us how we are doing', icon: ClipboardList, color: 'bg-lime-100 text-lime-700 dark:bg-lime-950/60 dark:text-lime-400', badge: portalSurveys.open, badgeLabel: 'new' },
     { key: 'activities',  label: 'Activities',   hint: "This week's events",       icon: CalendarDays,    color: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-400' },
     { key: 'chapel',      label: 'Chapel',       hint: liveService ? 'Live now' : 'Services and videos', icon: Church, color: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-400' },
     { key: 'photos',      label: 'Photos',       hint: 'Pictures from staff',      icon: Camera,          color: 'bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-400' },
@@ -1311,6 +1314,8 @@ export default function FamilyPortal() {
             )}
 
             {tab === 'guests' && selectedResident && <PortalGuestStays resident={selectedResident} />}
+
+            {tab === 'surveys' && <PortalSurveys surveys={portalSurveys.surveys} reload={portalSurveys.reload} />}
 
             {/* ── DINING ── */}
             {tab === 'dining' && (

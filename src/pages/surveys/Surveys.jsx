@@ -231,6 +231,7 @@ function SurveyModal({ survey, onClose, onSave }) {
     end_date:       survey?.end_date       || '',
     allow_anonymous:survey?.allow_anonymous ?? true,
     show_in_portal: survey?.show_in_portal ?? true,
+    portal_audience: survey?.portal_audience || 'both',
   })
   const [questions, setQuestions] = useState([])
   const [saving, setSaving] = useState(false)
@@ -370,17 +371,28 @@ function SurveyModal({ survey, onClose, onSave }) {
               <label className={`flex items-start gap-3 cursor-pointer p-4 rounded-xl border-2 transition-all ${form.allow_anonymous ? 'bg-brand-50 border-brand-200' : 'border-slate-200 dark:border-slate-800'}`}>
                 <input type="checkbox" checked={form.allow_anonymous} onChange={e => set('allow_anonymous', e.target.checked)} className="w-4 h-4 rounded text-brand-600 mt-0.5" />
                 <div>
-                  <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">Allow Anonymous Responses</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Anyone with the public link can respond without logging in. Name and email are optional.</div>
+                  <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">Anonymous Responses</div>
+                  <div className="text-xs text-slate-400 mt-0.5">On the public link, name and email are optional. In the portals, answers are saved with no name, no login and only the date (not the time), and the survey tells people it is anonymous. Turned off, the portal saves the person's name and says so.</div>
                 </div>
               </label>
               <label className={`flex items-start gap-3 cursor-pointer p-4 rounded-xl border-2 transition-all ${form.show_in_portal ? 'bg-brand-50 border-brand-200' : 'border-slate-200 dark:border-slate-800'}`}>
                 <input type="checkbox" checked={form.show_in_portal} onChange={e => set('show_in_portal', e.target.checked)} className="w-4 h-4 rounded text-brand-600 mt-0.5" />
                 <div>
-                  <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">Show in Resident Portal</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Logged-in residents and family members will see this survey in their portal.</div>
+                  <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">Show in the Portals</div>
+                  <div className="text-xs text-slate-400 mt-0.5">Once published, it appears as a Surveys tile in the portal, once per person (once per round for a repeating survey).</div>
                 </div>
               </label>
+              {form.show_in_portal && (
+                <div className="pl-4">
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Who sees it in the portal</label>
+                  <select value={form.portal_audience} onChange={e => set('portal_audience', e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <option value="both">Residents and family members</option>
+                    <option value="residents">Residents only</option>
+                    <option value="families">Family members only</option>
+                  </select>
+                </div>
+              )}
             </div>
           )}
         </div>
