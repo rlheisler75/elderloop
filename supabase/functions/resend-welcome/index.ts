@@ -61,10 +61,28 @@ Deno.serve(async (req: Request) => {
     const orgName = org?.name ?? 'your community'
     const email = target.email.trim().toLowerCase()
     const firstName = (target.first_name ?? '').trim() || 'there'
+    const siteUrl = Deno.env.get('SITE_URL') ?? 'https://elderloop.xyz'
+    // Two-factor steps (Duo Mobile) for people whose role requires it; a short note for everyone else.
+    const { data: mfaRequired } = await supabaseAdmin.rpc('mfa_required', { p_user: target_user_id })
+    const step = (n: number, text: string) =>
+      `<tr><td style="vertical-align:top;padding:0 10px 10px 0;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background:#e0f2fe;color:#0c4a6e;font-size:12px;font-weight:700;">${n}</span></td><td style="padding:0 0 10px;color:#475569;font-size:14px;line-height:1.5;">${text}</td></tr>`
+    const mfaBlock = mfaRequired === true
+      ? `<div style="margin:24px 0;padding:18px 20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+          <p style="margin:0 0 6px;color:#1e3a5f;font-size:15px;font-weight:700;">Two-factor sign-in with Duo Mobile</p>
+          <p style="margin:0 0 14px;color:#475569;font-size:14px;line-height:1.5;">Your role works with resident health information, so ElderLoop also asks for a 6-digit code from your phone when you sign in. Setting it up takes about a minute:</p>
+          <table cellpadding="0" cellspacing="0">
+            ${step(1, 'Install the free <strong>Duo Mobile</strong> app on your phone (App Store or Google Play).')}
+            ${step(2, 'Set your password with the button above, then sign in at <a href="' + siteUrl + '/login">' + siteUrl.replace('https://', '') + '/login</a>.')}
+            ${step(3, 'ElderLoop shows <strong>Set up two-factor sign-in</strong> with a QR code.')}
+            ${step(4, 'In Duo Mobile, tap <strong>Add</strong> (or <strong>+</strong>), choose <strong>Use QR code</strong>, and scan the code on the screen. If you are setting up on the same phone, use the key shown under the code instead.')}
+            ${step(5, 'Type the 6-digit code Duo shows for ElderLoop and press <strong>Turn on</strong>.')}
+          </table>
+          <p style="margin:4px 0 0;color:#475569;font-size:14px;line-height:1.5;">From then on, sign in with your password, open Duo Mobile, and type the current code. Codes change every 30 seconds. Lost or new phone? Ask your administrator to reset your two-factor sign-in.</p>
+        </div>`
+      : `<p style="color:#475569;font-size:14px;line-height:1.6;">Want extra protection? After you sign in, you can turn on two-factor sign-in with the free <strong>Duo Mobile</strong> app under <strong>Settings → Two-Factor Sign-In</strong>.</p>`
 
     // Our own page with the one-time code, not Supabase's action_link: email scanners
     // (Microsoft Safe Links) open every link and would use the code up.
-    const siteUrl = Deno.env.get('SITE_URL') ?? 'https://elderloop.xyz'
     const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({ type: 'recovery', email })
     const tokenHash = linkData?.properties?.hashed_token
     if (linkErr || !tokenHash) return respond({ success: false, error: linkErr?.message ?? "Couldn't create a setup link" })
@@ -87,6 +105,7 @@ Deno.serve(async (req: Request) => {
           <div style="margin:28px 0;">
             <a href="${setupLink}" style="display:inline-block;padding:12px 28px;background:#0c90e1;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:15px;">Set Up Your Password</a>
           </div>
+          ${mfaBlock}
           <p style="color:#94a3b8;font-size:13px;">This link expires in 24 hours. After setting your password, visit <a href="${siteUrl}/login">${siteUrl}/login</a> to sign in.</p>
           <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;"/>
           <p style="color:#94a3b8;font-size:12px;">Powered by ElderLoop &middot; elderloop.xyz</p>
