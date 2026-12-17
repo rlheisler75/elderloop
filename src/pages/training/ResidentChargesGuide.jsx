@@ -37,11 +37,12 @@ export default function ResidentChargesGuide() {
               { k: '•', text: <><B>Late cancellations</B>: when a resident or family member cancels a booked cleaning in their portal less than 24 hours ahead, a late-cancel charge is added. Void it if you're not charging for it.</> },
               { k: '•', text: <><B>Central Supply</B>: an item issued to a resident in Central Supply becomes a charge at that item's sale price.</> },
               { k: '•', text: <><B>Transportation</B>: a ride the scheduler marked <B>Bill the resident for this ride</B> becomes a charge once the trip is <B>Completed</B>.</> },
+              { k: '•', text: <><B>Maintenance</B>: when maintenance ticks <B>Bill the resident</B> in a work order's close-out and the job is <B>Completed</B>, the labor hours to bill become a <B>Maintenance labor</B> charge at your labor rate, and the parts amount becomes a <B>Maintenance supplies</B> charge. The work order shows whether they're waiting or billed.</> },
               { k: '•', text: <><B>Electric meters</B>: each reading of a meter billed to a resident becomes a charge, split between residents who moved in or out during the billing cycle (see <B>Electric meters &amp; moves</B> below).</> },
               { k: '•', text: <><B>Added by hand</B>: anything else, using <B>Add Charge</B> on the Charges tab.</> },
             ]} />
             <P>While a charge isn't billed yet, it follows the department's record: if the housekeeper corrects the hours or the driver adds the odometer readings, the charge updates. If the visit is reopened or the ride is unticked, the charge goes away.</P>
-            <Tip>Maintenance billed to a resident and IL meals will feed this same list as they're added.</Tip>
+            <Tip>IL meals will feed this same list once they're added.</Tip>
           </SectionBlock>
 
           <SectionBlock id="prices" num="02" title="Price List" roleNote="Billing settings"

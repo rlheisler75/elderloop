@@ -288,17 +288,73 @@ const WORK_TYPES = [
   { key: 'emergency', label: 'Emergency' },
 ]
 const numOrNull = (v) => (v === '' || v == null ? null : Math.max(0, Number(v)))
-function closeOutPayload(form) {
+// billing: the community has Resident Charges on (bill-the-resident fields are sent only then,
+// so a community without it never touches them).
+function closeOutPayload(form, billing = false) {
   return {
     work_type: form.work_type || 'routine',
     actual_hours: numOrNull(form.actual_hours),
     parts_cost: numOrNull(form.parts_cost),
     vendor_cost: numOrNull(form.vendor_cost),
+    ...(billing ? {
+      bill_resident: !!form.bill_resident && !!form.resident_id,
+      bill_hours: form.bill_resident ? numOrNull(form.bill_hours) : null,
+      bill_parts_amount: form.bill_resident ? numOrNull(form.bill_parts_amount) : null,
+      bill_note: form.bill_resident ? (form.bill_note.trim() || null) : null,
+    } : {}),
   }
 }
 const fmtCost = (n) => n == null || n === '' ? null : `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-function CloseOutFields({ form, set }) {
+// Bill the resident (20261217_wo_bill_resident.sql): when the job is Completed, labor hours and a
+// parts amount become Resident Charges for the business office to review and export.
+// locked = the business office already billed them.
+function BillResidentFields({ form, set, residentName, locked }) {
+  const cls = 'w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white dark:bg-slate-800 dark:text-slate-100 disabled:opacity-60'
+  if (!form.resident_id) {
+    return <p className="text-[11px] text-slate-400">To bill a resident for this job, pick the resident above.</p>
+  }
+  function toggle(on) {
+    set('bill_resident', on)
+    if (on) {
+      if (form.bill_hours === '' && form.actual_hours !== '') set('bill_hours', form.actual_hours)
+      if (form.bill_parts_amount === '' && form.parts_cost !== '') set('bill_parts_amount', form.parts_cost)
+    }
+  }
+  return (
+    <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2">
+      <label className="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" checked={!!form.bill_resident} disabled={locked} onChange={e => toggle(e.target.checked)}
+          className="w-4 h-4 rounded text-brand-600" />
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Bill the resident{residentName ? ` (${residentName})` : ''}</span>
+      </label>
+      {form.bill_resident && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-xs text-slate-500">Labor hours to bill
+              <input type="number" min="0" step="0.25" value={form.bill_hours} disabled={locked}
+                onChange={e => set('bill_hours', e.target.value)} className={cls} />
+            </label>
+            <label className="text-xs text-slate-500">Parts to bill ($)
+              <input type="number" min="0" step="0.01" value={form.bill_parts_amount} disabled={locked}
+                onChange={e => set('bill_parts_amount', e.target.value)} className={cls} />
+            </label>
+          </div>
+          <label className="block text-xs text-slate-500">Note for the bill (optional)
+            <input value={form.bill_note} maxLength={120} disabled={locked} onChange={e => set('bill_note', e.target.value)}
+              placeholder="e.g. Replaced garbage disposal" className={cls} />
+          </label>
+          <p className="text-[11px] text-slate-400">
+            {locked ? 'The business office already billed this. Ask them to make any change in Resident Charges.'
+              : 'When the job is Completed, these go to Resident Charges at your community\'s labor rate. The business office reviews them before they\'re billed. Leave either blank to skip it.'}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function CloseOutFields({ form, set, billing = null }) {
   const cls = 'w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white dark:bg-slate-800 dark:text-slate-100'
   return (
     <div className="space-y-2">
@@ -323,6 +379,7 @@ function CloseOutFields({ form, set }) {
         </label>
       </div>
       <p className="text-[11px] text-slate-400">Parts taken from Central Supply stock are already counted when issued. Enter only parts bought for this job.</p>
+      {billing && <BillResidentFields form={form} set={set} residentName={billing.residentName} locked={billing.locked} />}
     </div>
   )
 }
@@ -374,9 +431,17 @@ function ResidentPicker({ residents, value, onChange }) {
 // showMaintFields: Linked Asset, Est. Hours, Vendor Information, Recurring Task and
 // Internal Notes are for the Maintenance team only (see onMaintenanceTeam in WorkOrders below).
 function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, residentList, locationPaths = {}, categories, canEdit, canClose, canAssign, canTriage = true, showMaintFields = false }) {
-  const { profile, organization } = useAuth()
+  const { profile, organization, orgModules } = useAuth()
   const aiEnabled = useAiSection('maintenance')
   const fileRef = useRef()
+  // Bill the resident: the Maintenance team, in a community with Resident Charges on.
+  const billingOn = !!wo?.id && showMaintFields && (orgModules || []).includes('resident_billing')
+  const [billCharges, setBillCharges] = useState([])   // wo_billing_status(): this job's charges
+  useEffect(() => {
+    if (!billingOn || !wo?.bill_resident) { setBillCharges([]); return }
+    supabase.rpc('wo_billing_status', { p_wo: wo.id }).then(({ data }) => setBillCharges(data || []))
+  }, [billingOn, wo?.id, wo?.bill_resident, wo?.status, wo?.updated_at])
+  const billLocked = billCharges.some(c => c.status === 'billed')
   const [editing, setEditing]   = useState(!wo)
   // Tiered communities: a Maintenance employee works the job but can't re-triage it
   // (wo_employee_field_guard enforces the same in the database)
@@ -404,12 +469,19 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
     // Close-out (budget layer): labor hours, parts bought for the job, vendor cost, type
     work_type: wo.work_type || 'routine', actual_hours: wo.actual_hours ?? '',
     parts_cost: wo.parts_cost ?? '', vendor_cost: wo.vendor_cost ?? '',
+    bill_resident: !!wo.bill_resident, bill_hours: wo.bill_hours ?? '',
+    bill_parts_amount: wo.bill_parts_amount ?? '', bill_note: wo.bill_note || '',
   } : { ...EMPTY_FORM, ...(initialAsset ? {
     // Started from a scanned asset label: link the asset and start from its location
     asset_id: initialAsset.id,
     building: initialAsset.building || '',
     location_detail: initialAsset.location || '',
   } : {}) })
+  const billResident = (residentList || []).find(r => r.id === form.resident_id)
+  const billingProp = billingOn ? {
+    residentName: billResident ? `${billResident.first_name} ${billResident.last_name}` : '',
+    locked: billLocked,
+  } : null
   const [closing, setClosing]     = useState(false) // Mark Complete opens the close-out form first
   // Cancelling asks for a reason (Maranatha's WorxHub "Rejected" reasons: duplicate,
   // incorrect or incomplete information, ...). It's the note on the status-change
@@ -684,7 +756,7 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
         })
       }
       payload.status = form.status
-      Object.assign(payload, closeOutPayload(form))
+      Object.assign(payload, closeOutPayload(form, billingOn && !billLocked))
       if (form.status === 'closed' && wo.status !== 'closed') payload.completed_at = new Date().toISOString();
       ({ error: err } = await supabase.from('work_orders').update(payload).eq('id', wo.id))
     } else {
@@ -1194,14 +1266,34 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
               <div className="p-4 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl">
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Close-out</label>
                 {editing && form.status === 'closed' && wo.status !== 'closed' && checklistWarning}
-                {editing ? <CloseOutFields form={form} set={set} /> : (
-                  <div className="text-sm text-slate-700 dark:text-slate-300 flex flex-wrap gap-x-4 gap-y-1">
-                    <span>{WORK_TYPES.find(t => t.key === wo.work_type)?.label ?? 'Routine repair'}</span>
-                    {wo.actual_hours != null && <span>{Number(wo.actual_hours)} h labor</span>}
-                    {fmtCost(wo.parts_cost) && <span>Parts {fmtCost(wo.parts_cost)}</span>}
-                    {fmtCost(wo.vendor_cost) && <span>Vendor {fmtCost(wo.vendor_cost)}</span>}
-                    {wo.actual_hours == null && wo.parts_cost == null && wo.vendor_cost == null && <span className="text-slate-400">No costs recorded</span>}
-                  </div>
+                {editing ? <CloseOutFields form={form} set={set} billing={billingProp} /> : (
+                  <>
+                    <div className="text-sm text-slate-700 dark:text-slate-300 flex flex-wrap gap-x-4 gap-y-1">
+                      <span>{WORK_TYPES.find(t => t.key === wo.work_type)?.label ?? 'Routine repair'}</span>
+                      {wo.actual_hours != null && <span>{Number(wo.actual_hours)} h labor</span>}
+                      {fmtCost(wo.parts_cost) && <span>Parts {fmtCost(wo.parts_cost)}</span>}
+                      {fmtCost(wo.vendor_cost) && <span>Vendor {fmtCost(wo.vendor_cost)}</span>}
+                      {wo.actual_hours == null && wo.parts_cost == null && wo.vendor_cost == null && <span className="text-slate-400">No costs recorded</span>}
+                    </div>
+                    {billingOn && wo.bill_resident && (
+                      <div className="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <span className="font-medium">Billed to {billingProp?.residentName || 'the resident'}:</span>
+                        {billCharges.length === 0 && <span className="text-slate-400">goes to Resident Charges when the job is Completed</span>}
+                        {billCharges.map(c => (
+                          <span key={c.source}>
+                            {c.source === 'wo_labor' ? `${Number(c.quantity)} h labor` : 'Parts'}
+                            {c.amount != null && ` ${fmtCost(c.amount)}`}
+                            <span className={`ml-1.5 text-[11px] px-1.5 py-0.5 rounded ${c.status === 'billed'
+                              ? 'bg-green-50 text-green-700 dark:bg-green-950/50 dark:text-green-300'
+                              : c.status === 'void' ? 'bg-slate-100 text-slate-500 dark:bg-slate-800'
+                              : 'bg-yellow-50 text-yellow-700 dark:bg-yellow-950/50 dark:text-yellow-300'}`}>
+                              {c.status === 'billed' ? 'Billed' : c.status === 'void' ? 'Void' : 'Waiting for the business office'}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -1411,14 +1503,14 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                   <div className="mt-3 p-4 bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-900 rounded-xl">
                     <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-2">Close this job</div>
                     {checklistWarning}
-                    <CloseOutFields form={form} set={set} />
+                    <CloseOutFields form={form} set={set} billing={billingProp} />
                     <div className="flex justify-end gap-2 mt-3">
                       <button type="button" onClick={() => setClosing(false)} className="px-3 py-1.5 text-xs text-slate-500">Cancel</button>
                       <button type="button" disabled={saving}
                         onClick={async () => {
                           setSaving(true); setError('')
                           const now = new Date().toISOString()
-                          const costs = closeOutPayload(form)
+                          const costs = closeOutPayload(form, billingOn && !billLocked)
                           const { error: err } = await supabase.from('work_orders')
                             .update({ status: 'closed', completed_at: now, updated_at: now, ...costs }).eq('id', wo.id)
                           if (err) { setError(err.message); setSaving(false); return }
