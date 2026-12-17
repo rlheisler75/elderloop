@@ -185,7 +185,7 @@ function PortalEmailChange({ profileId, email, onChanged }) {
 // limited: staff without contact access see only name, room/address, care level and phone
 // (no emergency/medical contacts, family, or print); showDates: birth and admission date
 // (resident_private_fields(): also every Nursing level and Property)
-function ResidentDetail({ resident, canEdit, limited = false, showDates = !limited, onClose, onSave, onDelete }) {
+function ResidentDetail({ resident, canEdit, limited = false, showDates = !limited, onClose, onSave, onDelete, onReactivate }) {
   const { profile } = useAuth()
   const fileRef = useRef()
   const isNew = !resident
@@ -932,12 +932,17 @@ function ResidentDetail({ resident, canEdit, limited = false, showDates = !limit
         {/* Footer — only show save on info tab */}
         {tab === 'info' && !readOnly && (
           <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 flex-shrink-0">
-            {!isNew ? (
+            {isNew ? <div /> : resident.is_active === false ? (
+              <button onClick={() => onReactivate(resident)}
+                className="px-4 py-2 text-sm text-green-700 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-950/40 rounded-lg font-medium transition-colors">
+                Reactivate Resident
+              </button>
+            ) : (
               <button onClick={() => onDelete(resident.id)}
                 className="px-4 py-2 text-sm text-red-500 hover:bg-red-50 rounded-lg font-medium transition-colors">
                 Deactivate Resident
               </button>
-            ) : <div />}
+            )}
             <div className="flex gap-3">
               <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 font-medium">Cancel</button>
               <button onClick={handleSaveInfo} disabled={saving}
@@ -989,17 +994,26 @@ export default function ResidentDirectory() {
   const [selected, setSelected]     = useState(null)
   const [showDetail, setShowDetail] = useState(false)
   const [limitHit, setLimitHit]     = useState(false)
+  // Former residents: deactivated ones, shown only to people who can edit the directory so they can bring someone back
+  const [showInactive, setShowInactive] = useState(false)
+  const [inactiveCount, setInactiveCount] = useState(0)
+  const [notice, setNotice]         = useState(null)
 
-  useEffect(() => { if (organization) fetchResidents() }, [organization])
+  useEffect(() => { if (organization) fetchResidents() }, [organization, showInactive])
 
   async function fetchResidents() {
     setLoading(true)
-    const { data } = await supabase.from('residents')
-      .select(`${RESIDENT_COLS}, resident_emergency_contacts(id, name, is_primary, phone, relationship)`)
-      .eq('organization_id', organization.id)
-      .eq('is_active', true)
-      .order('last_name').order('first_name')
+    const [{ data }, { count }] = await Promise.all([
+      supabase.from('residents')
+        .select(`${RESIDENT_COLS}, resident_emergency_contacts(id, name, is_primary, phone, relationship)`)
+        .eq('organization_id', organization.id)
+        .eq('is_active', !showInactive)
+        .order('last_name').order('first_name'),
+      supabase.from('residents').select('id', { count: 'exact', head: true })
+        .eq('organization_id', organization.id).eq('is_active', false),
+    ])
     setResidents(await withResidentDates(data))
+    setInactiveCount(count || 0)
     setLoading(false)
   }
 
@@ -1019,6 +1033,20 @@ export default function ResidentDirectory() {
     await supabase.from('residents').update({ is_active: false }).eq('id', id)
     setShowDetail(false); setSelected(null)
     fetchResidents()
+  }
+  const handleReactivate = async (r) => {
+    if (!confirm(`Reactivate ${r.first_name} ${r.last_name}? They will appear in the directory again with their records.`)) return
+    setNotice(null)
+    const { data, error } = await supabase.from('residents').update({ is_active: true }).eq('id', r.id).select('id')
+    if (error || !data?.length) {
+      // trg_enforce_resident_limit refuses this when a capped plan is full
+      if (error && /limit/i.test(error.message)) { setShowDetail(false); setSelected(null); setLimitHit(true); return }
+      setNotice({ err: error?.message || "You don't have permission to reactivate residents." })
+      return
+    }
+    setShowDetail(false); setSelected(null)
+    setNotice({ ok: `${r.first_name} ${r.last_name} is active again.` })
+    if (showInactive) setShowInactive(false); else fetchResidents()
   }
 
   const filtered = residents.filter(r => {
@@ -1044,16 +1072,33 @@ export default function ResidentDirectory() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
-          <h1 className="font-display text-2xl font-semibold text-slate-800 dark:text-slate-100">Resident Directory</h1>
-          <p className="text-slate-500 text-sm mt-0.5">{residents.length} resident{residents.length !== 1 ? 's' : ''} on file</p>
+          <h1 className="font-display text-2xl font-semibold text-slate-800 dark:text-slate-100">{showInactive ? 'Former Residents' : 'Resident Directory'}</h1>
+          <p className="text-slate-500 text-sm mt-0.5">
+            {showInactive
+              ? `${residents.length} deactivated resident${residents.length !== 1 ? 's' : ''}. Open one to reactivate them.`
+              : `${residents.length} resident${residents.length !== 1 ? 's' : ''} on file`}
+          </p>
         </div>
-        {canEditDirectory && (
-          <button onClick={handleNew}
-            className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-medium transition-colors">
-            <Plus size={15} /> Add Resident
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {canEditDirectory && (showInactive || inactiveCount > 0) && (
+            <button onClick={() => { setShowInactive(v => !v); setSearch(''); setFilterCare('all'); setNotice(null) }}
+              className="px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-xl text-sm font-medium transition-colors">
+              {showInactive ? 'Back to current residents' : `Former residents (${inactiveCount})`}
+            </button>
+          )}
+          {canEditDirectory && !showInactive && (
+            <button onClick={handleNew}
+              className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-medium transition-colors">
+              <Plus size={15} /> Add Resident
+            </button>
+          )}
+        </div>
       </div>
+      {notice && (
+        <div className={`mb-4 px-4 py-3 rounded-xl text-sm ${notice.err ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300' : 'bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300'}`}>
+          {notice.err || notice.ok}
+        </div>
+      )}
 
       {/* Care level stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
@@ -1092,8 +1137,8 @@ export default function ResidentDirectory() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-slate-400">
           <User size={40} className="mx-auto mb-3 opacity-30" />
-          <p className="font-display text-lg">No residents found</p>
-          <p className="text-sm mt-1">Click "Add Resident" to build the directory.</p>
+          <p className="font-display text-lg">{showInactive ? 'No former residents found' : 'No residents found'}</p>
+          <p className="text-sm mt-1">{showInactive ? 'Deactivated residents show up here.' : 'Click "Add Resident" to build the directory.'}</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -1207,7 +1252,8 @@ export default function ResidentDirectory() {
           showDates={canSeeDates}
           onClose={() => { setShowDetail(false); setSelected(null); fetchResidents() }}
           onSave={handleSave}
-          onDelete={handleDelete} />
+          onDelete={handleDelete}
+          onReactivate={handleReactivate} />
       )}
     </div>
   )
