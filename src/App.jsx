@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext'
 import Layout from './components/layout/Layout'
 import MfaGate from './components/auth/MfaGate'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/react'
 
 // Landing & Auth
 import LandingPage from './pages/landing/LandingPage'
@@ -440,7 +441,20 @@ export default function App() {
         <Route path="*" element={<Navigate to={user ? "/app/dashboard" : "/login"} replace />} />
 
       </Routes>
-      <Analytics />
+      {/* Vercel Analytics + Speed Insights only while signed out (landing, login, signup).
+          No BAA with Vercel, so nothing is sent from signed-in screens, and query strings
+          and hashes are dropped so tokens or IDs in a URL never leave the browser. */}
+      {!user && <Analytics beforeSend={pathOnly} />}
+      {!user && <SpeedInsights beforeSend={pathOnly} />}
     </>
   )
+}
+
+function pathOnly(event) {
+  try {
+    const u = new URL(event.url)
+    return { ...event, url: u.origin + u.pathname }
+  } catch {
+    return null
+  }
 }
