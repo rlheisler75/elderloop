@@ -88,6 +88,10 @@ export default function MeterBilling({ meters, expenseCount = 0, utilityTypes, o
   const total    = lines.reduce((s, l) => s + (l.charge || 0), 0)
   const noRate   = lines.filter(l => l.charge == null).length
   const noPhoto  = lines.reduce((s, l) => s + l.missingPhotos, 0)
+  // Lower than the reading before and not a believable rollover, so saved as 0 used
+  // (meter_reading_usage trigger). Same rule as readingCheck in MeterReadings.jsx.
+  const toCheck  = lines.filter(l => l.readings.some(r => r.previous_value != null
+    && Number(r.reading_value) < Number(r.previous_value) && !(Number(r.usage) > 0)))
   const toMark   = lines.filter(l => !l.billed).flatMap(l => l.readings.filter(r => !r.billed_at).map(r => r.id))
   const lineSort = useSortable(lines, {
     resident: l => l.resident,
@@ -211,10 +215,11 @@ export default function MeterBilling({ meters, expenseCount = 0, utilityTypes, o
               {expenseCount} community-expense meter{expenseCount === 1 ? ' isn\'t' : 's aren\'t'} included. Only meters marked "Billed to resident" are billed.
             </div>
           )}
-          {readings && (unread.length > 0 || noRate > 0 || noPhoto > 0) && (
+          {readings && (unread.length > 0 || noRate > 0 || noPhoto > 0 || toCheck.length > 0) && (
             <div className="px-4 py-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl text-sm text-amber-800 dark:text-amber-300 space-y-1">
               {unread.length > 0 && <div className="flex gap-2"><AlertCircle size={15} className="flex-shrink-0 mt-0.5" />{unread.length} meter{unread.length === 1 ? ' has' : 's have'} no reading in this period: {unread.slice(0, 6).map(m => m.resident_name || `Unit ${m.unit}`).join(', ')}{unread.length > 6 ? '…' : ''}</div>}
               {noRate > 0 && <div className="flex gap-2"><AlertCircle size={15} className="flex-shrink-0 mt-0.5" />{noRate} line{noRate === 1 ? ' has' : 's have'} no rate, so no charge. Set the rate under Utility Types.</div>}
+              {toCheck.length > 0 && <div className="flex gap-2"><AlertCircle size={15} className="flex-shrink-0 mt-0.5" />{toCheck.length} meter{toCheck.length === 1 ? ' has a reading' : 's have readings'} lower than the one before that {toCheck.length === 1 ? "isn't" : "aren't"} a normal rollover, so nothing was counted. Check the photo and the meter: {toCheck.slice(0, 6).map(l => l.resident || `Unit ${l.meter.unit}`).join(', ')}{toCheck.length > 6 ? '…' : ''}</div>}
               {noPhoto > 0 && <div className="flex gap-2"><ImageOff size={15} className="flex-shrink-0 mt-0.5" />{noPhoto} reading{noPhoto === 1 ? '' : 's'} without a photo. Check those numbers before billing.</div>}
             </div>
           )}

@@ -31,6 +31,19 @@ const BILLING_TYPES = [
 const billingOf = (m) => BILLING_TYPES.find(b => b.id === m?.billing_type) || BILLING_TYPES[1]
 const isRevenue = (m) => m?.billing_type === 'revenue'
 
+// Rollover: the dial shows meters.dial_digits digits (default 5) and starts again at 0.
+// The database (meter_reading_usage trigger, 20261221_meter_rollover.sql) decides the saved usage:
+// a lower reading counts as a rollover only when that usage is believable for the meter, else 0.
+const dialWrap = (m) => Math.pow(10, Number(m?.dial_digits) || 5)
+const rolloverUsage = (prev, reading, wrap) => (((reading - prev) % wrap) + wrap) % wrap
+// 'rollover' = lower than the reading before but counted; 'check' = lower and nothing counted
+// (same rule in MeterBilling.jsx)
+const readingCheck = (r) => {
+  if (r?.previous_value == null || r?.reading_value == null) return null
+  if (Number(r.reading_value) >= Number(r.previous_value)) return null
+  return Number(r.usage) > 0 ? 'rollover' : 'check'
+}
+
 const fmtNum = (n, decimals = 2) => n != null ? Number(n).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) : '—'
 const fmtCost = (n) => n != null ? `$${fmtNum(n)}` : '—'
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` }
@@ -197,8 +210,11 @@ function AddReadingModal({ meter, lastReading, utilityType, onClose, onSave }) {
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
   const prevValue = lastReading?.reading_value
+  const wrap      = dialWrap(meter)
+  const isLower   = form.reading_value !== '' && prevValue != null && parseFloat(form.reading_value) < parseFloat(prevValue)
   const usage     = form.reading_value && prevValue != null
-    ? Math.max(0, parseFloat(form.reading_value) - parseFloat(prevValue))
+    ? (isLower ? rolloverUsage(parseFloat(prevValue), parseFloat(form.reading_value), wrap)
+               : parseFloat(form.reading_value) - parseFloat(prevValue))
     : null
   const cost      = usage != null && utilityType?.rate_per_unit
     ? usage * parseFloat(utilityType.rate_per_unit)
@@ -208,8 +224,11 @@ function AddReadingModal({ meter, lastReading, utilityType, onClose, onSave }) {
     if (!form.reading_value || isNaN(parseFloat(form.reading_value))) {
       setError('Reading value is required'); return
     }
-    if (prevValue != null && parseFloat(form.reading_value) < parseFloat(prevValue)) {
-      if (!confirm(`Reading (${form.reading_value}) is lower than previous (${prevValue}). Proceed?`)) return
+    if (isLower) {
+      if (!confirm(`This reading (${form.reading_value}) is lower than the last one (${prevValue}).\n\n`
+        + `If the meter rolled over past ${(wrap - 1).toLocaleString()}, that's ${fmtNum(usage, 0)} used. `
+        + `ElderLoop counts it only if that's normal for this meter; otherwise it's saved as 0 and marked "Check reading".\n\n`
+        + `Double-check the number and that this is the right meter. Save it?`)) return
     }
     setSaving(true)
     let photoUrl = null
@@ -470,11 +489,15 @@ function MeterHistoryModal({ meter, utilityType, onClose }) {
   useEffect(() => { fetchReadings() }, [])
 
   async function fetchReadings() {
-    const { data } = await supabase.from('meter_readings')
-      .select('*, profiles(first_name, last_name)')
+    // Name the reader link: billed_by also points at profiles, so a bare profiles() embed is
+    // ambiguous and the whole request fails (the history showed "no readings").
+    const { data, error } = await supabase.from('meter_readings')
+      .select('*, profiles:profiles!meter_readings_read_by_fkey(first_name, last_name)')
       .eq('meter_id', meter.id)
       .order('reading_date', { ascending: false })
+      .order('created_at', { ascending: false })
       .limit(24)
+    if (error) console.error('Meter history:', error.message)
     setReadings(data || [])
     setLoading(false)
   }
@@ -538,6 +561,8 @@ function MeterHistoryModal({ meter, utilityType, onClose }) {
                         {r.usage != null ? (
                           <span className="font-mono text-slate-700 dark:text-slate-300">{fmtNum(r.usage, 2)} <span className="text-slate-400 text-xs">{utilityType?.unit}</span></span>
                         ) : <span className="text-slate-300">—</span>}
+                        {readingCheck(r) === 'rollover' && <div className="text-[11px] text-slate-400">Meter rolled over</div>}
+                        {readingCheck(r) === 'check' && <div className="text-[11px] font-semibold text-amber-600 dark:text-amber-400" title="Lower than the reading before and not a believable rollover, so nothing was counted. Check the photo.">Check reading</div>}
                       </td>
                       <td className="px-4 py-3 text-sm text-right font-medium" style={{ color: utilityType?.color }}>
                         {fmtCost(r.estimated_cost)}
