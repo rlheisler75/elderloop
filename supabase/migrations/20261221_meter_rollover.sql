@@ -58,7 +58,9 @@ begin
   if tg_op = 'UPDATE' and (new.reading_value, new.previous_value) is not distinct from (old.reading_value, old.previous_value) then
     return new;
   end if;
-  if new.previous_value is not null and new.reading_value < new.previous_value then
+  -- Always recount when there's a previous reading, so a changed previous_value (after a
+  -- removed reading, see meter_reading_remove) fixes the usage too.
+  if new.previous_value is not null then
     new.usage := meter_usage_for(new.meter_id, new.previous_value, new.reading_value, new.id);
     new.estimated_cost := case when new.rate_per_unit is not null then new.usage * new.rate_per_unit end;
   end if;
@@ -69,6 +71,65 @@ drop trigger if exists trg_meter_reading_usage on public.meter_readings;
 create trigger trg_meter_reading_usage
   before insert or update of reading_value, previous_value on public.meter_readings
   for each row execute function public.meter_reading_usage();
+
+-- Remove a reading saved by mistake (wrong meter, typo, entered twice), before it's billed.
+-- Who: the person who took it, Meters supervisor+, or anyone who can bill resident charges.
+-- The next reading on that meter is re-linked to the one before, so its usage is recounted.
+-- Logged in audit_log as METER_READING_REMOVED with the old values.
+create or replace function public.meter_reading_remove(p_reading uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  r meter_readings%rowtype;
+  v_next uuid;
+begin
+  select * into r from meter_readings where id = p_reading for update;
+  if not found or r.organization_id is distinct from get_my_org_id() then
+    raise exception 'Reading not found.' using errcode = 'P0002';
+  end if;
+  if not (select mfa_ok()) then
+    raise exception 'Two-factor sign-in is required.' using errcode = '42501';
+  end if;
+  if not (r.read_by = auth.uid() and t_member('meters'))
+     and not t_at_least('meters', 'supervisor')
+     and not can('resident_billing', 'edit') then
+    raise exception 'Only the person who took this reading, a Meters supervisor or the business office can remove it.'
+      using errcode = '42501', hint = 'meter_remove';
+  end if;
+  if r.billed_at is not null or exists (
+       select 1 from meter_reading_shares s join resident_charges c on c.source = 'meter' and c.source_id = s.id
+        where s.reading_id = r.id and c.status = 'billed') then
+    raise exception 'This reading has been billed, so it can''t be removed. Ask the business office.'
+      using errcode = '42501', hint = 'meter_billed';
+  end if;
+  if length(trim(coalesce(p_reason, ''))) < 3 then
+    raise exception 'Say why the reading is being removed.' using errcode = '22023';
+  end if;
+
+  select id into v_next from meter_readings
+   where meter_id = r.meter_id and id <> r.id
+     and (reading_date, created_at) > (r.reading_date, r.created_at)
+   order by reading_date, created_at limit 1;
+
+  perform log_audit_event('METER_READING_REMOVED', 'meter_readings', r.id::text,
+    jsonb_build_object('meter_id', r.meter_id, 'reading_date', r.reading_date, 'reading_value', r.reading_value,
+                       'previous_value', r.previous_value, 'usage', r.usage, 'read_by', r.read_by, 'photo_url', r.photo_url),
+    null, trim(p_reason));
+
+  -- pending charges for its shares go with it (trg_meter_share_deleted)
+  delete from meter_readings where id = r.id;
+
+  if v_next is not null then
+    update meter_readings set previous_value = r.previous_value
+     where id = v_next and billed_at is null and previous_value is not distinct from r.reading_value;
+  end if;
+end $$;
+
+revoke all on function public.meter_reading_remove(uuid, text) from public, anon;
+grant execute on function public.meter_reading_remove(uuid, text) to authenticated;
 
 -- Recount readings already saved as 0 used because they were lower than the one before
 -- (not billed ones only). Misreads stay 0; the reshare trigger updates their charges.

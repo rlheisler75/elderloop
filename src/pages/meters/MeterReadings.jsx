@@ -481,10 +481,30 @@ function AddMeterModal({ orgId, utilityTypes, residents, meter, defaultBilling =
 }
 
 // ── Meter History Modal ────────────────────────────────────────
-function MeterHistoryModal({ meter, utilityType, onClose }) {
+function MeterHistoryModal({ meter, utilityType, onClose, onChanged }) {
+  const { profile, can } = useAuth()
+  const tierAccess = useTierAccess('meters')
   const [readings, setReadings] = useState([])
   const [loading, setLoading]   = useState(true)
   const [viewPhoto, setViewPhoto] = useState(null)   // reading whose photo is open
+  const [removing, setRemoving] = useState(null)     // reading being removed
+  const [reason, setReason]     = useState('')
+  const [removeError, setRemoveError] = useState('')
+  const [busy, setBusy]         = useState(false)
+
+  // Same rule as meter_reading_remove(): the person who took it, Meters supervisor+, or the
+  // business office (resident_billing edit), and only while it isn't billed.
+  const canRemove = (r) => !r.billed_at && (r.read_by === profile?.id || tierAccess.atLeast('supervisor') || can?.('resident_billing', 'edit'))
+
+  async function removeReading() {
+    setBusy(true); setRemoveError('')
+    const { error } = await supabase.rpc('meter_reading_remove', { p_reading: removing.id, p_reason: reason })
+    setBusy(false)
+    if (error) { setRemoveError(error.message); return }
+    setRemoving(null); setReason('')
+    await fetchReadings()
+    onChanged?.()
+  }
 
   useEffect(() => { fetchReadings() }, [])
 
@@ -536,6 +556,7 @@ function MeterHistoryModal({ meter, utilityType, onClose }) {
                   <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">Usage</th>
                   <th className="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wide">{isRevenue(meter) ? 'Charge' : 'Est. Cost'}</th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">Read By</th>
+                  <th className="pr-3 py-3"><span className="sr-only">Remove</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -569,6 +590,16 @@ function MeterHistoryModal({ meter, utilityType, onClose }) {
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-400">
                         {r.profiles ? `${r.profiles.first_name} ${r.profiles.last_name}` : '—'}
+                        {r.billed_at && <div className="text-[11px] text-slate-400">Billed</div>}
+                      </td>
+                      <td className="pr-3 py-3 text-right">
+                        {canRemove(r) && (
+                          <button onClick={() => { setRemoving(r); setReason(''); setRemoveError('') }}
+                            className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                            title="Remove this reading (saved by mistake)">
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )
@@ -594,6 +625,35 @@ function MeterHistoryModal({ meter, utilityType, onClose }) {
                 {viewPhoto.profiles && ` · ${viewPhoto.profiles.first_name} ${viewPhoto.profiles.last_name}`}
               </span>
               <button onClick={() => setViewPhoto(null)} className="px-3 py-1.5 bg-white/15 hover:bg-white/25 rounded-lg">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {removing && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+            <div>
+              <h3 className="font-display font-semibold text-slate-800 dark:text-slate-100">Remove this reading?</h3>
+              <p className="text-sm text-slate-500 mt-1">
+                <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">{fmtNum(removing.reading_value, 0)}</span>
+                {' '}on {new Date(removing.reading_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.
+                {' '}The next reading is then counted from the one before it. Re-enter the right number afterwards if needed.
+              </p>
+            </div>
+            {removeError && <div className="px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">{removeError}</div>}
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Why? *</label>
+              <input value={reason} onChange={e => setReason(e.target.value)} autoFocus
+                placeholder="e.g. Wrong meter, typo, entered twice"
+                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setRemoving(null)} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">Cancel</button>
+              <button onClick={removeReading} disabled={busy || reason.trim().length < 3}
+                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg">
+                {busy ? 'Removing…' : 'Remove reading'}
+              </button>
             </div>
           </div>
         </div>
@@ -931,7 +991,8 @@ export default function MeterReadings() {
         <MeterHistoryModal
           meter={historyMeter}
           utilityType={utilityTypes.find(t => t.id === historyMeter.utility_type_id)}
-          onClose={() => setHistoryMeter(null)} />
+          onClose={() => setHistoryMeter(null)}
+          onChanged={fetchAll} />
       )}
       {editingMeter && (
         <AddMeterModal
