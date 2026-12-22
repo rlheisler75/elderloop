@@ -61,7 +61,7 @@ const MAX_PER_SIGNIN = 25 // notes sent with one sign-in
 
 // Where the sign-in window may return to.
 const allowedOrigins = () => new Set([
-  SITE_URL, 'https://elderloop.xyz', 'https://www.elderloop.xyz', 'http://localhost:5192',
+  SITE_URL, 'https://elderloop.xyz', 'https://www.elderloop.xyz', 'http://localhost:5192', 'http://localhost:5180',
   ...env('PCC_RETURN_ORIGINS').split(',').map(s => s.trim()).filter(Boolean),
 ])
 
@@ -169,6 +169,35 @@ Deno.serve(async (req: Request) => {
       if (!mfaOk) return json({ success: false, error: 'Two-factor sign-in required' }, 403)
 
       const body = await req.json().catch(() => ({}))
+
+      // Sandbox check (20261222_pcc_test_signin.sql): ElderLoop support signs in only, to prove the
+      // handshake works. Nothing is prepared or posted; the tokens are revoked straight away.
+      if (body.test_signin) {
+        const { data: me } = await admin.from('profiles').select('role').eq('id', user.id).single()
+        if (me?.role !== 'super_admin') return json({ success: false, error: 'Only ElderLoop support can run a test sign-in' }, 403)
+        const origin = String(body.return_origin ?? '').replace(/\/$/, '')
+        if (!allowedOrigins().has(origin)) return json({ success: false, error: 'Unknown return address' }, 400)
+        const testOrg = String(body.org_uuid ?? '').trim().toLowerCase()
+        if (!/^[0-9a-f-]{36}$/.test(testOrg)) return json({ success: false, error: 'org_uuid is required' }, 400)
+        if (!configured) return json({ success: false, error: 'PointClickCare keys are not set' }, 409)
+        const { data: demo } = await admin.from('organizations').select('id').eq('is_demo', true).limit(1).single()
+        if (!demo) return json({ success: false, error: 'No demo community' }, 500)
+        const state = randomString(32)
+        await admin.from('pcc_oauth_states').delete().lt('expires_at', new Date().toISOString())
+        const { error: stErr } = await admin.from('pcc_oauth_states').insert({
+          state, outbound_id: null, outbound_ids: [], test_org_uuid: testOrg, user_id: user.id,
+          organization_id: demo.id, code_verifier: randomString(48), return_origin: origin,
+        })
+        if (stErr) throw stErr
+        const u = new URL(AUTHORIZE)
+        u.searchParams.set('response_type', 'code')
+        u.searchParams.set('client_id', env('PCC_CLIENT_ID'))
+        u.searchParams.set('redirect_uri', redirectUri())
+        u.searchParams.set('scope', SCOPE)
+        u.searchParams.set('state', state)
+        return json({ success: true, url: u.toString() })
+      }
+
       const ids: string[] = [...new Set((Array.isArray(body.outbound_ids) ? body.outbound_ids : [body.outbound_id]).filter(Boolean).map(String))]
       const origin = String(body.return_origin ?? '').replace(/\/$/, '')
       if (!allowedOrigins().has(origin)) return json({ success: false, error: 'Unknown return address' }, 400)
@@ -242,6 +271,49 @@ Deno.serve(async (req: Request) => {
     const { data: rows } = await admin.from('pcc_oauth_states').delete().eq('state', state).select('*')
     const st = rows?.[0]
     if (!st) return done(SITE_URL, 'expired', undefined, 'This sign-in link was already used or has expired. Press Send again.')
+
+    // Test sign-in: exchange the code, check the identity token and the user, revoke, post nothing.
+    if (st.test_org_uuid) {
+      if (q.get('error')) return done(st.return_origin, 'cancelled', undefined, `Test sign-in cancelled (${q.get('error')}).`)
+      if (new Date(st.expires_at).getTime() < Date.now()) return done(st.return_origin, 'expired', undefined, 'The test sign-in took too long.')
+      let at = '', rt = ''
+      try {
+        const tokRes = await fetch(TOKEN, {
+          method: 'POST',
+          headers: { 'Authorization': basicAuth(), 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ grant_type: 'authorization_code', code: q.get('code') ?? '', redirect_uri: redirectUri() }).toString(),
+          signal: AbortSignal.timeout(20000),
+        })
+        const raw = await tokRes.text()
+        let tok: any = {}
+        try { tok = JSON.parse(raw) } catch { /* not JSON */ }
+        if (!tokRes.ok || !tok?.access_token) {
+          const why = [tok?.error, tok?.error_description].filter(Boolean).join(': ') || raw.replace(/\s+/g, ' ').slice(0, 160)
+          throw new Error(`Token exchange failed (${tokRes.status}${why ? `, ${why}` : ''})`)
+        }
+        at = tok.access_token; rt = tok.refresh_token ?? ''
+        const claims = await validateIdToken(tok.id_token)
+        const tokOrg = String(tok.metadata?.orgUuid ?? '').toLowerCase()
+        const orgNote = !tokOrg ? 'no org in token' : tokOrg === st.test_org_uuid ? 'org matches' : 'DIFFERENT org'
+        const who = await pccUserName(at, st.test_org_uuid, String(claims.sub))
+        return done(st.return_origin, 'test_ok', undefined, `Signed in as ${who}; identity token valid; ${orgNote}; tokens revoked; nothing posted.`)
+      } catch (e) {
+        console.error('pcc-note-signin test', e)
+        return done(st.return_origin, 'test_failed', undefined, String((e as Error).message ?? e))
+      } finally {
+        for (const [token, hint] of [[rt, 'refresh_token'], [at, 'access_token']]) {
+          if (!token) continue
+          await fetch(REVOKE, {
+            method: 'POST',
+            headers: { 'Authorization': basicAuth(), 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ token, token_type_hint: hint }).toString(),
+            signal: AbortSignal.timeout(10000),
+          }).then(r => { if (!r.ok) console.error('pcc-note-signin test revoke', hint, r.status) })
+            .catch(err => console.error('pcc-note-signin test revoke', hint, err))
+        }
+      }
+    }
+
     const ids: string[] = st.outbound_ids?.length ? st.outbound_ids : [st.outbound_id]
     if (new Date(st.expires_at).getTime() < Date.now()) {
       return done(st.return_origin, 'expired', ids[0], 'The sign-in took too long. Press Send again.')

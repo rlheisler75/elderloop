@@ -70,7 +70,19 @@ async function pccToken(): Promise<string> {
     body: 'grant_type=client_credentials',
     signal: AbortSignal.timeout(20000),
   })
-  if (!res.ok) throw new Error(`PointClickCare sign-in failed (${res.status})`)
+  if (!res.ok) {
+    // OAuth error codes only (e.g. invalid_client); never echoes the key or secret
+    let reason = ''
+    const raw = await res.text().catch(() => '')
+    try { const e = JSON.parse(raw); reason = [e?.error, e?.error_description, e?.message].filter(Boolean).join(': ') } catch { /* not JSON */ }
+    if (!reason) reason = raw.replace(/\s+/g, ' ').trim()
+    reason = reason.slice(0, 200)
+    // Setup check: shape of the stored key/secret (lengths and stray spaces only, never the values)
+    if (res.status === 400 || res.status === 401) {
+      reason += ` [key ${id.length} chars${id !== id.trim() ? ', has spaces' : ''}; secret ${secret.length} chars${secret !== secret.trim() ? ', has spaces' : ''}]`
+    }
+    throw new Error(`PointClickCare sign-in failed (${res.status}${reason ? `, ${reason}` : ''})`)
+  }
   const body = await res.json()
   if (!body?.access_token) throw new Error('PointClickCare sign-in returned no token')
   return body.access_token
@@ -93,6 +105,27 @@ async function pccCurrentPatients(token: string, orgUuid: string, facId: string)
     if (!hasMore) return all
   }
   throw new Error(`PointClickCare returned more than ${MAX_PAGES} pages; stopped without changing anything`)
+}
+
+// The org's facilities (ID + name only), for setting up a community's Facility ID.
+// Tries the documented path first; reports each status so a wrong path is obvious.
+async function pccFacilities(token: string, orgUuid: string) {
+  const tried: string[] = []
+  for (const path of ['facs', 'facilities']) {
+    const res = await fetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/${path}`, {
+      headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
+      signal: AbortSignal.timeout(30000),
+    })
+    tried.push(`${path}: ${res.status}`)
+    if (!res.ok) continue
+    const body = await res.json()
+    const rows = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
+    return { facilities: rows.map((f: Record<string, unknown>) => ({
+      facId: f.facId ?? f.facilityId ?? f.id, name: f.facilityName ?? f.name ?? null,
+      active: f.active ?? f.isActive ?? null,
+    })), tried }
+  }
+  return { facilities: null, tried }
 }
 
 // ── Mapping ─────────────────────────────────────────────────────
@@ -139,8 +172,9 @@ Deno.serve(async (req: Request) => {
   try {
     const url = Deno.env.get('SUPABASE_URL') ?? ''
     const authHeader = req.headers.get('Authorization') ?? ''
-    const { organization_id } = await req.json()
-    if (!organization_id) return json({ success: false, error: 'organization_id is required' })
+    const reqBody = await req.json()
+    const { organization_id } = reqBody
+    if (!organization_id && reqBody?.action !== 'list_facilities') return json({ success: false, error: 'organization_id is required' })
 
     const asCaller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
       global: { headers: { Authorization: authHeader } },
@@ -159,6 +193,19 @@ Deno.serve(async (req: Request) => {
     const { data: caller } = await admin.from('profiles')
       .select('email, role, organization_id').eq('id', user.id).single()
     const isSuperAdmin = caller?.role === 'super_admin'
+
+    // Setup helper: list an org's facility IDs and names (no resident data). Super admins only.
+    if (reqBody?.action === 'list_facilities') {
+      if (!isSuperAdmin) return json({ success: false, error: 'Only ElderLoop support can list PointClickCare facilities' }, 403)
+      const orgUuid = String(reqBody.org_uuid ?? '').trim()
+      if (!/^[0-9a-f-]{36}$/i.test(orgUuid)) return json({ success: false, error: 'org_uuid is required' })
+      if (!Deno.env.get('PCC_CLIENT_ID') || !Deno.env.get('PCC_CLIENT_SECRET')) {
+        return json({ success: false, error: "PointClickCare API access isn't set up for ElderLoop yet" })
+      }
+      const token = await pccToken()
+      return json({ success: true, ...(await pccFacilities(token, orgUuid)) })
+    }
+
     if (!caller || !(isSuperAdmin || (caller.role === 'org_admin' && caller.organization_id === organization_id))) {
       return json({ success: false, error: 'Only an Org Admin of this community can sync from PointClickCare' }, 403)
     }
