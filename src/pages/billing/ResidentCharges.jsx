@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext'
 import { Receipt, Download, X, Plus, Search, Upload, AlertTriangle, CheckCircle2, RotateCcw, Hash, Tag, Gauge } from 'lucide-react'
 import { parseDay } from '../../lib/dates'
 import MeterMoves from './MeterMoves'
+import ReadingCheck from '../../components/meters/ReadingCheck'
 import { useSortable, SortTh } from '../../hooks/useSortable'
 
 export const SOURCES = {
@@ -288,6 +289,7 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(new Set())
   const [open, setOpen] = useState(null) // charge | 'new'
+  const [showCheck, setShowCheck] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState(null)
   const [format, setFormat] = useState('pcc')
@@ -368,6 +370,11 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
           </label>
           <span className="text-slate-500">{chosen.length} selected · {money(total)}</span>
           <div className="flex-1" />
+          {charges.some(c => c.source === 'meter' && c.status === 'pending') && (
+            <button onClick={() => setShowCheck(true)} className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg text-sm hover:border-brand-300" title="Look for meter reading problems before you export">
+              Check meter readings
+            </button>
+          )}
           <select value={format} onChange={e => setFormat(e.target.value)} className="px-2 py-1.5 border border-slate-200 rounded-lg text-sm bg-white dark:bg-slate-800 dark:border-slate-700">
             {FORMATS.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}
           </select>
@@ -421,6 +428,7 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
         <ChargeModal charge={open === 'new' ? null : open} residents={residents} items={items} canEdit={open === 'new' ? perms.create : perms.edit}
           onClose={() => setOpen(null)} onSaved={() => { setOpen(null); reload() }} />
       )}
+      {showCheck && <ReadingCheck onClose={() => setShowCheck(false)} onChanged={reload} />}
     </div>
   )
 }

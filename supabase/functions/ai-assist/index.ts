@@ -30,6 +30,10 @@
 //   comm_draft — write, improve, or translate a broadcast message or announcement
 //               (title/subject, body, suggested category), adapted to the audience
 //               type and SMS length. No recipient names are sent.
+//   meter_review — review the meter reading problems found by meter_reading_check()
+//               (run as the caller, so the same permissions apply) and give plain advice
+//               per item, e.g. the likely right number for a missed digit. Only homes,
+//               meter numbers and readings are sent, never resident names.
 //
 // Deploy: supabase functions deploy ai-assist
 // Secrets: ANTHROPIC_API_KEY (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are built in)
@@ -44,7 +48,7 @@ const ALLOWED_MODELS = ['claude-haiku-4-5-20251001', 'claude-sonnet-5', 'claude-
 const DEFAULT_MODEL = 'claude-haiku-4-5-20251001'
 // Which Admin Panel section each task belongs to (ai_settings.section)
 const TASK_SECTIONS: Record<string, string> = {
-  wo_triage: 'maintenance',
+  wo_triage: 'maintenance', meter_review: 'maintenance',
   ss_case_note: 'social_services', ss_care_conference: 'social_services', ss_goal_suggest: 'social_services',
   mk_email_draft: 'marketing',
   comm_draft: 'communication',
@@ -152,6 +156,7 @@ Deno.serve(async (req) => {
       case 'ss_goal_suggest':    return json(await ssGoalSuggest(orgId, user.id, model, body))
       case 'mk_email_draft':     return json(await mkEmailDraft(orgId, user.id, model, body))
       case 'comm_draft':         return json(await commDraft(orgId, user.id, model, body))
+      case 'meter_review':       return json(await meterReview(orgId, user.id, model, token))
       default:             return json({ error: 'Unknown task' }, 400)
     }
   } catch (err) {
@@ -162,10 +167,10 @@ Deno.serve(async (req) => {
 
 // ── Shared Claude call ────────────────────────────────────────────
 // Returns parsed JSON matching `schema`, or null if the model declined.
-async function askClaude(orgId: string, userId: string, model: string, task: string, system: string, prompt: string, schema: object) {
+async function askClaude(orgId: string, userId: string, model: string, task: string, system: string, prompt: string, schema: object, maxTokens = 2000) {
   const response = await anthropic.beta.messages.create({
     model,
-    max_tokens: 2000,
+    max_tokens: maxTokens,
     // Haiku 4.5 rejects `effort`; Sonnet 5 / Opus 5 take it (low keeps these
     // routine drafting tasks fast and cheap)
     output_config: model.startsWith('claude-haiku')
@@ -552,4 +557,73 @@ Rules:
     if (shorter?.body && shorter.body.length < result.body.length) result = shorter
   }
   return { suggestion: result }
+}
+
+// ── meter_review ──────────────────────────────────────────────────
+// Reads meter_reading_check() as the caller (Meters / Resident Charges permission + mfa_ok),
+// sends homes, meter numbers and readings only (never resident names) and returns advice per item.
+type CheckRow = {
+  kind: string; severity: string; meter_id: string; reading_id: string | null; home: string; meter_number: string | null
+  reading_date: string | null; reading_value: number | null; previous_value: number | null; usage: number | null; avg_usage: number | null
+  photo_url: string | null
+}
+
+async function meterReview(orgId: string, userId: string, model: string, token: string) {
+  const asCaller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const { data, error } = await asCaller.rpc('meter_reading_check')
+  if (error) throw new Error(error.message)
+  // FYI rows are many (every rollover) and need no advice, except rollovers, where a missed digit hides
+  const rows = ((data || []) as CheckRow[]).filter(r => r.severity !== 'info' || r.kind === 'rollover').slice(0, 150)
+  if (!rows.length) return { summary: 'No problems to review.', items: [] }
+
+  const { data: meters } = await admin.from('meters').select('id, dial_digits').eq('organization_id', orgId)
+  const digits = Object.fromEntries((meters || []).map(m => [m.id, m.dial_digits || 5]))
+  const n = (v: number | null) => v == null ? '-' : String(Number(v))
+  const lines = rows.map((r, i) => [
+    `#${i}`, `[${r.severity}]`, r.kind, `home: ${r.home}`, r.meter_number ? `meter #${r.meter_number}` : '',
+    `dial digits: ${digits[r.meter_id] ?? 5}`,
+    r.reading_id ? `previous ${n(r.previous_value)}, entered ${n(r.reading_value)}, counted ${n(r.usage)}, usual ${n(r.avg_usage)}` : '',
+    r.photo_url ? 'has photo' : (r.reading_id ? 'no photo' : ''),
+  ].filter(Boolean).join(' | ')).join('\n')
+
+  const schema = {
+    type: 'object',
+    properties: {
+      summary: { type: 'string' },
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            index: { type: 'integer' },
+            priority: { type: 'string', enum: ['fix_now', 'check', 'fine'] },
+            advice: { type: 'string' },
+          },
+          required: ['index', 'priority', 'advice'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['summary', 'items'],
+    additionalProperties: false,
+  }
+
+  const system = `You help the maintenance manager of a senior living community check electric meter readings before they are billed to residents.
+Each line is one problem the system found. Kinds: duplicate (two unbilled readings on one meter), not_counted (lower than the last reading and not a believable rollover, so 0 was billed), same_number (almost the same reading as another meter: often the wrong meter was read, or the readings were swapped), zero, high, low (versus the usual), nobody (no resident on the meter, so it is not billed), not_linked / no_billing_id (the charge can't be exported), moved_out, missing (no reading this cycle), shared_meter_number, rollover (lower than the last reading, counted as the dial going past 0).
+For each line give one or two short, plain sentences: what most likely happened and exactly what to do. Use the numbers. Typical causes: a dropped or extra digit (compare the digit count of the previous and entered numbers; suggest the likely full number, e.g. previous 110182 and entered 11046 is probably 110460 or 111046), a leading 1 left off when the dial shows more digits than were typed, two meters read in the wrong order, the same meter entered twice, a vacant home (low or nobody), winter heating (several electric homes high at once).
+Priority: fix_now = it would bill the wrong amount or block the export; check = look at the photo or ask; fine = probably correct (for example a believable rollover with the same digit count, or low use in a home nobody lives in).
+Only give advice for rollover lines when the digit counts differ or the usage is unusual; otherwise mark them fine with a short note.
+Say "check the photo" when there is one. Never invent readings that aren't suggested by the numbers. The summary is 2-3 sentences: how many need fixing before billing and the main patterns.`
+
+  const result = await askClaude(orgId, userId, model, 'meter_review', system, lines, schema, 12000)
+  if (!result) return { summary: '', items: [] }
+  const items = (result.items || [])
+    .filter((a: { index: number }) => Number.isInteger(a.index) && a.index >= 0 && a.index < rows.length)
+    .map((a: { index: number; priority: string; advice: string }) => {
+      const r = rows[a.index]
+      return { kind: r.kind, meter_id: r.meter_id, reading_id: r.reading_id, priority: a.priority, advice: a.advice }
+    })
+  return { summary: result.summary, items }
 }
