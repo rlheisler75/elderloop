@@ -29,6 +29,12 @@ export async function sendWithPointClickCare(idsOrPrepare) {
     body: { outbound_ids: ids, return_origin: window.location.origin },
   })
   const startError = error ? await readFnError(error) : (!data?.success ? data?.error : null)
+  if (!startError && data?.done) {
+    // Already signed in to PointClickCare during this ElderLoop session: sent without a sign-in.
+    popup?.close()
+    if (data.kept_signin) markKeptSignIn()
+    return { result: data.result, message: data.message }
+  }
   if (startError || !data?.url) {
     popup?.close()
     return { result: 'failed', message: startError || 'Could not start PointClickCare sign-in.' }
@@ -44,11 +50,35 @@ export async function sendWithPointClickCare(idsOrPrepare) {
     const finish = (r) => { window.removeEventListener('message', onMsg); clearInterval(poll); resolve(r) }
     const onMsg = (e) => {
       if (e.origin !== window.location.origin || e.data?.type !== 'pcc-signin') return
+      if (['sent', 'partial', 'failed'].includes(e.data.result)) markKeptSignIn()
       finish({ result: e.data.result, message: e.data.message })
     }
     window.addEventListener('message', onMsg)
     const poll = setInterval(() => { if (popup.closed) finish({ result: 'closed' }) }, 700)
   })
+}
+
+// The sign-in is kept on the server for this ElderLoop session (pcc_user_sessions). This browser
+// remembers that it may have one, so signing out of ElderLoop asks the server to revoke it.
+// (pg_cron 'pcc-session-sweep' also revokes any whose ElderLoop session ended without a sign-out.)
+const KEPT_KEY = 'elderloop_pcc_signed_in'
+function markKeptSignIn() {
+  try { localStorage.setItem(KEPT_KEY, '1') } catch { /* storage blocked: the sweep still revokes it */ }
+}
+
+// Revoke the kept PointClickCare sign-in. Called by signOut() and endIdleSession() before the
+// ElderLoop session ends; never waits more than 4 seconds and never throws.
+export async function pccSignOut() {
+  let flagged = true
+  try { flagged = localStorage.getItem(KEPT_KEY) === '1' } catch { /* unknown: ask anyway */ }
+  if (!flagged) return
+  try {
+    await Promise.race([
+      supabase.functions.invoke('pcc-note-signin', { body: { action: 'signout' } }),
+      new Promise(r => setTimeout(r, 4000)),
+    ])
+  } catch { /* the sweep revokes it within minutes */ }
+  try { localStorage.removeItem(KEPT_KEY) } catch { /* blocked */ }
 }
 
 // supabase.functions.invoke puts a non-2xx body in error.context

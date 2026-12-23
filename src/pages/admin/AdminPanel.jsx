@@ -20,6 +20,7 @@ import HealthDataAccessTab from './HealthDataAccessTab'
 import PccOutboundQueue from '../../components/pcc/PccOutboundQueue'
 import PccAuthorizationLetter from './PccAuthorizationLetter'
 import { CreditCard, Sparkles, Lock, ShieldCheck, ShieldAlert, RotateCcw, PartyPopper, MailPlus } from 'lucide-react'
+import WebsiteSettings from '../../components/website/WebsiteSettings'
 import { planAllowsModule, PHI_MODULES } from '../../lib/planModules'
 import { ALL_STATES } from '../../lib/complianceStates'
 import { DepartmentLevelEditor, getOrgDepartments } from '../staff/StaffManagement'
@@ -1083,6 +1084,7 @@ export default function AdminPanel() {
     { key: 'billing',      label: 'Billing',            icon: CreditCard },
     { key: 'ai',           label: 'AI Add-on',          icon: Sparkles },
     { key: 'celebrations', label: 'Celebrations',       icon: PartyPopper },
+    { key: 'website',      label: 'Website',            icon: Globe },
   ].filter(t => canManagePlatform || t.key === 'billing')
 
   return (
@@ -1318,6 +1320,7 @@ export default function AdminPanel() {
 
       {tab === 'ai' && <AiSettingsTab orgId={currentOrgId} />}
       {tab === 'celebrations' && <CelebrationsTab orgId={currentOrgId} />}
+      {tab === 'website' && canManagePlatform && <WebsiteSettings key={currentOrgId} orgId={currentOrgId} canEdit hiringOn={!!orgModules.find(m => m.module_key === 'hiring')?.is_enabled} />}
       {tab === 'phi_access' && <HealthDataAccessTab orgId={currentOrgId} orgName={selectedOrg?.name || organization?.name} />}
 
       {/* ── LISTS TAB ── */}

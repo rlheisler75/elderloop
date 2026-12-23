@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useTrainingHome } from './TrainingComponents'
-import { Sparkles, HeartHandshake, ArrowRight, UtensilsCrossed, Stethoscope, Wrench, SprayCan, CalendarDays, Church, Megaphone, MessageSquare, Car, Building2, Package, ShieldCheck, Gauge, Laptop, Contact, Heart, AlertTriangle, CalendarClock, Users, Clock, ClipboardList, KeyRound, Settings, Wallet, Smartphone, ListChecks, HelpCircle, GraduationCap, Receipt } from 'lucide-react'
+import { Sparkles, HeartHandshake, ArrowRight, UtensilsCrossed, Stethoscope, Wrench, SprayCan, CalendarDays, Church, Megaphone, MessageSquare, Car, Building2, Package, ShieldCheck, Gauge, Laptop, Contact, Heart, AlertTriangle, CalendarClock, Users, Clock, ClipboardList, KeyRound, Settings, Wallet, Smartphone, ListChecks, HelpCircle, GraduationCap, Receipt, Globe } from 'lucide-react'
 
 const GUIDES = [
   {
@@ -57,6 +57,13 @@ const GUIDES = [
     icon: Receipt,
     title: 'Resident Charges (Billing)',
     desc: 'For the business office: how charges arrive from Housekeeping, Central Supply, Transportation and electric meters, the price list and charge codes, billing IDs from PointClickCare, recording meter move-ins and move-outs, reviewing and voiding charges, and exporting the PointClickCare upload file.',
+    tag: '7 sections',
+  },
+  {
+    to: '/training/website',
+    icon: Globe,
+    title: 'Website Connection (for your webmaster)',
+    desc: 'Showing open jobs, the job application, chapel services, events and the waiting list sign-up on your own website: turning parts on, the paste-in code, what each part looks like, matching your site\'s style, testing, and the endpoints for custom builds.',
     tag: '7 sections',
   },
   {

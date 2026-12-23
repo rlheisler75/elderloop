@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { pccSignOut } from '../components/pcc/pccSignIn'
 
 // HIPAA auto-logoff: sign out after a community-chosen idle time (30 minutes unless set).
 //
@@ -82,6 +83,7 @@ export async function endIdleSession(note, label = '30 minutes') {
   try {
     await supabase.rpc('log_audit_event', { p_action: 'AUTO_LOGOFF', p_notes: note })
   } catch (_) { /* non-blocking — don't let audit failure block sign-out */ }
+  await pccSignOut()   // revoke a kept PointClickCare sign-in (PointClickCare rule; never throws)
   try {
     localStorage.removeItem('elderloop_super_admin_org')
     sessionStorage.setItem('elderloop_timed_out', label)   // the login page says why (Login.jsx)

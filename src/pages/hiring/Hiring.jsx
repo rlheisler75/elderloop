@@ -4,7 +4,8 @@
 // Permissions: view = see applications, create = post jobs, edit = work applications and
 // add notes, approve = Hired / Not hired, delete = delete, settings = website settings.
 import { useState, useEffect, useMemo, useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, Link } from 'react-router-dom'
+import WebsiteSettings from '../../components/website/WebsiteSettings'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { Briefcase, Inbox, Globe, Plus, X, Search, Printer, FileText, Star, Trash2, Copy, Check } from 'lucide-react'
@@ -435,71 +436,29 @@ function PostingsTab({ postings, apps, perms, orgId, reload }) {
   )
 }
 
-// ── Website tab ────────────────────────────────────────────────────────────────
-function WebsiteTab({ settings, orgId, canEdit, reload }) {
-  const [s, setS] = useState(settings)
-  const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
-  const [copied, setCopied] = useState(false)
-  useEffect(() => setS(settings), [settings])
-  const save = async (patch) => {
-    setBusy(true); setMsg('')
-    const next = { ...s, ...patch }
-    const { error } = s?.site_key
-      ? await supabase.from('website_settings').update(patch).eq('organization_id', orgId)
-      : await supabase.from('website_settings').insert({ organization_id: orgId, ...patch })
-    setBusy(false)
-    if (error) { setMsg(error.message); return }
-    setS(next); reload()
-  }
-  if (!s?.site_key) return (
-    <div className={`${card} p-6 max-w-xl`}>
-      <p className="text-slate-600 dark:text-slate-300 mb-4">Connect your community's website to ElderLoop to show open jobs, take applications, show chapel services and events, and add people to the waiting list in Marketing.</p>
-      {canEdit ? <button disabled={busy} onClick={() => save({ show_chapel: true })} className={btnPrimary}>Turn on the website connection</button>
-               : <p className="text-sm text-slate-500">Ask an HR manager to turn this on.</p>}
-    </div>
-  )
-  const Toggle = ({ k, children }) => (
-    <label className="flex items-start gap-3 py-2">
-      <input type="checkbox" className="mt-1" disabled={!canEdit || busy} checked={!!s[k]} onChange={e => save({ [k]: e.target.checked })} />
-      <span className="text-sm text-slate-700 dark:text-slate-200">{children}</span>
-    </label>
-  )
+// ── Website line ───────────────────────────────────────────────────────────────
+// The website settings live in Admin Panel -> Website. Org Admins get a link there; others with
+// Hiring settings (who can't open the Admin Panel) edit them here with the same panel.
+function WebsiteLine({ settings, orgId, isOrgAdmin, canEdit }) {
+  const [open, setOpen] = useState(false)
+  const on = settings?.site_key && settings.show_jobs
   return (
-    <div className="max-w-2xl space-y-4">
-      <div className={`${card} p-6`}>
-        <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">What the website shows</h3>
-        <Toggle k="show_jobs">Open jobs and the online application</Toggle>
-        <Toggle k="show_waitlist">Waiting list sign-up (goes to Marketing as a Waitlisted lead)</Toggle>
-        <Toggle k="show_chapel">Chapel service times and recent recordings</Toggle>
-        <Toggle k="show_events">Events that Activities marks "Show on website"</Toggle>
-      </div>
-      <div className={`${card} p-6`}>
-        <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">New application email</h3>
-        <p className="text-sm text-slate-500 mb-3">When someone applies, we email this address the job and the person's name. Their answers stay in ElderLoop.</p>
-        <div className="flex gap-2">
-          <input type="email" className={input} disabled={!canEdit} value={s.hiring_email || ''} onChange={e => setS(x => ({ ...x, hiring_email: e.target.value }))} placeholder="hr@yourcommunity.org" />
-          {canEdit && <button disabled={busy} onClick={() => save({ hiring_email: (s.hiring_email || '').trim() || null })} className={btnPrimary}>Save</button>}
-        </div>
-      </div>
-      <div className={`${card} p-6`}>
-        <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Site key</h3>
-        <p className="text-sm text-slate-500 mb-3">Your web designer puts this in the website so it can show your jobs and send applications here.</p>
-        <div className="flex gap-2 items-center">
-          <code className="flex-1 px-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-lg text-sm">{s.site_key}</code>
-          <button onClick={() => { navigator.clipboard.writeText(s.site_key); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className={`${btnGhost} flex items-center gap-1.5`}>
-            {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy'}
-          </button>
-        </div>
-      </div>
-      {msg && <p className="text-sm text-red-600">{msg}</p>}
+    <div className={`${card} px-4 py-3 mb-6 flex items-center gap-3 flex-wrap`}>
+      <Globe size={16} className="text-brand-600 flex-shrink-0" />
+      <span className="text-sm text-slate-600 dark:text-slate-300 flex-1 min-w-[12rem]">
+        Your website: {on ? 'open jobs and the application form are showing.' : settings?.site_key ? 'jobs are turned off.' : 'not connected yet.'}
+      </span>
+      {isOrgAdmin
+        ? <Link to="/app/admin?tab=website" className="text-sm font-semibold text-brand-700 hover:underline">Website settings →</Link>
+        : canEdit && <button onClick={() => setOpen(o => !o)} className="text-sm font-semibold text-brand-700 hover:underline">{open ? 'Hide website settings' : 'Website settings'}</button>}
+      {open && <div className="w-full mt-3"><WebsiteSettings orgId={orgId} canEdit={canEdit} /></div>}
     </div>
   )
 }
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 export default function Hiring() {
-  const { organization, can } = useAuth()
+  const { organization, can, isOrgAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState('apps')
   const [apps, setApps] = useState([])
@@ -525,7 +484,6 @@ export default function Hiring() {
   const TABS = [
     { key: 'apps', label: 'Applications', icon: Inbox },
     { key: 'jobs', label: 'Job Postings', icon: Briefcase },
-    { key: 'site', label: 'Website', icon: Globe },
   ]
   return (
     <div className="max-w-6xl mx-auto">
@@ -539,6 +497,7 @@ export default function Hiring() {
         <div className="bg-green-50 dark:bg-green-950/30 rounded-2xl p-4"><div className="text-2xl font-display font-bold text-green-700">{apps.filter(a => a.status === 'hired').length}</div><div className="text-xs text-slate-500 mt-1">Hired</div></div>
         <div className="bg-slate-100 dark:bg-slate-800 rounded-2xl p-4"><div className="text-2xl font-display font-bold text-slate-700 dark:text-slate-200">{postings.filter(p => p.is_open).length}</div><div className="text-xs text-slate-500 mt-1">Jobs on website</div></div>
       </div>
+      {!loading && (perms.settings || isOrgAdmin) && <WebsiteLine settings={settings} orgId={organization.id} isOrgAdmin={isOrgAdmin} canEdit={perms.settings} />}
       <div className="flex gap-1 mb-6 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl w-fit flex-wrap">
         {TABS.map(t => {
           const Icon = t.icon
@@ -554,7 +513,6 @@ export default function Hiring() {
       {loading ? <div className="text-center py-16 text-slate-400">Loading…</div> : <>
         {tab === 'apps' && <ApplicationsTab apps={apps} postings={postings} perms={perms} orgName={organization?.name} reload={load} openId={openId} setOpenId={setOpenId} />}
         {tab === 'jobs' && <PostingsTab postings={postings} apps={apps} perms={perms} orgId={organization.id} reload={load} />}
-        {tab === 'site' && <WebsiteTab settings={settings} orgId={organization.id} canEdit={perms.settings} reload={load} />}
       </>}
     </div>
   )

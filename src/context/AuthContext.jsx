@@ -8,6 +8,7 @@ import { tierFor as tierForProfile, NHA_WRITABLE_MODULES, MODULE_DEPARTMENTS } f
 import { BUDGET_DEPARTMENT_KEYS } from '../lib/budgets'
 import { resolveAccent, DEFAULT_CELEBRATIONS } from '../lib/appreciationWeeks'
 import { isPublicScreenPath } from '../lib/publicScreens'
+import { pccSignOut } from '../components/pcc/pccSignIn'
 
 const AuthContext = createContext({})
 
@@ -354,6 +355,8 @@ export function AuthProvider({ children }) {
         p_notes:  'User initiated sign-out'
       })
     } catch (_) { /* non-blocking */ }
+    // PointClickCare: refresh tokens of signed-out users must not be kept (revoked here, never throws).
+    await pccSignOut()
     // Otherwise a super admin who signs out mid-impersonation (instead of using
     // "Exit to Super Admin") would silently land back in that org on next login.
     localStorage.removeItem('elderloop_super_admin_org')
