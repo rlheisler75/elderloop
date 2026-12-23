@@ -509,13 +509,13 @@ export default function Housekeeping() {
   // housekeeper logs inspections but sees only their own. IL cleaning requests stay open
   // to any Housekeeping staff regardless of level.
   const hkTier  = tierFor('housekeeping')
-  const hkRank  = { employee: 0, supervisor: 1, manager: 2, org_admin: 3, super_admin: 3 }[hkTier] ?? -1
-  const isHousekeepingManager = hkRank >= 1 || hkTier === 'administrator'
+  const hkRank  = { employee: 0, supervisor: 1, manager: 2, administrator: 3, org_admin: 3, super_admin: 3 }[hkTier] ?? -1
+  const isHousekeepingManager = hkRank >= 1
   const canManageAreas = hkRank >= 2
   const canBill        = hkRank >= 1
   // Linen discards (20261004_budget_maintenance_housekeeping.sql): Housekeeping staff log;
-  // Supervisor+ corrects anyone's entry; the NHA views but doesn't log
-  const canLogLinen     = hkRank >= 0 && hkTier !== 'administrator'
+  // Supervisor+ corrects anyone's entry
+  const canLogLinen     = hkRank >= 0
   const canCorrectLinen = hkRank >= 1
   const [tab, setTab]             = useState('ltc')
   const [areas, setAreas]         = useState([])
@@ -527,8 +527,8 @@ export default function Housekeeping() {
   const [weekStart, setWeekStart]           = useState(null)
   const [schedModal, setSchedModal]         = useState(null) // null | 'new' | schedule row
   const { residents: ilResidents, housekeepers } = useILLookups()
-  // Housekeeping staff work IL cleaning; the Administrator only views it (nha_write_guard).
-  const canEditIL = hkRank >= 0 && hkTier !== 'administrator'
+  // Housekeeping staff and the Administrator work IL cleaning
+  const canEditIL = hkRank >= 0
   const [loading, setLoading]               = useState(true)
   const [search, setSearch]                 = useState('')
   const [filterStatus, setFilterStatus]     = useState('all')

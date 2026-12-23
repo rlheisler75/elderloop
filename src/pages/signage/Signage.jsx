@@ -7,6 +7,7 @@ import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
 import { signageWeather, dailyOutlook } from '../../lib/weather'
 import ScreenFrame, { usePortrait, useScreenScale } from './ScreenFrame'
+import { VideoPlayer, hasVideo } from '../../components/communication/SignageVideo'
 import {
   Cake, Star, Calendar, CloudSun, Church,
   UtensilsCrossed, Bell, Megaphone, Wifi, WifiOff,
@@ -275,12 +276,40 @@ function WeatherSlide({ weather, orgName, orgLogo, visible }) {
 }
 
 // ── Announcement slide ─────────────────────────────────────────
-function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
+function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent, withVideo, onVideoEnded }) {
   const portrait = usePortrait()
   const cat  = getCat(slide.category)
   const Icon = cat.icon
   const bg   = slide.bg_custom ? { background: slide.bg_custom } : null
   const longBody = htmlToText(slide.body || '').length > 160
+  const videoBeside = withVideo && slide.video_layout !== 'full'
+  const mediaRight  = videoBeside && slide.video_layout === 'right'
+
+  // Full-screen clip with the title along the bottom
+  if (withVideo && slide.video_layout === 'full') {
+    return (
+      <div className="fixed inset-0 bg-black overflow-hidden select-none"
+        style={{ opacity: visible ? 1 : 0, transition: `opacity ${TRANSITION_MS}ms ease` }}>
+        <VideoPlayer announcement={slide} onEnded={onVideoEnded} className="absolute inset-0 w-full h-full object-contain" />
+        <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-12 pt-8 pb-10 z-10 pointer-events-none"
+          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.65), transparent)' }}>
+          <div className="text-white/60 text-xs tracking-widest uppercase font-sans">{orgName}</div>
+          <LiveClock large />
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 px-12 pt-16 pb-14 z-10 pointer-events-none"
+          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.75), transparent)' }}>
+          <div className="flex items-center gap-3 mb-2">
+            <Icon size={22} style={{ color: accent }} />
+            <span className="text-sm tracking-widest uppercase font-sans font-medium" style={{ color: accent }}>{cat.label}</span>
+          </div>
+          <h1 className="text-white font-bold leading-tight"
+            style={{ fontFamily: '"Playfair Display", serif', fontSize: slide.title.length > 40 ? '2.5rem' : '3.25rem' }}>
+            {slide.title}
+          </h1>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={`fixed inset-0 flex flex-col overflow-hidden select-none ${!bg ? `bg-gradient-to-br ${cat.bg}` : ''}`}
@@ -305,11 +334,17 @@ function AnnouncementSlide({ slide, orgName, orgLogo, visible, accent }) {
       </div>
 
       {/* Content */}
-      {slide.image_url ? (
-        <div className={`flex-1 min-h-0 flex px-12 py-8 relative z-10 ${portrait ? 'flex-col gap-8' : 'items-center gap-14'}`}>
+      {(slide.image_url || videoBeside) ? (
+        <div className={`flex-1 min-h-0 flex px-12 py-8 relative z-10 ${portrait ? 'flex-col gap-8' : 'items-center gap-14'} ${mediaRight ? (portrait ? 'flex-col-reverse' : 'flex-row-reverse') : ''}`}>
+          {videoBeside ? (
+            <div className={`flex-shrink-0 ${portrait ? 'w-full h-[42%]' : 'w-1/2 aspect-video max-h-[70vh]'}`}><div className="w-full h-full rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 bg-black flex items-center justify-center">
+              <VideoPlayer announcement={slide} onEnded={onVideoEnded} className="w-full h-full object-contain" />
+            </div></div>
+          ) : (
           <div className={`flex-shrink-0 rounded-3xl ${portrait ? 'w-full h-[42%]' : 'w-2/5 h-full max-h-[70vh]'}`}><div className="w-full h-full rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 bg-black/20 flex items-center justify-center">
             <img src={slide.image_url} alt={slide.title} className="max-w-full max-h-full object-contain" />
           </div></div>
+          )}
           <div className="flex-1 min-w-0 min-h-0 max-h-full flex flex-col justify-center">
             <div className="flex items-center gap-3 mb-6 flex-shrink-0">
               <div className="w-12 h-12 rounded-2xl flex items-center justify-center"
@@ -366,6 +401,7 @@ function SignageSlides({ orgSlug, screenId, menuId }) {
   const [weather, setWeather]           = useState(null)
   const [slides, setSlides]             = useState([])
   const [current, setCurrent]           = useState(0)
+  const [run, setRun]                   = useState(0)
   const [visible, setVisible]           = useState(true)
   const [online, setOnline]             = useState(navigator.onLine)
   const [screenSize, setScreenSize]     = useState('tv')
@@ -477,28 +513,45 @@ function SignageSlides({ orgSlug, screenId, menuId }) {
 
   useSignageLive(org?.id, fetchAll)
 
-  // Build slide deck: today + announcements + menu (if populated)
+  // Build slide deck: today + announcements + menu (if populated).
+  // run = times through the slideshow; an announcement's video plays on runs
+  // where run % video_every === 0 (every / every other / every third time).
   useEffect(() => {
     const deck = [
       { type: 'today' },
       ...(weather ? [{ type: 'weather' }] : []),
-      ...announcements.slice(0, 8).map(a => ({ type: 'announcement', data: a })),
+      ...announcements.slice(0, 8).map(a => ({
+        type: 'announcement', data: a,
+        video: hasVideo(a) && run % (a.video_every || 1) === 0,
+      })),
       ...(todayMenu.length > 0 ? [{ type: 'menu' }] : []),
     ]
     setSlides(deck)
     setCurrent(c => (c < deck.length ? c : 0))
-  }, [announcements, todayMenu, activities, !!weather])
+  }, [announcements, todayMenu, activities, !!weather, run])
 
-  // Auto-advance
-  useEffect(() => {
-    if (slides.length <= 1) return
+  const advance = useCallback(() => {
     clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
-      setVisible(false)
-      setTimeout(() => { setCurrent(c => (c + 1) % slides.length); setVisible(true) }, TRANSITION_MS)
-    }, SLIDE_DURATION)
+    setVisible(false)
+    setTimeout(() => {
+      setCurrent(c => {
+        const next = slides.length ? (c + 1) % slides.length : 0
+        if (next === 0) setRun(r => r + 1)
+        return next
+      })
+      setVisible(true)
+    }, TRANSITION_MS)
+  }, [slides.length])
+
+  // Auto-advance (a video slide advances when its clip ends instead)
+  useEffect(() => {
+    const s = slides[current]
+    if (s?.video) return
+    if (slides.length <= 1 && !slides.some(x => x.data && hasVideo(x.data))) return
+    clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(advance, SLIDE_DURATION)
     return () => clearTimeout(timerRef.current)
-  }, [current, slides])
+  }, [current, slides, advance])
 
   const slide = slides[current]
   const curAnnouncement = slide?.type === 'announcement' ? slide.data : null
@@ -527,7 +580,8 @@ function SignageSlides({ orgSlug, screenId, menuId }) {
         <WeatherSlide weather={weather} orgName={orgName} orgLogo={orgLogo} visible={visible} />
       )}
       {slide?.type === 'announcement' && (
-        <AnnouncementSlide slide={slide.data} orgName={orgName} orgLogo={orgLogo} visible={visible} accent={accent} />
+        <AnnouncementSlide key={`${slide.data.id}-${run}-${current}`} slide={slide.data} orgName={orgName} orgLogo={orgLogo}
+          visible={visible} accent={accent} withVideo={slide.video} onVideoEnded={advance} />
       )}
       {slide?.type === 'menu' && (
         <MenuSlide menu={todayMenu} orgName={orgName} orgLogo={orgLogo} visible={visible} isTomorrow={menuIsTomorrow} />

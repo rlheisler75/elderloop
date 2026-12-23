@@ -981,8 +981,8 @@ export default function Dietary() {
   // requests. The NHA (administrator) views, approves menu cycles, and sees costs. Seating
   // charts and standing drink/silverware notes are any Dietary employee's too.
   const dTier      = tierFor('dietary')
-  const dRank      = { employee: 0, supervisor: 1, manager: 2, org_admin: 3, super_admin: 3 }[dTier] ?? -1
-  const inDietary  = dTier !== 'administrator' && hasDepartmentAccess('dietary', 'employee')
+  const dRank      = { employee: 0, supervisor: 1, manager: 2, administrator: 3, org_admin: 3, super_admin: 3 }[dTier] ?? -1
+  const inDietary  = hasDepartmentAccess('dietary', 'employee')
   const canManageMenus  = dRank >= 2
   const canEditProfiles = dRank >= 1
   const canEditSeating  = dRank >= 1 || inDietary   // 20261111_seating_all_dietary_staff.sql

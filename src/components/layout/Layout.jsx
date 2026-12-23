@@ -13,7 +13,6 @@ import { ShoppingBag } from 'lucide-react'
 import { Eye } from 'lucide-react'
 import { Briefcase } from 'lucide-react'
 import { getOrgDepartments, STAFF_LEVELS, LEVEL_RANK } from '../../lib/departments'
-import EmergencyEditBar from './EmergencyEditBar'
 import ErrorBoundary from '../ErrorBoundary'
 import FeedbackModal from '../FeedbackModal'
 import { MODULE_DEPARTMENTS } from '../../lib/accessTiers'
@@ -386,7 +385,6 @@ export default function Layout() {
             </button>
           </div>
         )}
-        <EmergencyEditBar />
         {viewOnlyHere && (
           <div className="flex items-center gap-3 px-6 py-1.5 bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs">
             <Eye size={14} className="flex-shrink-0" />

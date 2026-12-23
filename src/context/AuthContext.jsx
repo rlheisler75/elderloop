@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { PROFILE_COLS, withPrivateField } from '../lib/profilePrivate'
 import { useSessionTimeout, checkIdleAtStartup, markActivity, idleMinutesFor, setIdleLimit } from '../hooks/useSessionTimeout'
 import SessionTimeoutModal from '../components/SessionTimeoutModal'
-import { tierFor as tierForProfile, NHA_WRITABLE_MODULES, MODULE_DEPARTMENTS } from '../lib/accessTiers'
+import { tierFor as tierForProfile, MODULE_DEPARTMENTS } from '../lib/accessTiers'
 import { BUDGET_DEPARTMENT_KEYS } from '../lib/budgets'
 import { resolveAccent, DEFAULT_CELEBRATIONS } from '../lib/appreciationWeeks'
 import { isPublicScreenPath } from '../lib/publicScreens'
@@ -30,28 +30,11 @@ export function AuthProvider({ children }) {
   const mfaUserRef = useRef(null)
   const [suspended, setSuspended]     = useState(false)
   const [impersonating, setImpersonating] = useState(false)
-  const [emergencyUntil, setEmergencyUntil] = useState(null) // NHA Emergency Edit expiry (ISO)
   // Two-factor step before anything loads: null | 'challenge' (enter code) | 'enroll' (required, not set up)
   const [mfaStep, setMfaStep]         = useState(null)
   const [mfaStatus, setMfaStatus]     = useState(null) // { required, enrolled, demo } from my_mfa_status()
   const [celebrations, setCelebrations] = useState(DEFAULT_CELEBRATIONS) // "Celebrate" accent calendar: org_celebrations, or the defaults
   const navigate                      = useNavigate()
-
-  // Load an Administrator's active Emergency Edit, and clear it the moment it expires
-  useEffect(() => {
-    if (profile?.role !== 'ceo') { setEmergencyUntil(null); return }
-    supabase.from('access_overrides').select('expires_at')
-      .eq('profile_id', profile.id).is('ended_at', null).gt('expires_at', new Date().toISOString())
-      .order('expires_at', { ascending: false }).limit(1)
-      .then(({ data }) => setEmergencyUntil(data?.[0]?.expires_at ?? null))
-  }, [profile?.id, profile?.role])
-  useEffect(() => {
-    if (!emergencyUntil) return
-    const ms = new Date(emergencyUntil) - Date.now()
-    if (ms <= 0) { setEmergencyUntil(null); return }
-    const t = setTimeout(() => setEmergencyUntil(null), Math.min(ms, 2 ** 31 - 1))
-    return () => clearTimeout(t)
-  }, [emergencyUntil])
 
   useEffect(() => {
     let subscription = null, cancelled = false
@@ -231,24 +214,21 @@ export function AuthProvider({ children }) {
   })
 
   // ── Access tiers (see src/lib/accessTiers.js) ─────────────────────────────
-  // The Administrator (NHA, role ceo) is view + approve outside their own modules,
-  // unless Emergency Edit (24h, reason required) is on.
-  const emergencyEditOn   = !!emergencyUntil && new Date(emergencyUntil) > new Date()
-  const nhaViewOnly       = profile?.role === 'ceo' && !emergencyEditOn
+  // The Administrator (NHA, role ceo) changes anything in every department
+  // (20261223_nha_full_edit.sql; Emergency Edit is gone).
   // Settings / users / modules: Org Admin always; the NHA only with the Platform Admin switch.
   const canManagePlatform = ['org_admin', 'super_admin'].includes(profile?.role) || superAdmin
     || (profile?.role === 'ceo' && !!profile?.is_platform_admin)
 
   // ── Job Roles (20261023_job_roles_*.sql) ──────────────────────────────────
   // can(module, action) mirrors can() in the database: Org Admins and super admins
-  // can do everything; the NHA also creates / edits / deletes during Emergency
-  // Edit; everyone else has exactly the permissions their Job Roles (plus per-person
-  // overrides) give, loaded from my_permissions().
-  const isFullAdmin = ['org_admin', 'super_admin'].includes(profile?.role) || superAdmin
+  // and the Administrator (NHA) can do everything; everyone else has exactly the
+  // permissions their Job Roles (plus per-person overrides) give, loaded from
+  // my_permissions().
+  const isFullAdmin = ['org_admin', 'super_admin', 'ceo'].includes(profile?.role) || superAdmin
   const WRITE_ACTIONS = ['create', 'edit', 'approve', 'delete', 'settings', 'costs']
   const can = (module, action) => {
     if (isFullAdmin) return true
-    if (profile?.role === 'ceo' && emergencyEditOn && ['create', 'edit', 'delete'].includes(action)) return true
     return permissions.has(`${module}|${action}`)
   }
   const hasAnyPermission = (module) => isFullAdmin || ['view', ...WRITE_ACTIONS].some(a => permissions.has(`${module}|${a}`))
@@ -272,10 +252,6 @@ export function AuthProvider({ children }) {
   // second argument is ignored now that Job Roles decide; it's kept so old callers
   // don't break.
   const canEdit = (key) => {
-    // Tiered communities: the Administrator (NHA) edits only the modules they own
-    // per the access matrix — elsewhere it's view + approve unless Emergency Edit
-    // is on. The database (nha_write_guard) enforces the same rule.
-    if (nhaViewOnly && !NHA_WRITABLE_MODULES.includes(key)) return false
     if (['org_admin','ceo','super_admin'].includes(profile?.role) || superAdmin) return true
     return hasWritePermission(key)
   }
@@ -334,18 +310,6 @@ export function AuthProvider({ children }) {
     if (can(moduleKey, t.manager_action)) return 'manager'
     if (can(moduleKey, t.supervisor_action)) return 'supervisor'
     return 'employee'
-  }
-
-  // Emergency Edit — start_emergency_edit() logs it and alerts the Org Admins
-  const startEmergencyEdit = async (reason) => {
-    const { data, error } = await supabase.rpc('start_emergency_edit', { p_reason: reason })
-    if (error) throw error
-    setEmergencyUntil(data)
-    return data
-  }
-  const endEmergencyEdit = async () => {
-    await supabase.rpc('end_emergency_edit')
-    setEmergencyUntil(null)
   }
 
   const signOut = async () => {
@@ -431,7 +395,7 @@ export function AuthProvider({ children }) {
       impersonating, impersonateOrg, exitImpersonation,
       departmentRoles, hasDepartmentAccess, hasAnyDepartmentLevel, refreshDepartmentRoles,
       isPlatformAdmin, tierFor, can, permissions,
-      nhaViewOnly, canManagePlatform, emergencyEditOn, emergencyUntil, startEmergencyEdit, endEmergencyEdit,
+      canManagePlatform,
       mfaStep, mfaStatus, recheckMfa, celebrations, refreshCelebrations,
     }}>
       {children}

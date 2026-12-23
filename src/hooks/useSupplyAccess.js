@@ -10,8 +10,8 @@ import { useAuth } from '../context/AuthContext'
 //   canBill   — mark resident charges billed. Mirrors supply_can_bill()
 //               (20261003_budget_dietary_supply.sql): Central Supply Manager or
 //               Org Admin.
-//   canSeeCharges — the Resident Charges tab: anyone who can bill, plus the
-//               Administrator (view only).
+//   canSeeCharges — the Resident Charges tab: anyone who can bill (the
+//               Administrator included since 2026-12-23).
 //   checkoutOnly — no Central Supply permission at all (staff of other departments):
 //               only Issue / Checkout, to their own departments or a resident, through
 //               supply_issue() (20261111_supply_checkout_everyone.sql). Central Supply
@@ -28,9 +28,9 @@ export function useSupplyAccess() {
 
   const role = isSuperAdmin ? 'super_admin' : profile?.role
   // Billing resident charges = Central Supply Costs (supply_can_bill())
-  const csManager = role !== 'ceo' && can('central_supply', 'costs')
-  const canBill = ['org_admin', 'super_admin'].includes(role) || csManager
-  const canSeeCharges = canBill || role === 'ceo'
+  const csManager = can('central_supply', 'costs')
+  const canBill = ['org_admin', 'super_admin', 'ceo'].includes(role) || csManager
+  const canSeeCharges = canBill
 
   // View-only in Central Supply: read only, costs still shown to whoever would
   // normally see them. role_view_only_guard enforces it.
@@ -41,9 +41,8 @@ export function useSupplyAccess() {
 
   const csTier = tierFor('central_supply')
   const dietaryManager = tierFor('dietary') === 'manager'
-  const canManage = ['manager', 'org_admin', 'super_admin'].includes(csTier) || dietaryManager
-  const canWork = canManage || csTier === 'supervisor'
-    || (csTier !== 'administrator' && hasDepartmentAccess('central_supply', 'employee'))
-  const showCosts = canManage || csTier === 'administrator'
-  return { canWork, canManage, showCosts, canBill, canSeeCharges, canOrder: role !== 'ceo' && canManage }
+  const canManage = ['manager', 'administrator', 'org_admin', 'super_admin'].includes(csTier) || dietaryManager
+  const canWork = canManage || csTier === 'supervisor' || hasDepartmentAccess('central_supply', 'employee')
+  const showCosts = canManage
+  return { canWork, canManage, showCosts, canBill, canSeeCharges, canOrder: canManage }
 }

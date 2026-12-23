@@ -138,7 +138,7 @@ export default function HousekeepingLinen({ canLog, canCorrectAny }) {
 
   const role = isSuperAdmin ? 'super_admin' : profile?.role
   // Mirrors set_linen_in_circulation()
-  const canSetCirculation = role === 'org_admin' || (role !== 'ceo' && can('housekeeping', 'settings'))
+  const canSetCirculation = role === 'org_admin' || can('housekeeping', 'settings')
 
   const load = useCallback(async () => {
     if (!orgId) return

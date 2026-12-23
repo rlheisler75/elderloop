@@ -8,8 +8,10 @@
 // org_admin is the platform/system admin and sits outside the tiers.
 //
 // Every community follows these rules (the old 'legacy' model was retired 2026-11-23):
-// nhaViewOnly / canManagePlatform in AuthContext, nha_write_guard in the database, and
-// can() / Job Roles for everything else.
+// canManagePlatform in AuthContext and nha_write_guard('platform') in the database
+// (settings / users / modules), and can() / Job Roles for everything else. Since
+// 2026-12-23 the Administrator changes records in every department
+// (20261223_nha_full_edit.sql).
 import ACCESS_MATRIX from './accessMatrix.json'
 import { LEVEL_RANK } from './departments'
 
@@ -51,12 +53,6 @@ export function tierFor({ role, isSuperAdmin, departmentRoles = [] }, moduleKey)
 
   return 'employee'
 }
-
-// Modules where the Administrator (NHA) writes, per the matrix
-// (incident close-out, community announcements, family communication, facility
-// surveys, admissions/discharges). Everywhere else the NHA is view + approve.
-// The database mirror is the set of tables left OUT of nha_write_guard.
-export const NHA_WRITABLE_MODULES = ['incidents', 'communication', 'family', 'surveys', 'directory', 'emergency_prep']
 
 // The matrix cell for a tier in a module: { read, write, delete, approves } scopes.
 // org_admin / super_admin aren't tiers and have full access.

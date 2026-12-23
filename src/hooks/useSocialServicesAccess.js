@@ -13,7 +13,7 @@ export function useSocialServicesAccess() {
   if (isViewOnly('social_services')) return { isSupervisor: false, canClose: false }
   const t = tierFor('social_services')
   return {
-    isSupervisor: ['supervisor', 'manager', 'org_admin', 'super_admin'].includes(t),
+    isSupervisor: ['supervisor', 'manager', 'administrator', 'org_admin', 'super_admin'].includes(t),
     canClose: ['manager', 'administrator', 'org_admin', 'super_admin'].includes(t),
   }
 }

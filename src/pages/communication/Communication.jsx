@@ -13,8 +13,9 @@ import {
   Plus, Pin, Cake, Star, Calendar, CloudSun,
   Church, UtensilsCrossed, Bell, Megaphone,
   X, Edit2, Trash2, Search, Monitor, Clock,
-  Image, Palette, Upload, Send
+  Image, Palette, Upload, Send, Film
 } from 'lucide-react'
+import { VideoPlayer, VIDEO_LAYOUTS, VIDEO_EVERY, VIDEO_MAX_MB, youtubeId } from '../../components/communication/SignageVideo'
 
 const CATEGORIES = [
   { key: 'general',            label: 'General',            icon: Megaphone,       color: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' },
@@ -112,7 +113,15 @@ function AnnouncementModal({ item, onClose, onSave }) {
     bg_custom:  item?.bg_custom  || '',
     image_url:  item?.image_url  || '',
     signage_screen_ids: item?.signage_screen_ids || [],
+    video_url:    item?.video_url    || '',
+    video_kind:   item?.video_kind   || '',
+    video_layout: item?.video_layout || 'full',
+    video_every:  item?.video_every  || 1,
   })
+  const videoRef = useRef()
+  const [videoSource, setVideoSource] = useState(item?.video_kind === 'youtube' ? 'youtube' : 'upload')
+  const [youtubeText, setYoutubeText] = useState(item?.video_kind === 'youtube' ? item.video_url : '')
+  const [videoUploading, setVideoUploading] = useState(false)
   const [bgMode, setBgMode]             = useState(item?.bg_custom ? (BG_PRESETS.find(p => p.value === item.bg_custom) ? item.bg_custom : 'custom') : '')
   const [customHex, setCustomHex]       = useState(item?.bg_custom || '#0a406b')
   const [imagePreview, setImagePreview] = useState(item?.image_url || '')
@@ -150,13 +159,45 @@ function AnnouncementModal({ item, onClose, onSave }) {
 
   const removeImage = () => { setField('image_url', ''); setImagePreview('') }
 
+  const handleVideoUpload = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type)) { setError('Video must be an MP4, WebM or MOV file'); return }
+    if (file.size > VIDEO_MAX_MB * 1024 * 1024) { setError(`Video is over ${VIDEO_MAX_MB} MB. Trim it or use a YouTube link.`); return }
+    setVideoUploading(true)
+    setError('')
+    const ext  = (file.name.split('.').pop() || 'mp4').toLowerCase()
+    const path = `${organization.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+    const { error: upErr } = await supabase.storage.from('signage-videos').upload(path, file, { contentType: file.type })
+    if (upErr) { setError('Video upload failed: ' + upErr.message); setVideoUploading(false); return }
+    const { data } = supabase.storage.from('signage-videos').getPublicUrl(path)
+    setForm(f => ({ ...f, video_url: data.publicUrl, video_kind: 'upload' }))
+    setVideoUploading(false)
+  }
+
+  const applyYoutube = (text) => {
+    setYoutubeText(text)
+    const id = youtubeId(text)
+    setForm(f => ({ ...f, video_url: id ? `https://www.youtube.com/watch?v=${id}` : '', video_kind: id ? 'youtube' : '' }))
+  }
+
+  const removeVideo = () => { setForm(f => ({ ...f, video_url: '', video_kind: '' })); setYoutubeText('') }
+
   const handleSave = async () => {
     if (!form.title.trim()) { setError('Title is required'); return }
     if (form.expires_at && form.starts_at && form.expires_at < form.starts_at) {
       setError('Expiration date must be after the post date'); return
     }
+    if (videoSource === 'youtube' && youtubeText.trim() && !form.video_url) {
+      setError("That doesn't look like a YouTube link"); return
+    }
     setSaving(true)
     const payload = {
+      video_url:       form.video_url  || null,
+      video_kind:      form.video_url ? form.video_kind : null,
+      video_layout:    form.video_layout,
+      video_every:     Number(form.video_every) || 1,
       title:           form.title.trim(),
       body:            htmlToText(form.body).trim() ? form.body.trim() : null,
       category:        form.category,
@@ -253,6 +294,74 @@ function AnnouncementModal({ item, onClose, onSave }) {
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
           </div>
 
+          {/* Video (signage screens) */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
+              <Film size={14} /> Video <span className="text-slate-400 font-normal">(TV slideshow screens)</span>
+            </label>
+            {form.video_url ? (
+              <div className="space-y-3">
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-black">
+                  <VideoPlayer preview announcement={{ id: 'preview', video_url: form.video_url, video_kind: form.video_kind }}
+                    className="w-full aspect-video" />
+                  <button onClick={removeVideo} title="Remove video"
+                    className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg transition-colors">
+                    <X size={14} />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Where it plays</label>
+                    <select value={form.video_layout} onChange={e => setField('video_layout', e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                      {VIDEO_LAYOUTS.map(l => <option key={l.key} value={l.key}>{l.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">How often</label>
+                    <select value={form.video_every} onChange={e => setField('video_every', Number(e.target.value))}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                      {VIDEO_EVERY.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-400">
+                  Plays with the sound off, and the slide stays up until the clip ends (5 minutes at most).
+                  {form.video_layout !== 'full' && form.image_url && ' The video takes the photo’s place on the slide.'}
+                  {' '}On other times through the slideshow, the announcement shows without the video.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+                  {[['upload', 'Upload a clip'], ['youtube', 'YouTube link']].map(([k, l]) => (
+                    <button key={k} onClick={() => setVideoSource(k)}
+                      className={`px-3 py-1 text-xs font-medium rounded-md ${videoSource === k ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-sm' : 'text-slate-500'}`}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+                {videoSource === 'upload' ? (
+                  <button onClick={() => videoRef.current.click()} disabled={videoUploading}
+                    className="w-full h-24 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl flex flex-col items-center justify-center gap-1.5 text-slate-400 hover:border-brand-400 hover:text-brand-500 transition-colors">
+                    {videoUploading
+                      ? <><div className="w-5 h-5 border-2 border-brand-400 border-t-transparent rounded-full animate-spin" /><span className="text-xs">Uploading video...</span></>
+                      : <><Upload size={20} /><span className="text-xs font-medium">Click to upload a short clip</span><span className="text-xs">MP4, WebM or MOV up to {VIDEO_MAX_MB} MB</span></>
+                    }
+                  </button>
+                ) : (
+                  <input value={youtubeText} onChange={e => applyYoutube(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=…"
+                    className="w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                )}
+                {videoSource === 'youtube' && youtubeText.trim() && !form.video_url && (
+                  <p className="text-xs text-red-500">That doesn't look like a YouTube link.</p>
+                )}
+                <input ref={videoRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleVideoUpload} />
+              </div>
+            )}
+          </div>
+
           {/* Background Color */}
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2 flex items-center gap-1.5">
@@ -319,7 +428,7 @@ function AnnouncementModal({ item, onClose, onSave }) {
 
         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-900 rounded-b-2xl">
           <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-medium">Cancel</button>
-          <button onClick={handleSave} disabled={saving || uploading}
+          <button onClick={handleSave} disabled={saving || uploading || videoUploading}
             className="px-5 py-2 bg-brand-600 hover:bg-brand-700 disabled:bg-brand-300 text-white text-sm font-medium rounded-lg transition-colors">
             {saving ? 'Saving...' : isScheduledPost ? 'Schedule Announcement' : item ? 'Save Changes' : 'Post Announcement'}
           </button>

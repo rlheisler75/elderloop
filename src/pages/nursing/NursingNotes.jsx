@@ -960,11 +960,11 @@ export default function NursingNotes() {
 
   // 20260930_access_tiers_nursing_incidents.sql: Nursing staff write their own notes/
   // vitals, Nursing Supervisor+ edits anyone's, the DON (Nursing Manager) keeps the
-  // medication list; the NHA views. Supervisors of other departments get no Nursing edit.
+  // medication list; the Administrator does everything. Supervisors of other departments get no Nursing edit.
   const nTier         = tierFor('nursing')
-  const nursingSup    = ['supervisor', 'manager', 'org_admin', 'super_admin'].includes(nTier)
-  const canEditNursing = nursingSup || (nTier !== 'administrator' && hasDepartmentAccess('nursing', 'employee'))
-  const canManageMeds  = ['manager', 'org_admin', 'super_admin'].includes(nTier)
+  const nursingSup    = ['supervisor', 'manager', 'administrator', 'org_admin', 'super_admin'].includes(nTier)
+  const canEditNursing = nursingSup || hasDepartmentAccess('nursing', 'employee')
+  const canManageMeds  = ['manager', 'administrator', 'org_admin', 'super_admin'].includes(nTier)
 
   useEffect(() => { if (organization) fetchAll() }, [organization])
 
