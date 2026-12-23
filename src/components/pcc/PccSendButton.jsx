@@ -9,8 +9,9 @@ import PccSignInButton from './PccSignInButton'
 // "Send to PointClickCare" for one Social Services note (20261201_pcc_author_send.sql).
 // Only the note's author sends it: pressing Send prepares it (pcc_queue_note) and opens
 // Sign in with PointClickCare; the note is posted straight away under their own
-// PointClickCare account. Once a sent case note is marked entered in error, its author
-// (or the Social Services Director) can strike it out the same way.
+// PointClickCare account. Once a sent case note is marked entered in error, the person who
+// sent it can strike it out the same way (PointClickCare only lets a note's creator strike
+// it out: 20261223_pcc_strikeout_author_only.sql; the SS Director can't any more).
 // Hidden until the community has a PointClickCare Facility ID.
 // Props: sourceTable="ss_case_notes|ss_discharge_plans" sourceId authorId enteredInError
 // alreadyCharted (the author ticked "I already charted this in PointClickCare": no Send)
@@ -19,22 +20,17 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
   const connected = !!organization?.pcc_facility_id?.trim?.()
   const [item, setItem]     = useState(undefined) // the progress_note row; undefined = loading, null = none
   const [strike, setStrike] = useState(null)      // its strikeout row, if any
-  const [director, setDirector] = useState(false)
   const [busy, setBusy]     = useState(false)
   const [error, setError]   = useState('')
 
   const load = useCallback(async () => {
-    const [{ data }, { data: perms }] = await Promise.all([
-      supabase.from('pcc_outbound')
-        .select('id,kind,status,created_at,created_by_name,sent_at,sent_by_name,pcc_user,pcc_ref,error,struck_out_at,struck_out_by_name,original_id')
-        .eq('source_table', sourceTable).eq('source_id', sourceId)
-        .in('status', ['ready', 'sending', 'sent', 'failed'])
-        .order('created_at', { ascending: false }),
-      supabase.rpc('pcc_my_permissions'),
-    ])
+    const { data } = await supabase.from('pcc_outbound')
+      .select('id,kind,status,created_at,created_by_name,sent_at,sent_by,sent_by_name,pcc_user,pcc_ref,error,struck_out_at,struck_out_by_name,original_id')
+      .eq('source_table', sourceTable).eq('source_id', sourceId)
+      .in('status', ['ready', 'sending', 'sent', 'failed'])
+      .order('created_at', { ascending: false })
     setItem((data || []).find(r => r.kind === 'progress_note') || null)
     setStrike((data || []).find(r => r.kind === 'progress_note_strikeout') || null)
-    setDirector(!!perms?.strikeout_any)
   }, [sourceTable, sourceId])
 
   useEffect(() => { if (connected && sourceId) load() }, [connected, sourceId, load])
@@ -74,8 +70,13 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
   const strikeOut = () => run(() => supabase.rpc('pcc_queue_strikeout', { p_outbound: item.id }))
 
   const canSend = isAuthor && !enteredInError && !alreadyCharted && !sent && item?.status !== 'sending'
-  const canStrike = sent && !struck && enteredInError && sourceTable === 'ss_case_notes'
-    && (isAuthor || director) && strike?.status !== 'sending'
+  const strikeable = sent && !struck && enteredInError && sourceTable === 'ss_case_notes' && strike?.status !== 'sending'
+  const isSender = !!item?.sent_by && item.sent_by === profile?.id
+  const canStrike = strikeable && isSender
+  // Someone else sent it: PointClickCare only lets the note's creator strike it out.
+  const strikeNote = strikeable && !isSender
+    ? `PointClickCare only lets the person who sent a note strike it out. Ask ${item.sent_by_name || 'them'} to strike it out with their PointClickCare login.`
+    : ''
 
   const badge = struck
     ? { label: 'Struck out in PointClickCare', cls: PCC_STATUS.cancelled.cls,
@@ -112,6 +113,7 @@ export default function PccSendButton({ sourceTable, sourceId, authorId, entered
           <PccSignInButton onClick={canStrike ? strikeOut : send} busy={busy} />
         </div>
       )}
+      {strikeNote && <span className="text-xs text-slate-500 dark:text-slate-400 max-w-xs">{strikeNote}</span>}
       {strike?.status === 'failed' && !struck && <span className="text-xs text-red-600 dark:text-red-400 max-w-xs">Strikeout not sent: {strike.error}</span>}
       {(canSend || canStrike) && !busy && !error && (
         <span className="text-[11px] text-slate-400 max-w-xs">You'll sign in with your own PointClickCare login; it posts under your name.</span>

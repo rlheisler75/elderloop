@@ -78,7 +78,7 @@ export default function PccOutboundQueue({ kinds = ['progress_note', 'progress_n
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
           Each note is sent by the person who wrote it, from the note itself: they press Send to PointClickCare and sign in with
           their own PointClickCare login, so it posts under their name. ElderLoop doesn't keep their PointClickCare sign-in.
-          A sent note marked entered in error is struck out the same way. {director ? 'You see everyone\'s notes here.' : 'You see your own notes here.'}
+          A sent note marked entered in error is struck out the same way, by the person who sent it (PointClickCare's rule). {director ? 'You see everyone\'s notes here.' : 'You see your own notes here.'}
         </p>
         {!connected && (
           <p className="text-xs text-amber-700 dark:text-amber-400 mt-2">

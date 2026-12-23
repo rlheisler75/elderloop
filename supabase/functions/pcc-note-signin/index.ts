@@ -29,8 +29,10 @@
 //   userinfo GET /api/public/preview1/orgs/{orgUuid}/userinfo; use it only if its sub matches the id_token's.
 // Overridable (env) in case PointClickCare changes them: PCC_OAUTH_BASE, PCC_OAUTH_AUTHORIZE_PATH, PCC_OAUTH_TOKEN_PATH,
 // PCC_OAUTH_REVOKE_PATH, PCC_OAUTH_SCOPE, PCC_API_3L_BASE, PCC_OAUTH_PKCE ('true' adds PKCE; not in their docs).
-// NOT VERIFIED: the strikeout endpoint isn't in the public API reference yet (approved for us 2026-12-01; ask
-// PointClickCare for its spec). PCC_STRIKEOUT_PATH default below, PCC_STRIKEOUT_METHOD default PATCH.
+// Strikeout (PointClickCare support, 2026-12-23): PATCH /api/public/preview1/orgs/{orgUuid}/progress-encounter-notes/{progressNoteId}
+//   body { providerName } (required, the provider's name); 204 = done; 403 = note in a status that can't be struck out.
+//   Only the user who created the note can strike it out, so we refuse a sign-in by a different PointClickCare user.
+//   PCC_STRIKEOUT_PATH / PCC_STRIKEOUT_METHOD still override it.
 // The redirect address registered with PointClickCare must be this function's URL:
 //   <SUPABASE_URL>/functions/v1/pcc-note-signin
 // Deploy with verify_jwt = false (PointClickCare's redirect carries no Supabase token; the
@@ -52,7 +54,7 @@ const AUTHORIZE = OAUTH_BASE + env('PCC_OAUTH_AUTHORIZE_PATH', '/auth/login')
 const TOKEN = OAUTH_BASE + env('PCC_OAUTH_TOKEN_PATH', '/auth/token')
 const REVOKE = OAUTH_BASE + env('PCC_OAUTH_REVOKE_PATH', '/auth/revoke')
 const SCOPE = env('PCC_OAUTH_SCOPE', 'openid')
-const STRIKEOUT_PATH = env('PCC_STRIKEOUT_PATH', '/api/public/preview1/orgs/{orgUuid}/progress-notes/{progressNoteId}/strikeout')
+const STRIKEOUT_PATH = env('PCC_STRIKEOUT_PATH', '/api/public/preview1/orgs/{orgUuid}/progress-encounter-notes/{progressNoteId}')
 const STRIKEOUT_METHOD = env('PCC_STRIKEOUT_METHOD', 'PATCH')
 const USE_PKCE = env('PCC_OAUTH_PKCE') === 'true'
 const SITE_URL = env('SITE_URL', 'https://elderloop.xyz').replace(/\/$/, '')
@@ -109,8 +111,9 @@ async function validateIdToken(idToken: string | undefined): Promise<{ sub: stri
   return c
 }
 
-// Who signed in, for the send log: userinfo, used only if its sub matches the id_token's.
-async function pccUserName(token: string, orgUuid: string, sub: string): Promise<string> {
+// Who signed in: userinfo, used only if its sub matches the id_token's. `label` goes in the send log
+// ("Name (sub)", or the sub alone); `name` is the plain name, blank if PointClickCare didn't give one.
+async function pccUser(token: string, orgUuid: string, sub: string): Promise<{ label: string; name: string }> {
   try {
     const res = await fetch(`${API_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/userinfo`, {
       headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' }, signal: AbortSignal.timeout(15000),
@@ -120,14 +123,15 @@ async function pccUserName(token: string, orgUuid: string, sub: string): Promise
       if (String(u?.sub ?? '') === sub) {
         const name = [u.firstName ?? u.given_name, u.lastName ?? u.family_name].filter(Boolean).join(' ')
           || u.name || u.userName || u.username || u.preferred_username
-        if (name) return `${String(name).slice(0, 150)} (${sub})`
+        if (name) return { label: `${String(name).slice(0, 150)} (${sub})`, name: String(name).slice(0, 150) }
       }
     }
   } catch (e) { console.error('pcc-note-signin userinfo', e) }
-  return sub // {orgId}.{userId}
+  return { label: sub, name: '' } // {orgId}.{userId}
 }
+const pccUserName = async (token: string, orgUuid: string, sub: string) => (await pccUser(token, orgUuid, sub)).label
 
-async function pccCall(token: string, method: string, path: string, body: unknown): Promise<any> {
+async function pccCall(token: string, method: string, path: string, body: unknown, strikeout = false): Promise<any> {
   const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -136,6 +140,9 @@ async function pccCall(token: string, method: string, path: string, body: unknow
   })
   const text = await res.text()
   if (res.status === 429) throw new Error('PointClickCare is busy right now (too many requests). Please try again in a minute.')
+  // Strikeout: 403 means the note is in a status PointClickCare can't strike out (their spec), not a role problem.
+  if (strikeout && res.status === 403) throw new Error('PointClickCare can\'t strike out this note: it\'s in a status that can\'t be struck out (403). Check the note in PointClickCare.')
+  if (strikeout && res.status === 404) throw new Error('PointClickCare couldn\'t find this note (404). It may already be struck out or removed.')
   if (res.status === 401 || res.status === 403) throw new Error(`PointClickCare refused this (${res.status}). Check that your PointClickCare role allows progress notes at this facility.`)
   if (res.status === 409) throw new Error('PointClickCare already has this note (409).')
   if (!res.ok) throw new Error(`PointClickCare returned ${res.status}: ${text.slice(0, 300)}`)
@@ -359,7 +366,9 @@ Deno.serve(async (req: Request) => {
       if (tokOrg && tokOrg !== String(org!.pcc_org_uuid).toLowerCase()) {
         throw new Error('That PointClickCare login belongs to a different organization. Sign in with your login for this community.')
       }
-      const pccUser = await pccUserName(accessToken, org!.pcc_org_uuid, String(claims.sub))
+      const pccSub = String(claims.sub)
+      const signedIn = await pccUser(accessToken, org!.pcc_org_uuid, pccSub)
+      const pccUserLabel = signedIn.label
       const { data: who } = await admin.from('profiles').select('first_name, last_name').eq('id', st.user_id).single()
       const sentByName = [who?.first_name, who?.last_name].filter(Boolean).join(' ') || null
       const orgPath = `/api/public/preview1/orgs/${encodeURIComponent(org!.pcc_org_uuid)}`
@@ -386,19 +395,26 @@ Deno.serve(async (req: Request) => {
             const ref = String(r?.progressNoteId ?? r?.id ?? r?.location ?? 'created')
             await admin.from('pcc_outbound').update({
               status: 'sent', pcc_ref: ref, sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName,
-              pcc_user: pccUser, error: null, updated_at: now(),
+              pcc_user: pccUserLabel, pcc_user_sub: pccSub, error: null, updated_at: now(),
             }).eq('id', item.id)
             if (item.source_id && ['ss_case_notes', 'ss_discharge_plans'].includes(item.source_table)) {
               await admin.from(item.source_table).update({ documented_in_emr: true, pcc_document_id: ref }).eq('id', item.source_id)
             }
           } else if (item.kind === 'progress_note_strikeout') {
+            // PointClickCare: only the user who created the note can strike it out.
+            if (p.pcc_user_sub && String(p.pcc_user_sub) !== pccSub) {
+              throw new Error('This note was posted under a different PointClickCare login. Sign in with the login that sent it.')
+            }
             const path = STRIKEOUT_PATH
               .replace('{orgUuid}', encodeURIComponent(org!.pcc_org_uuid))
               .replace('{progressNoteId}', encodeURIComponent(String(p.progress_note_id)))
-            await pccCall(accessToken, STRIKEOUT_METHOD, path, { strikeOutReason: String(p.reason ?? 'Entered in error').slice(0, 250) })
+            // providerName is required; the signed-in PointClickCare user's name, else their ElderLoop name.
+            // The reason stays on ElderLoop's record (PointClickCare's strikeout takes none).
+            const providerName = (signedIn.name || sentByName || 'ElderLoop user').slice(0, 150)
+            await pccCall(accessToken, STRIKEOUT_METHOD, path, { providerName }, true)
             await admin.from('pcc_outbound').update({
-              status: 'sent', sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName, pcc_user: pccUser,
-              error: null, updated_at: now(),
+              status: 'sent', sent_at: now(), sent_by: st.user_id, sent_by_name: sentByName, pcc_user: pccUserLabel,
+              pcc_user_sub: pccSub, error: null, updated_at: now(),
             }).eq('id', item.id)
             if (item.original_id) {
               await admin.from('pcc_outbound').update({ struck_out_at: now(), struck_out_by_name: sentByName, updated_at: now() })
