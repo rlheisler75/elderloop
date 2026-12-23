@@ -50,12 +50,17 @@ function loadYouTubeApi() {
   return ytReady
 }
 
-// Plays the clip muted (browsers only autoplay muted) and calls onEnded when it
-// finishes, fails to play, or after VIDEO_MAX_MS. preview = the form's preview:
+// Plays the clip and calls onEnded when it finishes, fails to play, or after
+// VIDEO_MAX_MS. Muted unless announcement.video_sound; with sound it tries to
+// play unmuted and falls back to muted when the browser blocks it (a screen
+// allows sound when Chrome runs with --autoplay-policy=no-user-gesture-required,
+// or after someone clicks the page once). preview = the form's preview:
 // controls on, no autoplay, no onEnded.
 export function VideoPlayer({ announcement, onEnded, preview = false, className = '' }) {
   const endedRef = useRef(false)
   const holder = useRef(null)
+  const videoEl = useRef(null)
+  const sound = !!announcement?.video_sound
   const onEndedRef = useRef(onEnded)
   onEndedRef.current = onEnded
   const done = () => { if (!preview && !endedRef.current) { endedRef.current = true; onEndedRef.current?.() } }
@@ -71,7 +76,7 @@ export function VideoPlayer({ announcement, onEnded, preview = false, className 
 
   useEffect(() => {
     if (!ytId || preview || !holder.current) return
-    let player, cancelled = false
+    let player, cancelled = false, fallback
     loadYouTubeApi().then(YT => {
       if (cancelled || !holder.current) return
       const el = document.createElement('div')
@@ -80,16 +85,32 @@ export function VideoPlayer({ announcement, onEnded, preview = false, className 
       player = new YT.Player(el, {
         videoId: ytId, width: '100%', height: '100%',
         host: 'https://www.youtube-nocookie.com',
-        playerVars: { autoplay: 1, mute: 1, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3 },
+        playerVars: { autoplay: 1, mute: sound ? 0 : 1, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3 },
         events: {
-          onReady: e => { e.target.mute(); e.target.playVideo() },
+          onReady: e => {
+            if (!sound) { e.target.mute(); e.target.playVideo(); return }
+            e.target.unMute(); e.target.setVolume(100); e.target.playVideo()
+            // Blocked with sound: the player stays unstarted / paused, so play muted
+            fallback = setTimeout(() => {
+              const st = e.target.getPlayerState?.()
+              if (st !== 1 && st !== 0 && st !== 3) { e.target.mute(); e.target.playVideo() }
+            }, 2000)
+          },
           onStateChange: e => { if (e.data === 0) done() },   // 0 = ended
           onError: () => done(),
         },
       })
     }).catch(() => done())
-    return () => { cancelled = true; try { player?.destroy() } catch { /* already gone */ } }
-  }, [ytId, preview])
+    return () => { cancelled = true; clearTimeout(fallback); try { player?.destroy() } catch { /* already gone */ } }
+  }, [ytId, preview, sound])
+
+  // Uploaded clip with sound: try unmuted, else muted
+  useEffect(() => {
+    const v = videoEl.current
+    if (!v || preview || announcement?.video_kind !== 'upload') return
+    v.muted = !sound
+    v.play?.()?.catch(() => { v.muted = true; v.play().catch(() => done()) })
+  }, [announcement?.video_url, sound, preview])
 
   if (!hasVideo(announcement)) return null
 
@@ -106,9 +127,9 @@ export function VideoPlayer({ announcement, onEnded, preview = false, className 
   }
 
   return (
-    <video key={announcement.video_url} src={announcement.video_url} className={className}
-      muted playsInline preload="auto"
-      autoPlay={!preview} controls={preview}
+    <video ref={videoEl} key={announcement.video_url} src={announcement.video_url} className={className}
+      muted={preview || !sound} playsInline preload="auto"
+      controls={preview}
       onEnded={done} onError={done} />
   )
 }

@@ -117,6 +117,7 @@ function AnnouncementModal({ item, onClose, onSave }) {
     video_kind:   item?.video_kind   || '',
     video_layout: item?.video_layout || 'full',
     video_every:  item?.video_every  || 1,
+    video_sound:  !!item?.video_sound,
   })
   const videoRef = useRef()
   const [videoSource, setVideoSource] = useState(item?.video_kind === 'youtube' ? 'youtube' : 'upload')
@@ -198,6 +199,7 @@ function AnnouncementModal({ item, onClose, onSave }) {
       video_kind:      form.video_url ? form.video_kind : null,
       video_layout:    form.video_layout,
       video_every:     Number(form.video_every) || 1,
+      video_sound:     !!(form.video_url && form.video_sound),
       title:           form.title.trim(),
       body:            htmlToText(form.body).trim() ? form.body.trim() : null,
       category:        form.category,
@@ -325,8 +327,18 @@ function AnnouncementModal({ item, onClose, onSave }) {
                     </select>
                   </div>
                 </div>
+                <label className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+                  <input type="checkbox" checked={!!form.video_sound} onChange={e => setField('video_sound', e.target.checked)}
+                    className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+                  <span>
+                    Play with sound
+                    <span className="block text-xs text-slate-400">
+                      Only on screens set up to allow sound (see the Digital Signage TVs training guide). Other screens still play it with the sound off.
+                    </span>
+                  </span>
+                </label>
                 <p className="text-xs text-slate-400">
-                  Plays with the sound off, and the slide stays up until the clip ends (5 minutes at most).
+                  {form.video_sound ? 'The slide' : 'Plays with the sound off, and the slide'} stays up until the clip ends (5 minutes at most).
                   {form.video_layout !== 'full' && form.image_url && ' The video takes the photo’s place on the slide.'}
                   {' '}On other times through the slideshow, the announcement shows without the video.
                 </p>

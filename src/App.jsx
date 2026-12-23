@@ -86,6 +86,7 @@ const BudgetsGuide = lazy(() => import('./pages/training/BudgetsGuide'))
 const PortalGuide = lazy(() => import('./pages/training/PortalGuide'))
 const ResidentChargesGuide = lazy(() => import('./pages/training/ResidentChargesGuide'))
 const WebsiteGuide = lazy(() => import('./pages/training/WebsiteGuide'))
+const SignageTVGuide = lazy(() => import('./pages/training/SignageTVGuide'))
 const OnboardingAids = () => import('./pages/training/OnboardingAids')
 const GoLiveChecklist = lazy(() => OnboardingAids().then(m => ({ default: m.GoLiveChecklist })))
 const AdministratorQuickStart = lazy(() => OnboardingAids().then(m => ({ default: m.AdministratorQuickStart })))
@@ -127,6 +128,7 @@ const trainingRoutes = [
   <Route key="training-portal"        path="/training/portal"              element={<Lazy><PortalGuide /></Lazy>} />,
   <Route key="training-resident-charges" path="/training/resident-charges" element={<Lazy><ResidentChargesGuide /></Lazy>} />,
   <Route key="training-website"       path="/training/website"            element={<Lazy><WebsiteGuide /></Lazy>} />,
+  <Route key="training-signage-tvs"   path="/training/signage-tvs"        element={<Lazy><SignageTVGuide /></Lazy>} />,
   <Route key="training-go-live"       path="/training/go-live"             element={<Lazy><GoLiveChecklist /></Lazy>} />,
   <Route key="training-administrator" path="/training/administrator"       element={<Lazy><AdministratorQuickStart /></Lazy>} />,
   <Route key="training-manager-cards" path="/training/manager-cards"       element={<Lazy><ManagerQuickCards /></Lazy>} />,

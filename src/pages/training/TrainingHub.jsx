@@ -67,6 +67,13 @@ const GUIDES = [
     tag: '7 sections',
   },
   {
+    to: '/training/signage-tvs',
+    icon: Laptop,
+    title: 'Digital Signage TVs',
+    desc: 'Setting up a lobby or hallway TV: what to buy, the screen address, a Windows PC that starts the signage by itself with video sound allowed, the click-once option for smart TVs, posting videos, and fixes.',
+    tag: '6 sections',
+  },
+  {
     to: '/training/budgets',
     icon: Wallet,
     title: 'Budgets',
