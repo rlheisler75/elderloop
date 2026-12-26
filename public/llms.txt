@@ -1,0 +1,55 @@
+# ElderLoop
+
+> ElderLoop is senior living management software: one platform for every department in a senior living community (independent living, assisted living and nursing homes, including campuses with all three). It replaces separate systems for maintenance, dietary, activities, digital signage and more with one login and one staff list. Made by Loopware Solutions LLC in Springfield, Missouri, and live at Maranatha Village in Springfield since November 2026. It runs in the web browser on computers, tablets and phones.
+
+## Pages
+
+- [Home](https://www.elderloop.xyz/): every module, live demo accounts, security, pricing, FAQ
+- [Request a demo](https://www.elderloop.xyz/early-access)
+- [Training library](https://www.elderloop.xyz/training): step-by-step guides for every department
+- [Privacy](https://www.elderloop.xyz/privacy), [Terms](https://www.elderloop.xyz/terms), [SMS program](https://www.elderloop.xyz/sms)
+
+## Pricing (US dollars, billed monthly, no setup fees, no contracts)
+
+- Starter: free forever, up to 50 residents and 10 staff (resident directory, staff management, communication and signage, family messaging)
+- Essential: $299/month, up to 100 residents and 40 staff, every module including SMS messaging
+- Plus: $599/month, up to 200 residents and 75 staff
+- Professional: $999/month, unlimited residents and staff, AI and Budgets add-ons included, dedicated onboarding and phone support
+- Groups with 3 or more communities get 15% off every community's plan. Paid plans have a 14-day free trial.
+
+## Modules
+
+- Communication: digital signage, in-house TV channel, announcements, community messaging
+- Activities: event calendar, resident programming, printable schedules, signage integration
+- Chapel: live streaming, service schedule, past recordings, attendance
+- Resident Directory: profiles, emergency contacts, care levels, family portal access
+- Nursing and Clinical: care notes, vitals trending, medication lists, shift documentation (after a signed BAA)
+- Social Services: psychosocial profiles, case notes, care plans, discharge planning, grievances with Missouri response deadlines (after a signed BAA)
+- Incident Reports: reporting, review workflow, state-report countdown clocks (after a signed BAA)
+- Maintenance: work orders, recurring work orders, PM schedules, asset registry, vendor costs, work-order history imported
+- Dietary: resident dietary profiles, IDDSI textures, 4-week cycle menus, meal tickets, allergen alerts
+- Housekeeping: room inspections, compliance checklists, linen tracking, audit-ready reports
+- Central Supply: inventory, checkout, purchase orders with approvals, vendor ordering, resident charges
+- Independent Living: homes, tenants, leases and rent, maintenance walkthroughs, guest-stay rentals for visiting family
+- Resident Charges: charges from supply, dining, housekeeping and guest stays, exported for billing each month
+- Security: GPS-verified guard rounds, geofenced checkpoints, round history and alerts
+- Transportation: medical trip scheduling, ride requests, daily trip sheets, driver assignments, mileage logs
+- Meter Readings: utility tracking for communities that resell electric, gas and water
+- Surveys: resident, family and staff satisfaction surveys with response analytics
+- Staff Management: profiles, shift scheduling, department assignments, certification tracking
+- Education and In-Services: in-service sessions, QR check-in, CE hours, required training and makeups
+- Time Clock: GPS-verified clock in and out, geofence enforcement, payroll hour summaries
+- IT and Technology: support tickets, device inventory, warranty tracking
+- Emergency Preparedness: federal and state emergency rules, hazard assessment, plan, drills and exercises, evacuation tracking, generator log
+- Hiring: job postings, applicants, interviews, references, offers
+- Marketing and Leads: lead tracking, email campaigns, landing pages for move-ins
+- Budgets (add-on): monthly department budgets, food cost per resident day, pace alerts, over-budget approvals
+- Family and Resident Portals: family messaging, resident updates, visit scheduling, menus and ride requests
+
+## Security
+
+Two-factor sign-in, every health-record view logged, unusual-access alerts, access by job role, automatic sign-out on idle, and a Business Associate Agreement (BAA) signed before any health-record module turns on.
+
+## Contact
+
+info@loopwaresolutions.com · Springfield, Missouri

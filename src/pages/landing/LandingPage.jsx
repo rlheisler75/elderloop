@@ -153,6 +153,19 @@ const SECURITY = [
 // Founding community facts, shared with Brian Miller for approval before publishing
 const FOUNDING = { name: 'Maranatha Village', place: 'Springfield, MO', since: 'November 2026', workOrders: '44,000+', historyFrom: '2016' }
 
+// The questions people ask answer engines (ChatGPT, Perplexity, Google AI). Also written into the
+// page as FAQPage data at build time (scripts/prerender.mjs), so keep every answer true to the app
+// and to PLANS above. Never name another vendor here.
+export const LANDING_FAQ = [
+  ['What is ElderLoop?', `ElderLoop is one software platform for every department in a senior living community: maintenance, dietary, activities, chapel, housekeeping, central supply, security, transportation, digital signage and more, ${MODULES.length} modules sharing one login and one staff list. It is made by Loopware Solutions in Springfield, Missouri.`],
+  ['Who is ElderLoop for?', 'Senior living communities: independent living, assisted living and nursing homes, including campuses that have all three. Administrators, department managers and floor staff each see what their job needs, and families and residents get their own portals.'],
+  ['How much does ElderLoop cost?', 'Starter is free for up to 50 residents and 10 staff. Essential is $299 a month for up to 100 residents, Plus is $599 a month for up to 200, and Professional is $999 a month with no limits and the AI and Budgets add-ons included. No setup fees and no contracts. Groups with 3 or more communities get 15% off every community\'s plan.'],
+  ['Does ElderLoop sign a BAA for health records?', `Yes. ${BAA_NOTE} ElderLoop also has two-factor sign-in, logs every health-record view, alerts on unusual access, limits access by job role and signs out idle sessions.`],
+  ['Can we bring over our old maintenance work orders?', `Yes. ${FOUNDING.name} brought over ${FOUNDING.workOrders} work orders going back to ${FOUNDING.historyFrom}, so their maintenance team kept the history they rely on. ElderLoop also has PM schedules, an asset registry, recurring work orders and vendor costs.`],
+  ['Does ElderLoop run digital signage and an in-house TV channel?', 'Yes. The Communication module runs lobby and hallway signage screens and an in-house TV channel, fed by the activities calendar, dining menus, announcements and chapel services.'],
+  ['Can we try ElderLoop before buying?', 'Yes. Live demo accounts on this page let you sign in as an administrator, a department manager, family and more with no setup. Paid plans start with a 14-day free trial, and Starter is free forever.'],
+]
+
 export default function LandingPage() {
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -166,7 +179,7 @@ export default function LandingPage() {
   }, [])
 
   const demoAccounts = allRoles ? DEMO_ACCOUNTS : DEMO_ACCOUNTS.filter(a => a.featured)
-  const navItems = ['Features', 'Demo', 'Security', 'Pricing', 'About']
+  const navItems = ['Features', 'Demo', 'Security', 'Pricing', 'About', 'FAQ']
 
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: '"Source Sans 3", system-ui, sans-serif' }}>
@@ -606,6 +619,28 @@ export default function LandingPage() {
                 })}
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FAQ ── */}
+      <section id="faq" className="py-24 bg-slate-50">
+        <div className="max-w-3xl mx-auto px-6">
+          <h2 style={{ fontFamily: '"Playfair Display", serif', fontSize: 'clamp(2rem, 4vw, 3rem)', fontWeight: 700 }}
+            className="text-slate-900 mb-10 text-center">
+            Questions communities ask
+          </h2>
+          <div className="space-y-3">
+            {LANDING_FAQ.map(([q, a]) => (
+              <details key={q} className="group bg-white rounded-2xl border border-slate-200 px-6 py-4">
+                <summary className="cursor-pointer list-none flex items-center justify-between gap-4 font-semibold text-slate-800"
+                  style={{ fontFamily: '"Playfair Display", serif' }}>
+                  {q}
+                  <ChevronRight size={18} className="text-brand-500 flex-shrink-0 transition-transform group-open:rotate-90" />
+                </summary>
+                <p className="text-slate-600 text-sm leading-relaxed mt-3">{a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>

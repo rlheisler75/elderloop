@@ -1,0 +1,30 @@
+# ElderLoop: search engines and AI answer engines are welcome on the public pages.
+# The AI crawlers are named so it's clear they're allowed; everyone shares the same rules.
+User-agent: *
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Bingbot
+Allow: /
+# Signed-in areas, portals, private survey links and lobby screens
+Disallow: /app/
+Disallow: /superadmin
+Disallow: /family-portal
+Disallow: /resident
+Disallow: /rep
+Disallow: /corporate
+Disallow: /survey/
+Disallow: /email-optout
+Disallow: /signage
+Disallow: /tv/
+Disallow: /s/
+Disallow: /reset-password
+Disallow: /api/
+
+Sitemap: https://www.elderloop.xyz/sitemap.xml

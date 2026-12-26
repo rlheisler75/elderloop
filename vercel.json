@@ -6,7 +6,7 @@
     },
     {
       "source": "/((?!api).*)",
-      "destination": "/"
+      "destination": "/app.html"
     }
   ]
 }
