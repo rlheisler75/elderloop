@@ -81,9 +81,31 @@ const EMPTY_FORM = {
   assigned_to: '', additional_assignees: [], due_date: '', notes: '',
   vendor_name: '', vendor_phone: '', vendor_eta: '',
   is_recurring: false, recur_type: 'interval',
-  recur_interval_days: 90, recur_day: 1, recur_month: '',
+  recur_interval_days: 90, recur_day: 1, recur_month: '', recur_weekdays: [],
   permission_to_enter: false,
 }
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+
+// "Every Wed" / "Every 30 days" / "Day 15 of every month" — the repeat rule in words.
+function recurLabel(wo) {
+  if (!wo?.is_recurring) return ''
+  if (wo.recur_type === 'weekly') {
+    const days = [...(wo.recur_weekdays || [])].sort((a, b) => a - b)
+    if (!days.length) return 'Weekly (no days picked)'
+    if (days.length === 7) return 'Every day'
+    if (days.join() === '1,2,3,4,5') return 'Every weekday (Mon–Fri)'
+    return 'Every ' + days.map(d => WEEKDAYS[d]).join(', ')
+  }
+  if (wo.recur_type === 'scheduled') {
+    return `Day ${wo.recur_day || 1} of ${wo.recur_month ? MONTHS[wo.recur_month - 1] + ' each year' : 'every month'}`
+  }
+  return `Every ${wo.recur_interval_days || 0} days`
+}
+
+// [PM] jobs come from a PM Schedule, which already makes the next one.
+const isPmJob = wo => (wo?.title || '').startsWith('[PM] ')
 
 // ── Status Badge ──────────────────────────────────────────────
 function StatusBadge({ status }) {
@@ -206,7 +228,9 @@ function WORow({ wo, categories, onClick, showCompleted }) {
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
           {wo.priority === 'urgent' && <AlertTriangle size={14} className="text-red-500 flex-shrink-0" />}
-          {wo.is_recurring && <RefreshCw size={12} className="text-brand-400 flex-shrink-0" />}
+          {wo.is_recurring && !isPmJob(wo) && (
+            <span title={`Repeats: ${recurLabel(wo)}`} className="flex-shrink-0"><RefreshCw size={12} className="text-brand-400" /></span>
+          )}
           <div>
             <div className="font-medium text-slate-800 dark:text-slate-100 text-sm">{wo.title}</div>
             <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
@@ -465,6 +489,7 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
     is_recurring: wo.is_recurring || false, recur_type: wo.recur_type || 'interval',
     recur_interval_days: wo.recur_interval_days || 90,
     recur_day: wo.recur_day || 1, recur_month: wo.recur_month || '',
+    recur_weekdays: wo.recur_weekdays || [],
     permission_to_enter: wo.permission_to_enter || false,
     // Close-out (budget layer): labor hours, parts bought for the job, vendor cost, type
     work_type: wo.work_type || 'routine', actual_hours: wo.actual_hours ?? '',
@@ -672,6 +697,9 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
 
   async function handleSave() {
     if (!form.title.trim()) { setError('Title is required'); return }
+    if (form.is_recurring && form.recur_type === 'weekly' && !form.recur_weekdays?.length) {
+      setError('Pick at least one day of the week for this recurring task'); return
+    }
     const newlyCancelled = !!wo?.id && form.status === 'cancelled' && wo.status !== 'cancelled'
     if (newlyCancelled && cancelReason.trim().length < 3) { setError('Give a reason for cancelling this ticket'); return }
     setSaving(true)
@@ -717,6 +745,7 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
       recur_interval_days: form.is_recurring && form.recur_type === 'interval' ? form.recur_interval_days : null,
       recur_day: form.is_recurring && form.recur_type === 'scheduled' ? form.recur_day : null,
       recur_month: form.is_recurring && form.recur_type === 'scheduled' ? (form.recur_month || null) : null,
+      recur_weekdays: form.is_recurring && form.recur_type === 'weekly' ? [...form.recur_weekdays].sort((a, b) => a - b) : null,
       permission_to_enter: !!form.permission_to_enter,
       updated_at: new Date().toISOString(),
     }
@@ -1299,7 +1328,17 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
             )}
 
             {/* Recurring — Maintenance team only */}
-            {showMaintFields && editing && (
+            {showMaintFields && !editing && wo?.is_recurring && !isPmJob(wo) && (
+              <p className="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                <RefreshCw size={14} className="text-brand-500" /> Repeats: {recurLabel(wo)}
+              </p>
+            )}
+            {showMaintFields && editing && isPmJob(form) && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <RefreshCw size={12} /> This job comes from a PM Schedule, which makes the next one. Change how often it repeats in Maintenance → PM Schedules.
+              </p>
+            )}
+            {showMaintFields && editing && !isPmJob(form) && (
               <div className="p-4 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl">
                 <label className="flex items-center gap-2 cursor-pointer mb-3">
                   <input type="checkbox" checked={form.is_recurring} onChange={e => set('is_recurring', e.target.checked)}
@@ -1310,7 +1349,17 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                 </label>
                 {form.is_recurring && (
                   <div className="space-y-3 pl-6">
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap gap-x-4 gap-y-2">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input type="radio" checked={form.recur_type === 'weekly'} onChange={() => {
+                          set('recur_type', 'weekly')
+                          // Start with the due date's weekday so one click is enough for "same day every week"
+                          if (!form.recur_weekdays?.length) {
+                            set('recur_weekdays', [form.due_date ? new Date(form.due_date + 'T12:00:00').getDay() : new Date().getDay()])
+                          }
+                        }} />
+                        <span className="text-sm text-slate-700 dark:text-slate-300">Weekly</span>
+                      </label>
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input type="radio" checked={form.recur_type === 'interval'} onChange={() => set('recur_type', 'interval')} />
                         <span className="text-sm text-slate-700 dark:text-slate-300">Every X days</span>
@@ -1320,7 +1369,28 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                         <span className="text-sm text-slate-700 dark:text-slate-300">Specific date</span>
                       </label>
                     </div>
-                    {form.recur_type === 'interval' ? (
+                    {form.recur_type === 'weekly' ? (
+                      <div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WEEKDAYS.map((d, i) => {
+                            const on = (form.recur_weekdays || []).includes(i)
+                            return (
+                              <button key={d} type="button"
+                                onClick={() => set('recur_weekdays', on ? form.recur_weekdays.filter(x => x !== i) : [...(form.recur_weekdays || []), i])}
+                                className={`w-11 py-1.5 rounded-lg border text-xs font-medium transition-colors ${on
+                                  ? 'bg-brand-600 border-brand-600 text-white'
+                                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600'}`}>
+                                {d}
+                              </button>
+                            )
+                          })}
+                        </div>
+                        <div className="flex gap-3 mt-2 text-xs">
+                          <button type="button" onClick={() => set('recur_weekdays', [1,2,3,4,5])} className="text-brand-600 hover:underline">Mon–Fri</button>
+                          <button type="button" onClick={() => set('recur_weekdays', [0,1,2,3,4,5,6])} className="text-brand-600 hover:underline">Every day</button>
+                        </div>
+                      </div>
+                    ) : form.recur_type === 'interval' ? (
                       <div className="flex items-center gap-2">
                         <span className="text-sm text-slate-600 dark:text-slate-300">Every</span>
                         <input type="number" min={1} value={form.recur_interval_days} onChange={e => set('recur_interval_days', parseInt(e.target.value))}
@@ -1336,11 +1406,14 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                         <select value={form.recur_month} onChange={e => set('recur_month', e.target.value)}
                           className="px-3 py-1.5 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
                           <option value="">Every month</option>
-                          {['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((m,i) =>
+                          {MONTHS.map((m,i) =>
                             <option key={i+1} value={i+1}>{m}</option>)}
                         </select>
                       </div>
                     )}
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {recurLabel({ ...form, recur_month: form.recur_month ? Number(form.recur_month) : null })}. When this job is completed or cancelled, the next one opens on its next date. Untick Recurring Task to stop the series.
+                    </p>
                   </div>
                 )}
               </div>
