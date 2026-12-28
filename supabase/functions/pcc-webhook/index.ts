@@ -25,6 +25,7 @@
 // The basic-auth check below is the only way in.
 import { createClient, SupabaseClient } from 'jsr:@supabase/supabase-js@2'
 import { applyPatient, clean, type PccPatient } from './apply.ts'
+import { pccFetch } from './pccTls.ts' // connect2 needs a client certificate
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
 
@@ -68,7 +69,7 @@ async function pccToken(): Promise<string> {
   const id = Deno.env.get('PCC_CLIENT_ID') ?? ''
   const secret = Deno.env.get('PCC_CLIENT_SECRET') ?? ''
   if (!id || !secret) throw new Error('PointClickCare API access is not set up (PCC_CLIENT_ID / PCC_CLIENT_SECRET)')
-  const res = await fetch(`${PCC_BASE}/auth/token`, {
+  const res = await pccFetch(`${PCC_BASE}/auth/token`, {
     method: 'POST',
     headers: { 'Authorization': `Basic ${btoa(`${id}:${secret}`)}`, 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'grant_type=client_credentials',
@@ -83,7 +84,7 @@ async function pccToken(): Promise<string> {
 }
 
 async function pccGetPatient(token: string, orgUuid: string, patientId: string): Promise<PccPatient | null> {
-  const res = await fetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/patients/${encodeURIComponent(patientId)}`, {
+  const res = await pccFetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/patients/${encodeURIComponent(patientId)}`, {
     headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
     signal: AbortSignal.timeout(30000),
   })

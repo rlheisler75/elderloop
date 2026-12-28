@@ -24,11 +24,13 @@
 // and optionally PCC_API_BASE. Endpoint, query parameters and field names were
 // checked against the developer portal on 2026-11-17; still to be tested in the
 // sandbox (everything PCC-specific is in this block). This is a 2-legged
-// (client credentials) server-to-server call, so it goes to connect2.
+// (client credentials) server-to-server call, so it goes to connect2, which
+// needs a client certificate (secrets PCC_TLS_CERT / PCC_TLS_KEY, pccTls.ts).
 // PointClickCare's validation rules: pull only the statuses needed (Current) and
 // only the fields used, and once webhooks are set up, rely on them for ongoing
 // changes rather than polling.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
+import { pccCertSaved, pccFetch } from './pccTls.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -61,7 +63,7 @@ type PccPatient = {
 async function pccToken(): Promise<string> {
   const id = Deno.env.get('PCC_CLIENT_ID') ?? ''
   const secret = Deno.env.get('PCC_CLIENT_SECRET') ?? ''
-  const res = await fetch(`${PCC_BASE}/auth/token`, {
+  const res = await pccFetch(`${PCC_BASE}/auth/token`, {
     method: 'POST',
     headers: {
       'Authorization': `Basic ${btoa(`${id}:${secret}`)}`,
@@ -79,7 +81,7 @@ async function pccToken(): Promise<string> {
     reason = reason.slice(0, 200)
     // Setup check: shape of the stored key/secret (lengths and stray spaces only, never the values)
     if (res.status === 400 || res.status === 401) {
-      reason += ` [key ${id.length} chars${id !== id.trim() ? ', has spaces' : ''}; secret ${secret.length} chars${secret !== secret.trim() ? ', has spaces' : ''}]`
+      reason += ` [key ${id.length} chars${id !== id.trim() ? ', has spaces' : ''}; secret ${secret.length} chars${secret !== secret.trim() ? ', has spaces' : ''}; certificate ${pccCertSaved() ? 'sent' : 'not saved'}]`
     }
     throw new Error(`PointClickCare sign-in failed (${res.status}${reason ? `, ${reason}` : ''})`)
   }
@@ -93,7 +95,7 @@ async function pccCurrentPatients(token: string, orgUuid: string, facId: string)
   const all: PccPatient[] = []
   for (let page = 1; page <= MAX_PAGES; page++) {
     const qs = new URLSearchParams({ facId, patientStatus: 'Current', fields: PATIENT_FIELDS, page: String(page), pageSize: String(PAGE_SIZE) })
-    const res = await fetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/patients?${qs}`, {
+    const res = await pccFetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/patients?${qs}`, {
       headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
       signal: AbortSignal.timeout(30000),
     })
@@ -112,7 +114,7 @@ async function pccCurrentPatients(token: string, orgUuid: string, facId: string)
 async function pccFacilities(token: string, orgUuid: string) {
   const tried: string[] = []
   for (const path of ['facs', 'facilities']) {
-    const res = await fetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/${path}`, {
+    const res = await pccFetch(`${PCC_BASE}/api/public/preview1/orgs/${encodeURIComponent(orgUuid)}/${path}`, {
       headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/json' },
       signal: AbortSignal.timeout(30000),
     })
