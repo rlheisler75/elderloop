@@ -34,6 +34,7 @@ export default function SecurityGuide() {
               { k: 1, text: <>The stat tiles track total <b className="text-slate-900">Checkpoints</b>, <b className="text-slate-900">Today's Rounds</b>, whether a round is <b className="text-slate-900">Active</b> right now, and how many checkpoints are <b className="text-slate-900">Overdue</b> (no check-in in 2+ hours).</> },
               { k: 2, text: <><b className="text-slate-900">Checkpoint Status</b> on the left shows every checkpoint with when it was last checked and by whom.</> },
               { k: 3, text: <>Click any entry under <b className="text-slate-900">Recent Rounds</b> to open its full detail — every checkpoint, whether it was verified, and the exact time.</> },
+              { k: 4, text: <>When someone is staying in a short-term rental, it shows at the top of the page with the guests' names, the day they leave, and their vehicle and plate if the office entered them. It goes away once the office checks them out.</> },
             ]} />
           </SectionBlock>
 

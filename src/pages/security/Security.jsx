@@ -9,6 +9,7 @@ import {
   RefreshCw, Map, List, Crosshair, Bell, Check, FileText
 } from 'lucide-react'
 import { useSortable, SortTh } from '../../hooks/useSortable'
+import GuestStaysPanel from '../../components/security/GuestStaysPanel'
 
 // ── Helpers ───────────────────────────────────────────────────
 const toRad = d => d * Math.PI / 180
@@ -864,10 +865,12 @@ export default function Security() {
         </div>
       </div>
 
+      <GuestStaysPanel />
+
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         {[
-          { label: 'Checkpoints',    value: checkpoints.length, color: 'text-brand-600',  bg: 'bg-brand-50' },
+          { label: 'Checkpoints',   value: checkpoints.length, color: 'text-brand-600',  bg: 'bg-brand-50' },
           { label: 'Today\'s Rounds',value: todayRounds.length, color: 'text-green-600',  bg: 'bg-green-50' },
           { label: 'Active Round',   value: activeRound ? 'Yes' : 'No', color: activeRound ? 'text-green-600' : 'text-slate-400', bg: activeRound ? 'bg-green-50' : 'bg-slate-100' },
           { label: 'Overdue (2h+)',  value: overdueCount, color: overdueCount > 0 ? 'text-red-600' : 'text-slate-400', bg: overdueCount > 0 ? 'bg-red-50' : 'bg-slate-100' },

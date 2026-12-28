@@ -23,6 +23,7 @@ import {
   KeyRound, Mail, ScrollText, UserCheck,
 } from 'lucide-react'
 import { HEARD_ABOUT } from '../../components/property/PortalGuestStays'
+import { vehicleText, plateText, PLATE_STATES } from '../../lib/guestVehicle'
 import { useSortable, SortTh } from '../../hooks/useSortable'
 
 // ── Dates (calendar days as 'YYYY-MM-DD', never through toISOString) ───────────────────
@@ -131,6 +132,11 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
       wants_tour: !!stay?.wants_tour,
       tour_contact_name: stay?.tour_contact_name || '',
       arrival_note: stay?.arrival_note || '',
+      vehicle_year: stay?.vehicle_year || '',
+      vehicle_make: stay?.vehicle_make || '',
+      vehicle_model: stay?.vehicle_model || '',
+      vehicle_plate_state: stay?.vehicle_plate_state || '',
+      vehicle_plate: stay?.vehicle_plate || '',
       resident_agreed: stay?.resident_ok === 'approved',
     }
   })
@@ -164,6 +170,7 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
       if (rental && Number(f.guest_count) > rental.sleeps) return setError(`${rental.name} sleeps up to ${rental.sleeps}.`)
       if (f.guest_email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.guest_email.trim())) return setError('Check the guest\'s email address.')
       if (f.wants_tour && !f.guest_phone.trim() && !f.guest_email.trim()) return setError('For a tour, add the guest\'s phone or email.')
+      if (String(f.vehicle_year).trim() && !/^(19|20)\d\d$/.test(String(f.vehicle_year).trim())) return setError('Enter the vehicle year as 4 digits, or leave it blank.')
     } else if (!f.block_reason.trim()) return setError('Say why these days are blocked (for example "Painting").')
     setSaving(true)
     const row = isBlock
@@ -177,6 +184,8 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
           guest_email: f.guest_email.trim().toLowerCase() || null, visit_reason: f.visit_reason.trim() || null,
           heard_about: f.heard_about || null, wants_tour: f.wants_tour, tour_contact_name: f.wants_tour ? (f.tour_contact_name.trim() || null) : null,
           arrival_note: f.arrival_note.trim() || null,
+          vehicle_year: Number(f.vehicle_year) || null, vehicle_make: f.vehicle_make.trim() || null, vehicle_model: f.vehicle_model.trim() || null,
+          vehicle_plate_state: f.vehicle_plate_state || null, vehicle_plate: f.vehicle_plate.trim().toUpperCase() || null,
         }
     const askOk = !isBlock && f.billing === 'resident' && f.resident_id
     if (askOk && (f.resident_agreed || !editing)) row.resident_ok = f.resident_agreed ? 'approved' : 'pending'
@@ -299,6 +308,18 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
               <input value={f.tour_contact_name} onChange={e => set('tour_contact_name', e.target.value)} placeholder="Name (blank = the first guest)" className={inputCls} />
             </Field>
           )}
+          <Field label="Vehicle (optional)" span hint="Security sees this at the top of their page until the stay is checked out.">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
+              <input aria-label="Vehicle year" inputMode="numeric" maxLength={4} value={f.vehicle_year} onChange={e => set('vehicle_year', e.target.value)} placeholder="Year" className={inputCls} />
+              <input aria-label="Vehicle make" maxLength={40} value={f.vehicle_make} onChange={e => set('vehicle_make', e.target.value)} placeholder="Make" className={`${inputCls} sm:col-span-2`} />
+              <input aria-label="Vehicle model" maxLength={40} value={f.vehicle_model} onChange={e => set('vehicle_model', e.target.value)} placeholder="Model" className={`${inputCls} col-span-2 sm:col-span-3`} />
+              <select aria-label="License plate state" value={f.vehicle_plate_state} onChange={e => set('vehicle_plate_state', e.target.value)} className={`${inputCls} sm:col-span-2`}>
+                <option value="">Plate state</option>
+                {PLATE_STATES.map(x => <option key={x} value={x}>{x}</option>)}
+              </select>
+              <input aria-label="License plate number" maxLength={15} value={f.vehicle_plate} onChange={e => set('vehicle_plate', e.target.value)} placeholder="Plate number" className={`${inputCls} sm:col-span-4 uppercase placeholder:normal-case`} />
+            </div>
+          </Field>
           <Field label="Entry note for this stay" span hint="Added to the rental's entry instructions for this stay only (for example a one-time code).">
             <textarea rows={2} value={f.arrival_note} onChange={e => set('arrival_note', e.target.value)} className={`${inputCls} resize-none`} />
           </Field>
@@ -370,6 +391,7 @@ function StayDetail({ stay, rental, canDelete, onClose, onEdit, onChanged }) {
           <Row k="Nights">{stay.nights}</Row>
           <Row k="Guests">{stay.guest_names}{stay.guest_count ? ` (${stay.guest_count})` : ''}</Row>
           <Row k="Guest phone">{stay.guest_phone}</Row>
+          <Row k="Vehicle">{[vehicleText(stay), plateText(stay)].filter(Boolean).join(' · ')}</Row>
           <Row k="Resident">{stay.resident_name}</Row>
           <Row k="Asked by">{stay.requested_by_name ? `${stay.requested_by_name} · ${SOURCE[stay.source]}` : SOURCE[stay.source]}</Row>
           <Row k="Their note">{stay.request_notes}</Row>
