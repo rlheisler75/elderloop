@@ -614,9 +614,15 @@ function Hazards({ d, perms, orgId, onChanged }) {
     const { error } = await supabase.from('ep_hazards').update(patch).eq('id', h.id)
     if (error) setMsg(error.message)
   }
+  // Stays busy until the reloaded list is in, so a double-click can't add the same hazards twice.
+  const [adding, setAdding] = useState(false)
   const add = async (list) => {
-    const { error } = await supabase.from('ep_hazards').insert(list.map(([name, category], i) => ({ organization_id: orgId, name, category, sort: rows.length + i })))
-    if (error) setMsg(error.message); else { setNewName(''); onChanged() }
+    if (adding) return
+    setAdding(true); setMsg(null)
+    try {
+      const { error } = await supabase.from('ep_hazards').insert(list.map(([name, category], i) => ({ organization_id: orgId, name, category, sort: rows.length + i })))
+      if (error) setMsg(error.message); else { setNewName(''); await onChanged() }
+    } finally { setAdding(false) }
   }
   const remove = async h => {
     const { error } = await supabase.from('ep_hazards').delete().eq('id', h.id)
@@ -634,8 +640,8 @@ function Hazards({ d, perms, orgId, onChanged }) {
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <input value={newName} onChange={e => setNewName(e.target.value)} className={`${field} flex-1 min-w-[200px]`} placeholder="Add a hazard (e.g. Train derailment)" onKeyDown={e => e.key === 'Enter' && newName.trim() && add([[newName.trim(), newCat]])} />
           <select value={newCat} onChange={e => setNewCat(e.target.value)} className={field}>{Object.entries(HAZARD_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <button onClick={() => add([[newName.trim(), newCat]])} disabled={!newName.trim()} className={btnPrimary}>Add</button>
-          {!!missingSuggested.length && <button onClick={() => add(missingSuggested)} className={btnGhost}>Add {missingSuggested.length} common hazards</button>}
+          <button onClick={() => add([[newName.trim(), newCat]])} disabled={adding || !newName.trim()} className={btnPrimary}>Add</button>
+          {!!missingSuggested.length && <button onClick={() => add(missingSuggested)} disabled={adding} className={btnGhost}>{adding ? 'Adding…' : `Add ${missingSuggested.length} common hazards`}</button>}
         </div>
       )}
       {msg && <p className="mb-3 text-sm text-red-600">{msg}</p>}
