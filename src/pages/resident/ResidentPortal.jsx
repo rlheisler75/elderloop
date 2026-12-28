@@ -24,6 +24,7 @@ import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping
 import PortalGuestStays, { useGuestStaysAvailable } from '../../components/property/PortalGuestStays'
 import PortalSurveys, { usePortalSurveys } from '../../components/surveys/PortalSurveys'
 import { daysUntil } from '../../lib/dates'
+import { activitiesInRange, activityOccurrences } from '../../lib/activityDates'
 import { residentPlace } from '../../lib/residentPlace'
 import { useTextSize, TextSizePicker, SectionHeader, usePortalNav, greeting, portalCardCls, portalHeadBtnCls, PortalTiles } from '../../components/portal/SeniorPortal'
 
@@ -405,10 +406,8 @@ export default function ResidentPortal() {
         .eq('organization_id', orgId).eq('is_active', true)
         .lte('starts_at', now).or(`expires_at.is.null,expires_at.gte.${now}`)
         .order('pinned', { ascending: false }).order('starts_at', { ascending: false }).limit(15),
-      supabase.from('activities').select('*')
-        .eq('organization_id', orgId).eq('is_active', true).eq('show_on_portal', true)
-        .gte('start_date', todayStr).lte('start_date', nextWeek)
-        .order('start_date').order('start_time').limit(20),
+      activitiesInRange(supabase.from('activities').select('*')
+        .eq('organization_id', orgId).eq('is_active', true).eq('show_on_portal', true), todayStr, nextWeek),
       supabase.from('chapel_services').select('*')
         .eq('organization_id', orgId).eq('is_active', true)
         .order('service_date', { ascending: false }).limit(20),
@@ -435,7 +434,7 @@ export default function ResidentPortal() {
       setRideRequests(reqRes.data || [])
     }
     setAnnouncements(annRes.data || [])
-    setActivities(actRes.data || [])
+    setActivities(activityOccurrences(actRes.data || [], todayStr, nextWeek))
 
     if (residentRecord) {
       const { data: rsvpData } = await supabase.from('activity_rsvps').select('activity_id, occurrence_date').eq('resident_id', residentRecord.id)
@@ -803,7 +802,7 @@ export default function ResidentPortal() {
                         <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 px-1 mb-3">Coming up this week</h2>
                         <div className="space-y-3">
                           {laterActivities.map(a => (
-                            <div key={a.id} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
+                            <div key={`${a.id}|${a.start_date}`} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
                               <div className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">{a.title}</div>
                               <div className="text-base font-semibold text-brand-700 dark:text-brand-400 mt-1">
                                 {new Date(a.start_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}

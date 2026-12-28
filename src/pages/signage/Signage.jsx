@@ -6,6 +6,7 @@ import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
 import { signageWeather, dailyOutlook } from '../../lib/weather'
+import { activityOccurrences } from '../../lib/activityDates'
 import ScreenFrame, { usePortrait, useScreenScale } from './ScreenFrame'
 import { VideoPlayer, hasVideo } from '../../components/communication/SignageVideo'
 import {
@@ -68,9 +69,7 @@ function TodaySlide({ activities, orgName, orgLogo, visible }) {
   const u = useScreenScale()   // sizes below are for 1080p, times u (Robert, 2026-12-14: too small on TVs)
   const now = new Date()
   const todayStr = localDateStr(now)
-  const todayActs = activities
-    .filter(a => a.start_date === todayStr)
-    .sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''))
+  const todayActs = activityOccurrences(activities, todayStr, todayStr)
   const shown = portrait ? 8 : 5
 
   return (

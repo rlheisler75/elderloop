@@ -7,6 +7,7 @@ import useSignageLive from '../../hooks/useSignageLive'
 import { onScreen } from '../../components/communication/ScreenPicker'
 import { screenMenu } from '../../lib/menuChoice'
 import { signageWeather, dailyOutlook } from '../../lib/weather'
+import { activitiesInRange, activityOccurrences } from '../../lib/activityDates'
 
 // Shared sign-in-free client (see lib/supabasePublic.js). Its own createClient used to read
 // the browser's saved sign-in too.
@@ -295,15 +296,11 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
           .order('created_at', { ascending: false })
           .limit(10),
 
-        supabase.from('activities')
-          .select('id, title, description, category, start_date, start_time, end_time, location, signage_screen_ids')
+        activitiesInRange(supabase.from('activities')
+          .select('id, title, description, category, start_date, start_time, end_time, location, signage_screen_ids, recur_type, recur_end_date')
           .eq('organization_id', orgData.id)
           .eq('is_active', true)
-          .eq('show_on_signage', true)
-          .gte('start_date', todayStr)
-          .lte('start_date', weekFromNow)
-          .order('start_date')
-          .order('start_time'),
+          .eq('show_on_signage', true), todayStr, weekFromNow),
 
         supabase.from('chapel_services')
           .select('id, title, service_type, description, officiant, service_date, start_time')
@@ -320,7 +317,7 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
 
       // Next 3 activities for sidebar
       // Items limited to certain screens show only there
-      const allActs = (actRes.data || []).filter(a => onScreen(a, screenId))
+      const allActs = activityOccurrences((actRes.data || []).filter(a => onScreen(a, screenId)), todayStr, weekFromNow)
       setUpcomingActivities(allActs.slice(0, 3))
 
       const built = buildSlides((annRes.data || []).filter(a => onScreen(a, screenId)), allActs, chapRes.data || [], today)
@@ -476,7 +473,7 @@ function Board({ slugOverride, screenUrl, screenId, menuId }) {
                   ? (time || 'Today')
                   : new Date(a.start_date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
                 return (
-                  <div key={a.id} style={{ ...styles.sideItem, padding: `${10 * u}px 0`, lineHeight: 1.25, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
+                  <div key={`${a.id}|${a.start_date}`} style={{ ...styles.sideItem, padding: `${10 * u}px 0`, lineHeight: 1.25, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.1)' : 'none' }}>
                     <div style={{ color: '#fff', fontSize: Math.round(25 * u), fontWeight: 600 }}>{a.title}</div>
                     <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: Math.round(21 * u), marginTop: 3 * u }}>{dateLabel}</div>
                   </div>

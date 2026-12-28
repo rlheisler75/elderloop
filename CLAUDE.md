@@ -160,6 +160,9 @@ Tailwind CSS with a custom theme (`tailwind.config.js`): `brand` (blue) and `sag
 ### Sortable tables
 List tables sort by clicking a header through `src/hooks/useSortable.jsx`: `const x = useSortable(rows, { col: row => value, ... })`, render `x.rows`, and swap each `<th>` for `<SortTh sort={x} col="col" className=...>`. Clicks go A to Z, Z to A, then back to the original order; blank values (null, undefined, "") always sort last; text compares numerically and case-insensitively. A header whose `col` has no entry in the columns map stays a plain `<th>`, so array-built headers can pass every label. Give a sort value, not the formatted text (Number() for money, the raw date, a rank for statuses). Call the hook before any early return. Print and CSV exports should use `x.rows` so they match the screen. Left unsorted on purpose: lists whose rows depend on their neighbour (meter reading history, time clock punches and pairs), paged lists (Chapel past services, Platform Activity), permission grids (Job Roles, user access) and the printed HTML tables.
 
+### Repeating activities
+A repeating activity is one `activities` row on its first date. Any screen that lists activities by day must expand it with `src/lib/activityDates.js`: `activitiesInRange()` on the query, then `activityOccurrences()` for read-only lists (portals, TV, Signage) or `expandActivities()` on the staff calendar. Filtering on `start_date` alone hides every week after the first. `website_feed()` does the same in SQL. RSVPs are keyed by `activity_id` + `occurrence_date`.
+
 ### No path aliases
 `vite.config.js` has no `resolve.alias` — all imports are relative (e.g. `'../lib/supabase'`).
 

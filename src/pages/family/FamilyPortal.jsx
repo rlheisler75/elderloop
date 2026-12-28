@@ -13,6 +13,7 @@ import PortalHousekeeping from '../../components/housekeeping/PortalHousekeeping
 import PortalGuestStays, { useGuestStaysAvailable } from '../../components/property/PortalGuestStays'
 import PortalSurveys, { usePortalSurveys } from '../../components/surveys/PortalSurveys'
 import { residentPlace } from '../../lib/residentPlace'
+import { activitiesInRange, activityOccurrences } from '../../lib/activityDates'
 import {
   Heart, Bell, MessageSquare, CalendarDays, ChevronRight,
   Plus, X, Send, Star, Activity, ArrowLeft, LogOut, LifeBuoy,
@@ -841,11 +842,9 @@ export default function FamilyPortal() {
         .lte('starts_at', now)
         .or(`expires_at.is.null,expires_at.gte.${now}`)
         .order('pinned', { ascending: false }).order('starts_at', { ascending: false }).limit(5),
-      supabase.from('activities').select('*')
+      activitiesInRange(supabase.from('activities').select('*')
         .eq('organization_id', orgId).eq('is_active', true)
-        .eq('show_on_portal', true)
-        .gte('start_date', todayStr).lte('start_date', nextWeek)
-        .order('start_date').order('start_time').limit(10),
+        .eq('show_on_portal', true), todayStr, nextWeek),
       supabase.from('resident_emergency_contacts')
         .select('*').eq('resident_id', selectedResident.id).order('sort_order').order('is_primary', { ascending: false }),
       supabase.from('resident_medical_contacts')
@@ -876,7 +875,7 @@ export default function FamilyPortal() {
 
     setUpdates(updatesRes.data || [])
     setAnnouncements(annRes.data || [])
-    setActivities(actRes.data || [])
+    setActivities(activityOccurrences(actRes.data || [], todayStr, nextWeek))
     setRsvps(new Set((rsvpRes.data || []).map(r => `${r.activity_id}|${r.occurrence_date}`)))
     setEmergencyContacts(ecRes.data || [])
     setMedicalContacts(mcRes.data || [])
@@ -1346,7 +1345,7 @@ export default function FamilyPortal() {
                   const todayLocal = `${_now.getFullYear()}-${String(_now.getMonth()+1).padStart(2,'0')}-${String(_now.getDate()).padStart(2,'0')}`
                   const isToday = a.start_date === todayLocal
                   return (
-                    <div key={a.id} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
+                    <div key={`${a.id}|${a.start_date}`} className={`${cardCls} border-l-[6px] p-4`} style={{ borderLeftColor: a.color || '#0c90e1' }}>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-lg font-bold text-slate-800 dark:text-slate-100 break-words">{a.title}</span>
                         {isToday && <span className="text-sm bg-brand-100 dark:bg-brand-950/50 text-brand-800 dark:text-brand-300 px-2 py-0.5 rounded-full font-bold">Today</span>}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { toDateStr, expandActivities } from '../../lib/activityDates'
 import AttendanceModal from './AttendanceModal'
 import { useTierAccess } from '../../hooks/useTierAccess'
 import ParticipationReport from './ParticipationReport'
@@ -49,44 +50,7 @@ const fmt12 = (t) => {
   return `${hour > 12 ? hour - 12 : hour || 12}:${m} ${hour >= 12 ? 'PM' : 'AM'}`
 }
 
-const toDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 const today = () => toDateStr(new Date())
-
-// Expand recurring activities into individual occurrences for a date range
-function expandActivities(activities, startDate, endDate) {
-  const result = []
-  const start = new Date(startDate + 'T00:00:00')
-  const end   = new Date(endDate   + 'T23:59:59')
-
-  for (const act of activities) {
-    const actStart = new Date(act.start_date + 'T00:00:00')
-    const actEnd   = act.recur_end_date ? new Date(act.recur_end_date + 'T23:59:59') : end
-
-    // Guard: treat null/undefined recur_type as 'none' — prevents infinite loop
-    if (!act.recur_type || act.recur_type === 'none') {
-      if (actStart >= start && actStart <= end) result.push({ ...act, _date: act.start_date })
-      continue
-    }
-
-    let cursor = new Date(actStart)
-    const step = { daily: 1, weekly: 7, biweekly: 14, monthly: null }[act.recur_type]
-    if (step === undefined) continue // Unknown recur_type — skip safely
-
-    while (cursor <= end && cursor <= actEnd) {
-      if (cursor >= start) result.push({ ...act, _date: toDateStr(cursor) })
-      if (act.recur_type === 'monthly') {
-        cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, cursor.getDate())
-      } else {
-        cursor.setDate(cursor.getDate() + step)
-      }
-    }
-  }
-
-  return result.sort((a, b) => {
-    if (a._date !== b._date) return a._date.localeCompare(b._date)
-    return (a.start_time || '').localeCompare(b.start_time || '')
-  })
-}
 
 // ── Activity Form Modal ────────────────────────────────────────
 function ActivityModal({ activity, canEdit, canDelete = true, onClose, onSave, onDelete }) {
