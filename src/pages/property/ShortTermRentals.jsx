@@ -137,7 +137,8 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
   const [resSearch, setResSearch] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const set = (k, v) => setF(p => ({ ...p, [k]: v }))
+  const [billingPicked, setBillingPicked] = useState(editing)   // a payment chosen by hand survives changing the rental
+  const set = (k, v) => { setError(''); setF(p => ({ ...p, [k]: v })) }
   const rental = rentals.find(r => r.id === f.rental_id)
   const locked = !!stay?.billed_at
   const isBlock = kind === 'block'
@@ -148,7 +149,7 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
 
   const pickRental = id => {
     const r = rentals.find(x => x.id === id)
-    setF(p => ({ ...p, rental_id: id, nightly_rate: editing ? p.nightly_rate : (r?.nightly_rate ?? ''), billing: editing ? p.billing : (r?.default_billing || p.billing) }))
+    setF(p => ({ ...p, rental_id: id, nightly_rate: editing ? p.nightly_rate : (r?.nightly_rate ?? ''), billing: billingPicked ? p.billing : (r?.default_billing || p.billing) }))
   }
   const resList = residents.filter(r => !resSearch || `${r.first_name} ${r.last_name} ${r.unit || ''}`.toLowerCase().includes(resSearch.toLowerCase())).slice(0, 50)
   const chosenRes = residents.find(r => r.id === f.resident_id)
@@ -235,7 +236,16 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
           <Field label="Guest phone">
             <input value={f.guest_phone} onChange={e => set('guest_phone', e.target.value)} placeholder="Optional" className={inputCls} />
           </Field>
-          <Field label="Visiting resident" span hint="Whose guests these are. Needed to bill the resident.">
+          <Field label="Payment">
+            <select value={f.billing} disabled={locked} onChange={e => { setBillingPicked(true); set('billing', e.target.value) }} className={inputCls}>
+              {Object.entries(BILLING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Rate per night" hint={f.billing !== 'none' && nights > 0 && f.nightly_rate !== '' ? `${nights} night${nights === 1 ? '' : 's'} × ${money(f.nightly_rate)} = ${money(nights * Number(f.nightly_rate))}` : `${nights} night${nights === 1 ? '' : 's'}`}>
+            <input type="number" min="0" step="0.01" value={f.billing === 'none' ? '' : f.nightly_rate} disabled={locked || f.billing === 'none'} onChange={e => set('nightly_rate', e.target.value)} placeholder={f.billing === 'none' ? 'No charge' : 'Not set'} className={inputCls} />
+          </Field>
+          <Field label={f.billing === 'resident' ? 'Resident to bill' : 'Visiting resident (optional)'} span
+            hint={f.billing === 'resident' ? 'Whose guests these are. The stay goes on their bill.' : 'Whose guests these are, if they are visiting someone. Leave blank if not.'}>
             {chosenRes ? (
               <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm">
                 <span className="text-slate-800 dark:text-slate-100">{chosenRes.last_name}, {chosenRes.first_name}{chosenRes.unit ? <span className="text-slate-400"> · {chosenRes.unit}</span> : null}</span>
@@ -259,14 +269,6 @@ function StayForm({ stay, start, rentals, stays, residents, orgId, onClose, onSa
                 )}
               </div>
             )}
-          </Field>
-          <Field label="Payment">
-            <select value={f.billing} disabled={locked} onChange={e => set('billing', e.target.value)} className={inputCls}>
-              {Object.entries(BILLING).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-          </Field>
-          <Field label="Rate per night" hint={f.billing !== 'none' && nights > 0 && f.nightly_rate !== '' ? `${nights} night${nights === 1 ? '' : 's'} × ${money(f.nightly_rate)} = ${money(nights * Number(f.nightly_rate))}` : `${nights} night${nights === 1 ? '' : 's'}`}>
-            <input type="number" min="0" step="0.01" value={f.billing === 'none' ? '' : f.nightly_rate} disabled={locked || f.billing === 'none'} onChange={e => set('nightly_rate', e.target.value)} placeholder={f.billing === 'none' ? 'No charge' : 'Not set'} className={inputCls} />
           </Field>
           {f.billing === 'resident' && f.resident_id && (!editing || stay?.resident_ok !== 'approved' || stay?.resident_id !== f.resident_id) && (
             <label className="sm:col-span-2 flex items-start gap-2 px-3 py-2 rounded-xl text-sm bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">
