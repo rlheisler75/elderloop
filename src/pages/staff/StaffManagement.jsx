@@ -376,7 +376,7 @@ function StaffDetail({ staff, certTypes, onClose, onSave }) {
 
   // New password-setup link to their current address (first one expired, or never arrived)
   const handleResendWelcome = async () => {
-    if (!confirm(`Send ${staff.first_name} ${staff.last_name} the welcome email again at ${staff.email}? It has a new password-setup link that works for 24 hours.`)) return
+    if (!confirm(`Send ${staff.first_name} ${staff.last_name} the welcome email again at ${staff.email}? It has a new password-setup link that works for 7 days.`)) return
     setWelcomeBusy(true); setError('')
     const { data, error: fnErr } = await supabase.functions.invoke('resend-welcome', { body: { target_user_id: staff.id } })
     setWelcomeBusy(false)

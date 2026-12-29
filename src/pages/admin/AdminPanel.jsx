@@ -246,7 +246,7 @@ function EditUserModal({ user, orgId, departments, orgModules, onClose, onSave }
 
   // New password-setup link to the current address (first one expired, or never arrived)
   async function resendWelcome() {
-    if (!confirm(`Send the welcome email to ${email} again? It has a new password-setup link that works for 24 hours.`)) return
+    if (!confirm(`Send the welcome email to ${email} again? It has a new password-setup link that works for 7 days.`)) return
     setEmailBusy(true); setError(''); setEmailMsg('')
     const { data, error: fnErr } = await supabase.functions.invoke('resend-welcome', { body: { target_user_id: user.id } })
     setEmailBusy(false)
@@ -1047,9 +1047,9 @@ export default function AdminPanel() {
     fetchUsers()
   }
 
-  // First setup link expired (24 hours): send the welcome email again with a new one
+  // First setup link expired (7 days): send the welcome email again with a new one
   const handleResendWelcome = async (u) => {
-    if (!confirm(`Send ${u.first_name} ${u.last_name} the welcome email again? It has a new password-setup link that works for 24 hours.`)) return
+    if (!confirm(`Send ${u.first_name} ${u.last_name} the welcome email again? It has a new password-setup link that works for 7 days.`)) return
     const { data, error } = await supabase.functions.invoke('resend-welcome', { body: { target_user_id: u.id } })
     if (error || data?.success === false) { alert(data?.error || error.message); return }
     alert(`Welcome email sent to ${data.email}.`)

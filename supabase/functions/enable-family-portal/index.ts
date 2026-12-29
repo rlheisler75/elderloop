@@ -112,15 +112,12 @@ Deno.serve(async (req: Request) => {
       const orgName = org?.name ?? 'your community'
 
       if (!existing) {
-        // New account — send password setup link. Link to our own page with the one-time
-        // code, not Supabase's action_link: email scanners (Microsoft Safe Links) open every
-        // link and would use the code up. ResetPassword.jsx spends it on Set New Password.
-        const { data: linkData } = await admin.auth.admin.generateLink({
-          type: 'recovery',
-          email: email.trim().toLowerCase(),
-        })
-        const tokenHash = linkData?.properties?.hashed_token
-        const setupLink = tokenHash ? `${siteUrl}/reset-password?token_hash=${tokenHash}&type=recovery` : `${siteUrl}/forgot-password`
+        // New account — send password setup link.
+        // Our own 7-day code (20261229_welcome_links.sql), not a Supabase link: those last 24 hours,
+        // and email scanners (Microsoft Safe Links) that open every link would use them up.
+        const { data: welcomeToken, error: linkErr } = await admin.rpc('create_welcome_link', { p_user: familyUserId })
+        if (linkErr) console.error('enable-family-portal welcome link failed:', linkErr.message)
+        const setupLink = welcomeToken ? `${siteUrl}/reset-password?welcome=${welcomeToken}` : `${siteUrl}/forgot-password`
 
         const resendRes = await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -138,7 +135,7 @@ Deno.serve(async (req: Request) => {
               <div style="margin:28px 0;">
                 <a href="${setupLink}" style="display:inline-block;padding:12px 28px;background:#0c90e1;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:15px;">Set Up Your Password</a>
               </div>
-              <p style="color:#94a3b8;font-size:13px;">This link expires in 24 hours. After setting your password, visit <a href="${siteUrl}/login">${siteUrl}/login</a> to sign in.</p>
+              <p style="color:#94a3b8;font-size:13px;">This link works for 7 days, until you set your password. After setting your password, visit <a href="${siteUrl}/login">${siteUrl}/login</a> to sign in.</p>
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;"/>
               <p style="color:#94a3b8;font-size:12px;">Powered by ElderLoop &middot; elderloop.xyz</p>
             </div>`,

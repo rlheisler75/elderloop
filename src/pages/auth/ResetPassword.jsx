@@ -3,7 +3,9 @@ import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { Eye, EyeOff, Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 
-// Setup and reset emails link here with ?token_hash=...&type=recovery. The one-time
+// Reset emails link here with ?token_hash=...&type=recovery (24 hours). Welcome emails link
+// with ?welcome=<code> (7 days), which the welcome-link Edge Function checks on open and
+// trades for a one-time code like the reset one when the form is sent. The one-time
 // code is only used when the person presses Set New Password: email security scanners
 // (Microsoft Defender Safe Links and the like) open every link in a message, and a
 // link that signs in on open would be used up before the person ever saw it.
@@ -11,6 +13,7 @@ import { Eye, EyeOff, Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 export default function ResetPassword() {
   const navigate = useNavigate()
   const [tokenHash] = useState(() => new URLSearchParams(window.location.search).get('token_hash'))
+  const [welcome] = useState(() => new URLSearchParams(window.location.search).get('welcome'))
   const [password,    setPassword]    = useState('')
   const [confirm,     setConfirm]     = useState('')
   const [showPw,      setShowPw]      = useState(false)
@@ -25,6 +28,12 @@ export default function ResetPassword() {
 
   useEffect(() => {
     if (tokenHash) { setValidSession(true); setChecking(false); return }
+    if (welcome) {
+      // Only a clear "no" shows the expired page; a network problem still lets them try
+      supabase.functions.invoke('welcome-link', { body: { token: welcome, check: true } })
+        .then(({ data }) => { setValidSession(data?.valid !== false); setChecking(false) })
+      return
+    }
 
     // Older links: Supabase automatically handles the recovery token in the URL hash
     // and fires a PASSWORD_RECOVERY auth state change event
@@ -64,8 +73,15 @@ export default function ResetPassword() {
     }
 
     setLoading(true)
-    if (tokenHash && !linkUsed) {
-      const { error: otpErr } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' })
+    if ((tokenHash || welcome) && !linkUsed) {
+      let oneTimeCode = tokenHash
+      if (!oneTimeCode) {
+        const { data } = await supabase.functions.invoke('welcome-link', { body: { token: welcome } })
+        if (data?.valid === false) { setLoading(false); setValidSession(false); return }
+        if (!data?.token_hash) { setLoading(false); setError("We couldn't reach ElderLoop. Please try again in a minute."); return }
+        oneTimeCode = data.token_hash
+      }
+      const { error: otpErr } = await supabase.auth.verifyOtp({ token_hash: oneTimeCode, type: 'recovery' })
       if (otpErr) { setLoading(false); setValidSession(false); return }
       setLinkUsed(true)
     }
@@ -132,7 +148,9 @@ export default function ResetPassword() {
             </div>
             <h2 className="font-display text-xl font-semibold text-slate-800 mb-2">Link Expired</h2>
             <p className="text-slate-500 text-sm leading-relaxed mb-6">
-              This password reset link has expired or is invalid. Reset links expire after 24 hours.
+              {welcome
+                ? 'This welcome link has expired or was already used. If you have set your password, just sign in. If not, request a new link below.'
+                : 'This password reset link has expired or is invalid. Reset links expire after 24 hours.'}
             </p>
             <Link to="/forgot-password"
               className="block w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl text-sm transition-colors text-center">

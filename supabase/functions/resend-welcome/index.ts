@@ -1,5 +1,5 @@
 // Sends a staff member the "You've been added to <community>" welcome email again
-// with a fresh password-setup link, for someone whose first link expired (24 hours)
+// with a fresh password-setup link, for someone whose first link expired (7 days)
 // before they used it. Same email and permission rule as create-user: Org Admins
 // and HR/Payroll Managers for their own community, super admins for anyone.
 // Admin Panel → Users → Resend welcome email.
@@ -81,12 +81,11 @@ Deno.serve(async (req: Request) => {
         </div>`
       : `<p style="color:#475569;font-size:14px;line-height:1.6;">Want extra protection? After you sign in, you can turn on two-factor sign-in with the free <strong>Duo Mobile</strong> app under <strong>Settings → Two-Factor Sign-In</strong>.</p>`
 
-    // Our own page with the one-time code, not Supabase's action_link: email scanners
-    // (Microsoft Safe Links) open every link and would use the code up.
-    const { data: linkData, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({ type: 'recovery', email })
-    const tokenHash = linkData?.properties?.hashed_token
-    if (linkErr || !tokenHash) return respond({ success: false, error: linkErr?.message ?? "Couldn't create a setup link" })
-    const setupLink = `${siteUrl}/reset-password?token_hash=${tokenHash}&type=recovery`
+    // Our own 7-day code (20261229_welcome_links.sql), not a Supabase link: those last 24 hours,
+    // and email scanners (Microsoft Safe Links) that open every link would use them up.
+    const { data: welcomeToken, error: linkErr } = await supabaseAdmin.rpc('create_welcome_link', { p_user: target_user_id })
+    if (linkErr || !welcomeToken) return respond({ success: false, error: linkErr?.message ?? "Couldn't create a setup link" })
+    const setupLink = `${siteUrl}/reset-password?welcome=${welcomeToken}`
 
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -106,7 +105,7 @@ Deno.serve(async (req: Request) => {
             <a href="${setupLink}" style="display:inline-block;padding:12px 28px;background:#0c90e1;color:#fff;text-decoration:none;border-radius:10px;font-weight:600;font-size:15px;">Set Up Your Password</a>
           </div>
           ${mfaBlock}
-          <p style="color:#94a3b8;font-size:13px;">This link expires in 24 hours. After setting your password, visit <a href="${siteUrl}/login">${siteUrl}/login</a> to sign in.</p>
+          <p style="color:#94a3b8;font-size:13px;">This link works for 7 days, until you set your password. After setting your password, visit <a href="${siteUrl}/login">${siteUrl}/login</a> to sign in.</p>
           <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0;"/>
           <p style="color:#94a3b8;font-size:12px;">Powered by ElderLoop &middot; elderloop.xyz</p>
         </div>`,
