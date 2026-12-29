@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
+import { activitiesInRange, activityOccurrences } from '../../lib/activityDates'
 import {
   Users, AlertTriangle, Wrench, CalendarDays, TrendingUp,
   Shield, Gauge, Car, ChevronRight, LogOut, Settings,
@@ -83,8 +84,8 @@ export default function CEODashboard() {
       // Trips today
       supabase.from('trips').select('id,status').eq('organization_id', orgId).eq('trip_date', todayStr),
       // Activities today
-      supabase.from('activities').select('id,start_date,start_time,recur_type,title')
-        .eq('organization_id', orgId).eq('is_active', true).eq('show_on_signage', true),
+      activitiesInRange(supabase.from('activities').select('id,start_date,start_time,recur_type,recur_end_date,title')
+        .eq('organization_id', orgId).eq('is_active', true).eq('show_on_signage', true), todayStr, todayStr),
       // Meter readings this month (by reading date), split by whether the meter is billed to the resident
       supabase.from('meter_readings').select('estimated_cost, meters(billing_type)').eq('organization_id', orgId).gte('reading_date', todayStr.slice(0, 8) + '01'),
       // Chapel — today's service + next upcoming
@@ -144,7 +145,7 @@ export default function CEODashboard() {
       return d.getMonth() === thisMonth.getMonth() && d.getFullYear() === thisMonth.getFullYear()
     })
 
-    const todayActs = activities.filter(a => a.start_date === todayStr || a.recur_type !== 'none')
+    const todayActs = activityOccurrences(activities, todayStr, todayStr)
 
     const sumReadings = (rev) => readings.filter(r => (r.meters?.billing_type === 'revenue') === rev)
       .reduce((sum, r) => sum + (parseFloat(r.estimated_cost) || 0), 0)
