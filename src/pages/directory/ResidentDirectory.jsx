@@ -67,6 +67,7 @@ function PrintResidentCard({ resident, emergencyContacts, medicalContacts, orgNa
               <div class="section-title">Personal Information</div>
               ${resident.date_of_birth ? `<div class="row"><span class="label">Date of Birth</span><span>${new Date(resident.date_of_birth + 'T12:00:00').toLocaleDateString()} (Age ${calcAge(resident.date_of_birth)})</span></div>` : ''}
               ${resident.phone ? `<div class="row"><span class="label">Phone</span><span>${resident.phone}</span></div>` : ''}
+              ${resident.email ? `<div class="row"><span class="label">Email</span><span>${resident.email}</span></div>` : ''}
               ${resident.admission_date ? `<div class="row"><span class="label">Admission</span><span>${new Date(resident.admission_date + 'T12:00:00').toLocaleDateString()}</span></div>` : ''}
               ${resident.building ? `<div class="row"><span class="label">Building</span><span>${resident.building}</span></div>` : ''}
             </div>
@@ -311,6 +312,8 @@ function ResidentDetail({ resident, canEdit, limited = false, showDates = !limit
     last_name:          resident?.last_name          || '',
     date_of_birth:      resident?.date_of_birth      || '',
     phone:              resident?.phone              || '',
+    // Contact email only; it never gives portal access (that login's email is on profiles)
+    email:              resident?.email              || '',
     // Room and bed are saved together as "103-1", PointClickCare's room-bed
     ...splitRoomBed(resident?.room || '', resident?.care_level || 'independent'),
     unit:               resident?.unit               || '',
@@ -382,10 +385,14 @@ function ResidentDetail({ resident, canEdit, limited = false, showDates = !limit
 
   const handleSaveInfo = async () => {
     if (!form.first_name.trim() || !form.last_name.trim()) { setError('First and last name required'); return }
+    const email = form.email.trim().toLowerCase()
+    if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) { setError('Check the email address. It should look like name@example.com.'); return }
+    setError('')
     setSaving(true)
     const { bed, ...fields } = form
     const payload = {
       ...fields,
+      email: email || null,
       room: joinRoomBed(form.room, bed, form.care_level),
       organization_id: profile.organization_id,
       date_of_birth:  form.date_of_birth  || null,
@@ -581,6 +588,14 @@ function ResidentDetail({ resident, canEdit, limited = false, showDates = !limit
                 </div>
               </div>
 
+              <div>
+                <label htmlFor="resident-email" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Email</label>
+                <input id="resident-email" type="email" value={form.email} onChange={e => set('email', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  placeholder="Resident's email (optional)" />
+                <p className="text-xs text-slate-400 mt-1">For contact only. This doesn't turn on portal access or send an email.</p>
+              </div>
+
               {/* Text-message consent (send-broadcast texts only residents with this on) */}
               <label className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer">
                 <input type="checkbox" checked={form.sms_opt_in} onChange={e => set('sms_opt_in', e.target.checked)}
@@ -674,7 +689,7 @@ function ResidentDetail({ resident, canEdit, limited = false, showDates = !limit
                         {portalSaving ? 'Removing...' : 'Remove Access'}
                       </button>
                     ) : (
-                      <button onClick={() => setShowPortalForm(v => !v)}
+                      <button onClick={() => { setPortalEmail(v => v || form.email.trim()); setShowPortalForm(v => !v) }}
                         className="text-xs text-brand-600 hover:text-brand-800 font-medium transition-colors">
                         {showPortalForm ? 'Cancel' : '+ Enable Access'}
                       </button>
@@ -1183,6 +1198,12 @@ export default function ResidentDirectory() {
                         {r.phone && (
                           <div className="flex items-center gap-1.5 mt-2.5 text-xs text-slate-500">
                             <Phone size={11} className="text-slate-400" />{r.phone}
+                          </div>
+                        )}
+
+                        {r.email && (
+                          <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-500 min-w-0">
+                            <Mail size={11} className="text-slate-400 flex-shrink-0" /><span className="truncate">{r.email}</span>
                           </div>
                         )}
 

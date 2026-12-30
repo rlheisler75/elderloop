@@ -17,6 +17,7 @@ const RESIDENT_FIELDS = [
   { key: 'care_level',     label: 'Care Level',       required: false, hint: 'independent, assisted, memory_care, skilled_nursing, rehab' },
   { key: 'phone',          label: 'Phone',            required: false },
   { key: 'admission_date', label: 'Admission Date',   required: false, hint: 'MM/DD/YYYY or YYYY-MM-DD' },
+  { key: 'email',          label: 'Email',            required: false },
 ]
 
 // Common column name aliases from EMRs / spreadsheets
@@ -31,6 +32,7 @@ const FIELD_ALIASES = {
   care_level:     ['care level','level of care','care type','loc','status'],
   phone:          ['phone','phone number','telephone','tel','cell','mobile','contact'],
   admission_date: ['admission date','admit date','admission','admitted','start date'],
+  email:          ['email','email address','e-mail','e-mail address','resident email'],
 }
 
 // Normalize a date string to YYYY-MM-DD
@@ -264,6 +266,8 @@ export default function ResidentImport({ orgId, onImported, onClose }) {
         care_level:      row.care_level           || 'independent',
         phone:           row.phone?.trim()        || null,
         admission_date:  row.admission_date       || null,
+        // Only when the file has one, so an update never blanks a saved email
+        ...(row.email?.trim() ? { email: row.email.trim().toLowerCase() } : {}),
         is_active:       true,
         show_in_directory: true,
       }
@@ -292,7 +296,7 @@ export default function ResidentImport({ orgId, onImported, onClose }) {
   // ── Template download ────────────────────────────────────────
   const downloadTemplate = () => {
     const headers = RESIDENT_FIELDS.map(f => f.label).join(',')
-    const example = 'Jane,Doe,Marie,01/15/1942,Room 101,,East Wing,assisted,417-555-0100,03/15/2023'
+    const example = 'Jane,Doe,Marie,01/15/1942,Room 101,,East Wing,assisted,417-555-0100,03/15/2023,jane@example.com'
     const csv = `${headers}\n${example}\n`
     const blob = new Blob([csv], { type: 'text/csv' })
     const url  = URL.createObjectURL(blob)
