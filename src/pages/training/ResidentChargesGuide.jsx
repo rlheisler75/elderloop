@@ -99,6 +99,7 @@ export default function ResidentChargesGuide() {
               { k: 3, text: <>Click a charge to open it. You can change the description, date, charge code, quantity or price, and add a note.</> },
               { k: 4, text: <>To take a charge off, type the reason in <B>Void this charge</B> and click <B>Void</B>. Charges are never deleted; a voided charge can be restored.</> },
               { k: 5, text: <>Use <B>Add Charge</B> for anything that didn't come from a department: pick the resident, a preset from the Price List or a description, the quantity and the price.</> },
+              { k: 6, text: <>Click <B>Print</B> for a paper copy with totals. It prints the charges on screen, or only the ones you ticked.</> },
             ]} />
             <Frame src={SHOT('charge-modal.png')} alt="A charge opened for editing" caption="Open a charge to adjust it or void it with a reason" narrow />
             <Tip>Once you change a charge's quantity or price by hand, later changes in the department screen won't overwrite it.</Tip>
@@ -112,7 +113,7 @@ export default function ResidentChargesGuide() {
               { k: 3, text: <>Click <B>Export &amp; mark billed</B>. The file downloads, the charges are marked <B>Billed</B>, and an export number is recorded. The department screens show those items billed too.</> },
               { k: 4, text: <>Upload the file in PointClickCare the same way you upload the template's file today.</> },
             ]} />
-            <P>The <B>Exports</B> tab lists every export with its number, date, who ran it, the date range and the total. You can download any export again in either format.</P>
+            <P>The <B>Exports</B> tab lists every export with its number, date, who ran it, the date range and the total. You can download any export again in either format, or click the printer to print it.</P>
             <Tip warn>If PointClickCare rejects the upload, open <B>Exports</B> and click <B>Reopen</B> on that export. Its charges go back to Not billed so you can fix them and export again. Only reopen an export that was not posted in PointClickCare, or the charges will be billed twice.</Tip>
           </SectionBlock>
 
@@ -142,6 +143,8 @@ export default function ResidentChargesGuide() {
             ['Fix or waive one charge', 'Charges → click the charge → edit, or Void with a reason'],
             ['Add a one-off charge', 'Charges → Add Charge'],
             ['Bill the month', 'Charges → Select all ready → Export & mark billed'],
+            ['Print a list of charges', 'Charges → filter or tick charges → Print'],
+            ['Print a past export', 'Exports → the printer button'],
             ['Download an export again', 'Exports → PointClickCare file or CSV'],
             ['Undo an export that failed to upload', 'Exports → Reopen'],
           ]} />

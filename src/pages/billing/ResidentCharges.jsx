@@ -6,9 +6,10 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Receipt, Download, X, Plus, Search, Upload, AlertTriangle, CheckCircle2, RotateCcw, Hash, Tag, Gauge } from 'lucide-react'
+import { Receipt, Download, X, Plus, Search, Upload, AlertTriangle, CheckCircle2, RotateCcw, Hash, Tag, Gauge, Printer } from 'lucide-react'
 import { parseDay } from '../../lib/dates'
 import MeterMoves from './MeterMoves'
+import { openSheet, printCharges } from './chargesPrint'
 import ReadingCheck from '../../components/meters/ReadingCheck'
 import { useSortable, SortTh } from '../../hooks/useSortable'
 
@@ -281,6 +282,7 @@ function ChargeModal({ charge, residents, items, canEdit, onClose, onSaved }) {
 
 // Tabs ----------------------------------------------------------------------------
 function ChargesTab({ charges, residents, items, perms, reload }) {
+  const { organization } = useAuth()
   const now = new Date()
   const [status, setStatus] = useState('pending')
   const [source, setSource] = useState('all')
@@ -315,6 +317,20 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
     status: c => c.status,
   })
   const toggle = id => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+
+  // Ticked charges if there are any, otherwise everything on screen, in the order shown
+  function print() {
+    const win = openSheet()
+    if (!win) return
+    const rows = chosen.length ? chargeSort.rows.filter(c => sel.has(c.id)) : chargeSort.rows
+    const dates = from && to ? `${fmtDate(from)} to ${fmtDate(to)}` : to ? `Through ${fmtDate(to)}` : from ? `From ${fmtDate(from)}` : 'All dates'
+    printCharges(win, {
+      orgName: organization?.name, title: 'Resident Charges', rows, numbers,
+      subtitle: [status === 'all' ? 'Every status' : STATUS[status].label, source === 'all' ? 'Every department' : SOURCES[source].label, dates,
+        q && `Search: ${q}`, chosen.length > 0 && 'Selected charges only'].filter(Boolean).join(' · '),
+      sourceLabel: k => SOURCES[k]?.label || k, statusLabel: k => STATUS[k]?.label || k,
+    })
+  }
 
   async function exportSelected() {
     if (!chosen.length) return
@@ -354,6 +370,10 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
             <Plus size={15} /> Add Charge
           </button>
         )}
+        <button onClick={print} disabled={!list.length} title={chosen.length ? 'Print the selected charges' : 'Print the charges shown below'}
+          className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium hover:bg-slate-50 disabled:opacity-50">
+          <Printer size={15} /> {chosen.length ? `Print selected (${chosen.length})` : 'Print'}
+        </button>
       </div>
       {msg && <div className={`mb-3 px-4 py-2 rounded-lg text-sm flex items-center gap-2 ${msg.ok ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>{msg.ok ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}{msg.text}</div>}
       {status === 'pending' && unpriced > 0 && (
@@ -434,6 +454,7 @@ function ChargesTab({ charges, residents, items, perms, reload }) {
 }
 
 function ExportsTab({ batches, residents, perms, reload }) {
+  const { organization } = useAuth()
   const numbers = useMemo(() => Object.fromEntries(residents.map(r => [r.id, r.resident_number])), [residents])
   const batchSort = useSortable(batches, {
     num: b => b.batch_no,
@@ -449,6 +470,19 @@ function ExportsTab({ batches, residents, perms, reload }) {
     const { data } = await supabase.from('resident_charges').select('*').eq('batch_id', b.id).order('resident_name').order('service_date')
     setBusy(null)
     saveExport(format, `resident-charges-export-${b.batch_no}-${b.created_at.slice(0, 10)}`, data || [], numbers)
+  }
+  async function print(b) {
+    const win = openSheet()
+    if (!win) return
+    setBusy(b.id)
+    const { data, error } = await supabase.from('resident_charges').select('*').eq('batch_id', b.id).order('resident_name').order('service_date')
+    setBusy(null)
+    if (error) { win.close(); alert(error.message); return }
+    printCharges(win, {
+      orgName: organization?.name, title: `Resident Charges: Export #${b.batch_no}`, rows: data || [], numbers,
+      subtitle: `Exported ${new Date(b.created_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}${b.created_by_name ? ` by ${b.created_by_name}` : ''} · Charges from ${fmtDate(b.date_from)} to ${fmtDate(b.date_to)}`,
+      sourceLabel: k => SOURCES[k]?.label || k, statusLabel: k => STATUS[k]?.label || k,
+    })
   }
   async function reopen(b) {
     if (!confirm(`Reopen export #${b.batch_no}? Its ${b.charge_count} charges go back to Not billed so they can be fixed and exported again. Only do this if the file was not posted in PointClickCare.`)) return
@@ -478,6 +512,7 @@ function ExportsTab({ batches, residents, perms, reload }) {
                 {!b.reopened_at && <>
                   <button onClick={() => again(b, 'pcc')} disabled={busy === b.id} className="px-2 py-1 text-xs text-slate-500 hover:text-brand-600" title="Download the PointClickCare import file again">PointClickCare file</button>
                   <button onClick={() => again(b, 'csv')} disabled={busy === b.id} className="px-2 py-1 text-xs text-slate-500 hover:text-brand-600" title="Download as a spreadsheet">CSV</button>
+                  <button onClick={() => print(b)} disabled={busy === b.id} className="p-1.5 text-slate-400 hover:text-brand-600 align-middle" title="Print this export"><Printer size={15} /></button>
                   {perms.approve && <button onClick={() => reopen(b)} disabled={busy === b.id} className="p-1.5 text-slate-400 hover:text-red-600" title="Reopen"><RotateCcw size={15} /></button>}
                 </>}
               </td>
