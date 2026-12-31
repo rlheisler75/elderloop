@@ -5,6 +5,7 @@
 // add notes, approve = Hired / Not hired, delete = delete, settings = website settings.
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
+import AiJobWriter from './AiJobWriter'
 import WebsiteSettings from '../../components/website/WebsiteSettings'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -387,8 +388,9 @@ function PostingModal({ posting, orgId, onClose, onSaved, canDelete }) {
           <div><label className={label}>Shift / hours</label><input className={input} value={f.shift} onChange={e => set('shift', e.target.value)} placeholder="Days 6a–2p" /></div>
           <div><label className={label}>Pay</label><input className={input} value={f.pay} onChange={e => set('pay', e.target.value)} placeholder="$17–$20 an hour" /></div>
         </div>
-        <div><label className={label}>What the job is</label><textarea className={input} rows={4} value={f.description} onChange={e => set('description', e.target.value)} /></div>
-        <div><label className={label}>What you need</label><textarea className={input} rows={3} value={f.requirements} onChange={e => set('requirements', e.target.value)} placeholder="Licenses, experience, schedule" /></div>
+        <AiJobWriter job={f} onApply={text => setF(x => ({ ...x, ...text }))} />
+        <div><label className={label}>What the job is</label><textarea className={input} rows={6} value={f.description} onChange={e => set('description', e.target.value)} /></div>
+        <div><label className={label}>What you need</label><textarea className={input} rows={4} value={f.requirements} onChange={e => set('requirements', e.target.value)} placeholder="Licenses, experience, schedule" /></div>
         <div className="grid grid-cols-2 gap-3 items-end">
           <div><label className={label}>Take down on (optional)</label><input type="date" className={input} value={f.closes_on} onChange={e => set('closes_on', e.target.value)} /></div>
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200 pb-2"><input type="checkbox" checked={f.is_open} onChange={e => set('is_open', e.target.checked)} />Show on the website</label>

@@ -34,6 +34,9 @@
     })
   }
 
+  // Text typed on several lines (duty lists) keeps its line breaks
+  var escLines = function (s) { return esc(s).replace(/\r?\n/g, '<br>') }
+
   if (!script.hasAttribute('data-no-style')) {
     var css = '.elw{--elw-accent:' + ACCENT + ';font:inherit;color:inherit;line-height:1.5}' +
       '.elw *{box-sizing:border-box}.elw h3{margin:0 0 .25em;font-size:1.15em;color:var(--elw-accent)}' +
@@ -110,8 +113,8 @@
       return '<article class="elw-card elw-job"><h3>' + esc(j.title) + '</h3>' +
         '<p class="elw-meta">' + esc([j.department, TYPES[j.type], j.shift].filter(Boolean).join(' · ')) +
         (j.pay ? '<br>' + esc(j.pay) : '') + '</p>' +
-        (j.description ? '<p>' + esc(j.description) + '</p>' : '') +
-        (j.requirements ? '<details><summary>What you need</summary><p>' + esc(j.requirements) + '</p></details>' : '') +
+        (j.description ? '<p>' + escLines(j.description) + '</p>' : '') +
+        (j.requirements ? '<details><summary>What you need</summary><p>' + escLines(j.requirements) + '</p></details>' : '') +
         (applyForm ? '<p><a class="elw-btn" href="#elw-apply" data-job="' + esc(j.id) + '">Apply for this job</a></p>' : '') +
         '</article>'
     }).join('') : '<p class="elw-empty">No openings are posted right now' + (applyForm ? ', but you can still send a general application.' : '.') + '</p>')

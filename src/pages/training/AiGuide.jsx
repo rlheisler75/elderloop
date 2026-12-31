@@ -12,6 +12,7 @@ const FEATURES = [
   { module: 'Maintenance',     where: 'New Work Order',                   what: 'Suggests category, priority (with a reason), and a technician-ready description.', guide: '/training/maintenance#ai' },
   { module: 'Marketing',       where: 'Send Email · New Template',        what: 'Writes or polishes a campaign email from a one-line brief, with merge tags and placeholders.', guide: '/training/marketing#ai' },
   { module: 'Communication',   where: 'New Message · New Announcement',   what: 'Writes, improves, or translates messages; keeps SMS under 160 characters.', guide: '/training/communication#ai' },
+  { module: 'Hiring',          where: 'Post a job',                       what: 'Writes or improves a job posting from the title and a few notes; no applicant information is sent.', guide: '/training/website' },
   { module: 'Social Services', where: 'Case Notes · Care Conferences · Goals', what: 'DAP case notes, organized conference notes, and care-plan goal ideas from a resident’s records.', guide: '/training/social-services#ai', clinical: true },
 ]
 
@@ -79,7 +80,7 @@ export default function AiGuide() {
             <Frame src="/training/ai/ai-settings.png" alt="Admin Panel AI Add-on settings" caption="One card per section — on/off switch, model choice, and this month's suggestions and estimated cost" />
             <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">How to use it</h3>
             <Steps items={[
-              { k: 1, text: <>Go to <b className="text-slate-900">Admin Panel → AI Add-on</b>. Each section — Maintenance, Social Services, Marketing, Communication — has its own card.</> },
+              { k: 1, text: <>Go to <b className="text-slate-900">Admin Panel → AI Add-on</b>. Each section — Maintenance, Social Services, Marketing, Communication, Hiring — has its own card.</> },
               { k: 2, text: <>Use the switch to turn AI on or off for that section. Turned off, its AI buttons disappear from the forms for everyone in your community.</> },
               { k: 3, text: <>Pick a model per section: <b className="text-slate-900">Haiku 4.5</b> (fastest, lowest cost — the default), <b className="text-slate-900">Sonnet 5</b> (balanced, about 2× Haiku), or <b className="text-slate-900">Opus 5</b> (highest quality, about 5× Haiku). Changes save automatically.</> },
               { k: 4, text: <>Each card shows this month's number of suggestions and estimated cost, with a month-to-date total at the bottom.</> },
@@ -107,6 +108,7 @@ export default function AiGuide() {
             ['Let AI triage a work order', 'Maintenance → New Work Order'],
             ['Have AI write a marketing email', 'Marketing → Send Email → Write with AI'],
             ['Write, improve, or translate an announcement', 'Communication → Write with AI'],
+            ['Have AI write or improve a job posting', 'Hiring → Job postings → Post a job → Write with AI'],
             ['Polish a case note or conference notes', 'Social Services → Case Notes / Care Conferences'],
             ['Undo an AI suggestion I applied', 'Click Undo right below the AI panel'],
           ]} />

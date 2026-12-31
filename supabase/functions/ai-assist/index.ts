@@ -30,6 +30,8 @@
 //   comm_draft — write, improve, or translate a broadcast message or announcement
 //               (title/subject, body, suggested category), adapted to the audience
 //               type and SMS length. No recipient names are sent.
+//   job_draft — write or improve a job posting ("What the job is" + "What you need")
+//               from the posting's own fields and a staff brief. No applicant data is sent.
 //   meter_review — review the meter reading problems found by meter_reading_check()
 //               (run as the caller, so the same permissions apply) and give plain advice
 //               per item, e.g. the likely right number for a missed digit. Only homes,
@@ -52,6 +54,7 @@ const TASK_SECTIONS: Record<string, string> = {
   ss_case_note: 'social_services', ss_care_conference: 'social_services', ss_goal_suggest: 'social_services',
   mk_email_draft: 'marketing',
   comm_draft: 'communication',
+  job_draft: 'hiring',
 }
 const DAILY_LIMIT = 200 // Claude calls per org per rolling 24h
 // Tasks that handle resident health information (see header)
@@ -156,6 +159,7 @@ Deno.serve(async (req) => {
       case 'ss_goal_suggest':    return json(await ssGoalSuggest(orgId, user.id, model, body))
       case 'mk_email_draft':     return json(await mkEmailDraft(orgId, user.id, model, body))
       case 'comm_draft':         return json(await commDraft(orgId, user.id, model, body))
+      case 'job_draft':          return json(await jobDraft(orgId, user.id, model, body))
       case 'meter_review':       return json(await meterReview(orgId, user.id, model, token))
       default:             return json({ error: 'Unknown task' }, 400)
     }
@@ -557,6 +561,106 @@ Rules:
     if (shorter?.body && shorter.body.length < result.body.length) result = shorter
   }
   return { suggestion: result }
+}
+
+// ── job_draft ─────────────────────────────────────────────────────
+// Keys must match TYPES in src/pages/hiring/Hiring.jsx
+const JOB_TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', prn: 'PRN / as needed', temporary: 'Temporary' }
+
+// Applicants read these as facts, so a requirement staff never mentioned becomes a
+// [CONFIRM: ...?] question instead of trusting the prompt alone.
+const JOB_CLAIMS = [/\bcpr\b/i, /\bbls\b/i, /first aid/i, /certif/i, /licen[sc]/i, /diploma/i, /\bged\b/i, /degree/i, /experience/i, /\blift/i,
+  /\bstand(ing)?\b/i, /pounds|\blbs?\b/i, /background/i, /\bdrug/i, /driver/i, /\bcard\b/i, /\byears?\b/i, /physical/i, /weekend/i, /holiday/i, /vaccin|\btb\b/i]
+const LICENSED_TITLE = /\b(cna|cma|cmt|lpn|lvn|rn|nurse|nursing assistant|medication (aide|technician))\b/i
+
+// The only questions the AI may raise. A fixed list, because free-written ones came out
+// addressed to the applicant, and one came close to asking about a disability.
+const JOB_QUESTIONS = ['CPR certification needed', 'first aid certification needed', 'food handler card needed', 'license or certification needed',
+  'high school diploma or GED needed', 'experience needed', "driver's license needed", 'background check required', 'weekends required', 'holidays required', 'lifting required']
+// Offers staff must have mentioned before the posting can promise them
+const JOB_OFFERS = [/\btrain/i, /benefit/i, /bonus/i, /insurance/i, /\bpaid\b/i, /competitive/i, /flexible/i, /tuition/i, /401/, /advancement|career growth/i]
+
+function jobIntro(intro: string, given: string, fallback: string) {
+  const sentences = intro.replace(/\s+/g, ' ').trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g) || []
+  return sentences.filter(l => !JOB_OFFERS.some(o => o.test(l) && !o.test(given))).map(l => l.trim()).join(' ') || fallback
+}
+
+function jobRequirementLines(requirements: string[], questions: string[], given: string, title: string) {
+  const clean = (l: string) => l.replace(/\s+/g, ' ').replace(/^[-•*\s]+/, '').trim()
+  const ask = (l: string) => `[CONFIRM: ${clean(l).replace(/[[\]]/g, '').replace(/^confirm:\s*/i, '').replace(/[.?!\s]+$/, '')}?]`
+  const unstated = (l: string) =>
+    JOB_CLAIMS.some(c => c.test(l) && !c.test(given) && !(/certif|licen/.test(c.source) && LICENSED_TITLE.test(title))) ||
+    (l.match(/\d+/g) || []).some(n => !(given.match(/\d+/g) || []).includes(n))
+  const lines = requirements.map(clean).filter(Boolean)
+  const asks = [...lines.filter(l => /\[|confirm:/i.test(l) || unstated(l)), ...questions.filter(q => JOB_QUESTIONS.includes(q) && !JOB_CLAIMS.some(c => c.test(q) && c.test(given)))].map(ask)
+  return [...lines.filter(l => !/\[|confirm:/i.test(l) && !unstated(l)), ...[...new Set(asks)].slice(0, 4)].map(l => `- ${l}`).join('\n')
+}
+
+async function jobDraft(orgId: string, userId: string, model: string, body: Record<string, unknown>) {
+  const text = (k: string, max: number) => String(body[k] || '').slice(0, max).trim()
+  const title = text('title', 200)
+  const brief = text('brief', 2000)
+  const curDescription = text('description', 5000)
+  const curRequirements = text('requirements', 3000)
+  const improve = body.mode === 'improve'
+  if (!title) throw new Error('No job title')
+  if (improve && !curDescription && !curRequirements) throw new Error('Nothing to improve')
+
+  const { data: org } = await admin.from('organizations').select('name, city, state').eq('id', orgId).single()
+
+  const schema = {
+    type: 'object',
+    properties: {
+      intro:        { type: 'string' },
+      duties:       { type: 'array', items: { type: 'string' } },
+      requirements: { type: 'array', items: { type: 'string' } },
+      questions:    { type: 'array', items: { type: 'string', enum: JOB_QUESTIONS } },
+    },
+    required: ['intro', 'duties', 'requirements', 'questions'],
+    additionalProperties: false,
+  }
+
+  const system = `You write job postings for a senior living community's public website.
+Community: ${org?.name ?? 'the community'}${org?.city ? `, ${org.city}${org.state ? `, ${org.state}` : ''}` : ''}.
+
+Output:
+- "intro": one or two short, welcoming sentences about the job. No duties list here.
+- "duties": 4 to 6 main duties, one short line each.
+- "requirements": what the applicant needs, one short line each. ONLY what staff said, a license the job title itself names, and at most two plain everyday qualities (reliable, kind to residents). A short list is fine.
+- "questions": up to 3 from the allowed list that staff should settle, because they are commonly needed for this job and weren't mentioned. Empty if none.
+Plain text only: no markdown, HTML, headings or emoji. Plain, friendly words someone can read quickly on a phone; speak to the applicant as "you".
+
+Rules:
+- The job title, department, type, shift and pay are already shown above your text, so don't repeat them as a list.
+- Describe only ordinary, widely understood duties for that job title, plus anything staff said. Don't claim anything specific about this community (benefits, bonuses, staffing ratios, awards, size, culture, equipment) unless staff said it.
+- Use every fact in the staff notes that an applicant should know. Schedule facts (weekends, on call, holidays) and requirements go in "requirements"; training or benefits staff offer go in "intro".
+- Never invent pay, hours, benefits, or experience.
+- Never state a certification (such as CPR), experience, age minimum, background check, or lifting or standing requirement that staff didn't mention. Put it in "questions" instead, not in "duties" or "requirements".
+- Follow equal-opportunity hiring rules: never state or hint at a preference about age, sex, race, color, national origin, religion, disability, pregnancy, family or marital status, or citizenship, even if asked. Avoid wording like "young", "energetic", "recent graduate", "digital native", "waitress" or "able-bodied"; describe the task instead. If staff ask for such a preference, leave it out.
+- Don't add how to apply, a phone number, or an equal-opportunity statement; the page has its own application form.`
+
+  const parts = [[
+    `Job title: ${title}`,
+    text('department', 200) && `Department: ${text('department', 200)}`,
+    JOB_TYPES[String(body.employment_type)] && `Type: ${JOB_TYPES[String(body.employment_type)]}`,
+    text('shift', 200) && `Shift / hours: ${text('shift', 200)}`,
+    text('pay', 200) && `Pay: ${text('pay', 200)}`,
+  ].filter(Boolean).join('\n')]
+  if (brief) parts.push(`Notes from staff:\n${brief}`)
+  parts.push(improve
+    ? `Improve this posting. Keep every fact and requirement staff wrote, make it clearer and friendlier, and apply the rules:\nWhat the job is:\n${curDescription || '(blank)'}\n\nWhat you need:\n${curRequirements || '(blank)'}`
+    : 'Write the posting.')
+
+  const result = await askClaude(orgId, userId, model, 'job_draft', system, parts.join('\n\n'), schema)
+  if (!result) return { suggestion: null }
+  const given = [title, brief, curDescription, curRequirements, text('shift', 200)].join('\n')
+  const duties = result.duties.map((l: string) => l.replace(/\s+/g, ' ').replace(/^[-•*\s]+/, '').trim()).filter(Boolean)
+  return {
+    suggestion: {
+      description: `${jobIntro(result.intro, given, `Join the team at ${org?.name ?? 'our community'}.`)}\n\n${duties.map((l: string) => `- ${l}`).join('\n')}`,
+      requirements: jobRequirementLines(result.requirements, result.questions, given, title),
+    },
+  }
 }
 
 // ── meter_review ──────────────────────────────────────────────────

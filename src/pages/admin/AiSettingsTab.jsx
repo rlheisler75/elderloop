@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
-import { Sparkles, Wrench, HeartHandshake, Megaphone, MessageSquare, Lock, Loader2, ShieldCheck, Check } from 'lucide-react'
+import { Sparkles, Wrench, HeartHandshake, Megaphone, MessageSquare, Briefcase, Lock, Loader2, ShieldCheck, Check } from 'lucide-react'
 
 // Must match ALLOWED_MODELS in supabase/functions/ai-assist and the ai_settings.model check constraint.
 // Prices are Anthropic list prices per million tokens (input / output), used only for estimates.
@@ -26,6 +26,9 @@ const SECTIONS = [
   { key: 'communication',   label: 'Communication',   icon: MessageSquare,
     desc: 'Writes, improves, and translates broadcast messages and announcements.',
     tasks: ['comm_draft'] },
+  { key: 'hiring',          label: 'Hiring',          icon: Briefcase,
+    desc: 'Writes and improves job postings from the job title and a few notes.',
+    tasks: ['job_draft'] },
 ]
 
 const costOf = (row) => {
