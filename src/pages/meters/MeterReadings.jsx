@@ -361,11 +361,56 @@ function AddReadingModal({ meter, lastReading, utilityType, onClose, onSave }) {
   )
 }
 
+// Who is on the meter. Picking from the list links the meter to that resident (needed for billing);
+// typing a name that isn't picked keeps it as plain text ("Vacant", "Short Term Rental").
+function MeterResidentField({ residents, id, name, onChange }) {
+  const [open, setOpen] = useState(false)
+  const words = name.toLowerCase().split(/[\s,]+/).filter(Boolean)
+  const list = residents
+    .filter(r => id || words.every(w => `${r.first_name} ${r.last_name} ${r.unit || ''} ${r.room || ''} ${r.resident_number || ''}`.toLowerCase().includes(w)))
+    .sort((a, b) => `${a.last_name}, ${a.first_name}`.localeCompare(`${b.last_name}, ${b.first_name}`))
+  const plain = /^\s*(vacant|torn down|short term rental)/i.test(name)
+  return (
+    <div className="relative">
+      <label htmlFor="meter-resident" className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Resident</label>
+      <div className="relative">
+        <input id="meter-resident" value={name} autoComplete="off" onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+          onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}
+          onChange={e => { onChange({ resident_id: null, resident_name: e.target.value }); setOpen(true) }}
+          className="w-full pl-3 pr-8 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+          placeholder="Search by name or address" />
+        {name && (
+          <button type="button" aria-label="Clear resident" onMouseDown={e => e.preventDefault()}
+            onClick={() => { onChange({ resident_id: null, resident_name: '' }); setOpen(true) }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><X size={14} /></button>
+        )}
+      </div>
+      {open && !id && (
+        <div className="absolute z-10 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg">
+          {list.slice(0, 60).map(r => (
+            <button key={r.id} type="button" onMouseDown={e => e.preventDefault()}
+              onClick={() => { onChange({ resident_id: r.id, resident_name: `${r.last_name}, ${r.first_name}` }); setOpen(false) }}
+              className="block w-full text-left px-3 py-2 hover:bg-brand-50 dark:hover:bg-slate-700">
+              <span className="block text-sm text-slate-800 dark:text-slate-100">{r.last_name}, {r.first_name}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">{[r.unit, r.room].filter(Boolean).join(' ') || 'No address'}{r.resident_number ? ` · #${r.resident_number}` : ''}</span>
+            </button>
+          ))}
+          {!list.length && <p className="px-3 py-2 text-xs text-slate-500 dark:text-slate-400">No resident found</p>}
+        </div>
+      )}
+      {!id && name.trim() && !plain && (
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Not linked to a resident. Pick a name from the list so this meter can be billed.</p>
+      )}
+    </div>
+  )
+}
+
 // ── Add / Edit Meter Modal ──────────────────────────────────────
 function AddMeterModal({ orgId, utilityTypes, residents, meter, defaultBilling = 'expense', onClose, onSave }) {
   const isEditing = !!meter
   const [form, setForm] = useState({
     utility_type_id: meter?.utility_type_id || utilityTypes[0]?.id || '',
+    resident_id:     meter?.resident_id || null,
     resident_name:   meter?.resident_name || '',
     unit:             meter?.unit || '',
     building:         meter?.building || '',
@@ -379,11 +424,11 @@ function AddMeterModal({ orgId, utilityTypes, residents, meter, defaultBilling =
   const handleSave = async () => {
     if (!form.utility_type_id || !form.unit.trim()) { return }
     setSaving(true); setError('')
-    const selectedResident = residents.find(r => `${r.first_name} ${r.last_name}` === form.resident_name)
+    // Only send the resident when it changed, so editing a meter number never unlinks anyone
+    const residentChanged = !isEditing || form.resident_id !== (meter.resident_id || null) || form.resident_name !== (meter.resident_name || '')
     const payload = {
       utility_type_id: form.utility_type_id,
-      resident_id:   selectedResident?.id || null,
-      resident_name: form.resident_name || null,
+      ...(residentChanged && { resident_id: form.resident_id, resident_name: form.resident_name.trim() || null }),
       unit:          form.unit.trim(),
       building:      form.building || null,
       meter_number:  form.meter_number || null,
@@ -436,15 +481,8 @@ function AddMeterModal({ orgId, utilityTypes, residents, meter, defaultBilling =
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Resident</label>
-              <input list="resident-list" value={form.resident_name} onChange={e => set('resident_name', e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
-                placeholder="Search resident..." />
-              <datalist id="resident-list">
-                {residents.map(r => <option key={r.id} value={`${r.first_name} ${r.last_name}`} />)}
-              </datalist>
-            </div>
+            <MeterResidentField residents={residents} id={form.resident_id} name={form.resident_name}
+              onChange={v => setForm(f => ({ ...f, ...v }))} />
             <div>
               <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Meter Number</label>
               <input value={form.meter_number} onChange={e => set('meter_number', e.target.value)}
@@ -690,7 +728,7 @@ export default function MeterReadings() {
     const [utRes, mRes, rRes] = await Promise.all([
       supabase.from('utility_types').select('*').eq('organization_id', organization.id).eq('is_active', true).order('sort_order'),
       supabase.from('meters').select('*').eq('organization_id', organization.id).eq('is_active', true).order('unit'),
-      supabase.from('residents').select('id,first_name,last_name,unit').eq('organization_id', organization.id).eq('is_active', true),
+      supabase.from('residents').select('id,first_name,last_name,unit,room,resident_number').eq('organization_id', organization.id).eq('is_active', true),
     ])
     const types = utRes.data || []
     const meterList = mRes.data || []
