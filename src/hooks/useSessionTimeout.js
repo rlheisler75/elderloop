@@ -91,6 +91,16 @@ export async function endIdleSession(note, label = '30 minutes') {
   await supabase.auth.signOut({ scope: 'local' })
 }
 
+// Is this browser's saved sign-in still there? Clearing the browser's history / cookies
+// deletes it without telling the app: the screens stayed up looking signed in while the
+// database refused every request ("permission denied for table website_settings",
+// Maranatha, 2026-12-31). null = can't tell (storage blocked).
+function savedSignIn() {
+  const key = supabase.auth.storageKey
+  if (!key) return null
+  try { return localStorage.getItem(key) != null } catch { return null }
+}
+
 // When the app opens with a saved sign-in that has been idle 30+ minutes, end it
 // before anything loads. Runs once per page load (StrictMode runs effects twice).
 let startupCheck = null
@@ -112,6 +122,8 @@ export function useSessionTimeout({ user, onTimeout }) {
   const onTimeoutRef  = useRef(onTimeout)
   const warningRef    = useRef(false)
   const loggingOutRef = useRef(false)
+  const savedSeenRef  = useRef(false)   // the saved sign-in was there earlier on this page
+  const missingRef    = useRef(0)       // checks in a row without it
   userRef.current = user
   onTimeoutRef.current = onTimeout
 
@@ -128,6 +140,18 @@ export function useSessionTimeout({ user, onTimeout }) {
 
   const check = useCallback(() => {
     if (!userRef.current || loggingOutRef.current) return
+    // Saved sign-in cleared: go to the login page. Two checks in a row, so an ordinary
+    // sign-out in another tab gets to tell this one first.
+    const saved = savedSignIn()
+    if (saved) { savedSeenRef.current = true; missingRef.current = 0 }
+    else if (saved === false && savedSeenRef.current && ++missingRef.current >= 2) {
+      savedSeenRef.current = false; missingRef.current = 0
+      // Shared, with a time: signing out below also signs out the other open tabs, and each
+      // one's login page should say why (Login.jsx shows it for a minute).
+      try { localStorage.setItem('elderloop_signin_cleared', String(Date.now())) } catch { /* blocked */ }
+      supabase.auth.signOut({ scope: 'local' })   // nothing left to end: just tells the app (SIGNED_OUT)
+      return
+    }
     const left = msLeft(userRef.current)
     if (left <= 0) { doLogout(); return }
     if (left <= WARNING_BEFORE_MS) {
@@ -147,7 +171,7 @@ export function useSessionTimeout({ user, onTimeout }) {
   }, [])
 
   useEffect(() => {
-    if (!enabled) { warningRef.current = false; setTimeLeft(null); return }
+    if (!enabled) { warningRef.current = false; savedSeenRef.current = false; missingRef.current = 0; setTimeLeft(null); return }
 
     const onActivity = () => {
       if (warningRef.current || loggingOutRef.current) return   // once warned, only the buttons decide

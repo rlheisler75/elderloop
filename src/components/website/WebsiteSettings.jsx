@@ -16,6 +16,12 @@ const input = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus
 
 export const EMBED_URL = 'https://elderloop.xyz/embed/elderloop-website.js'
 
+// website_settings.hiring_email holds one or more addresses, saved as "a@x.org, b@x.org"
+// (the job-apply function splits it the same way).
+const splitEmails = (text) => [...new Set((text || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean))]
+const isEmail = (e) => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(e)
+const MAX_EMAILS = 10
+
 // The code a webmaster pastes in: the script once, then a spot for each part that's turned on.
 export function embedSnippet(s) {
   const parts = [
@@ -49,11 +55,16 @@ export default function WebsiteSettings({ orgId, canEdit, hiringOn = true }) {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [emailMsg, setEmailMsg] = useState(null)   // { ok, text } under the application email box
 
   const load = useCallback(async () => {
     if (!orgId) return
-    const { data } = await supabase.from('website_settings').select('*').eq('organization_id', orgId).maybeSingle()
-    setS(data || null); setLoading(false)
+    const { data, error } = await supabase.from('website_settings').select('*').eq('organization_id', orgId).maybeSingle()
+    setLoading(false)
+    // Never show "Turn on" when the settings just couldn't be read: they may already exist.
+    if (error) { console.error('Website settings failed to load:', error); setLoadError(error.message); return }
+    setLoadError(''); setS(data || null)
   }, [orgId])
   useEffect(() => { load() }, [load])
 
@@ -63,11 +74,29 @@ export default function WebsiteSettings({ orgId, canEdit, hiringOn = true }) {
       ? await supabase.from('website_settings').update(patch).eq('organization_id', orgId)
       : await supabase.from('website_settings').insert({ organization_id: orgId, ...patch })
     setBusy(false)
-    if (error) { setMsg(error.message); return }
+    if (error) { setMsg(error.message); return false }
     load()
+    return true
+  }
+
+  const saveEmails = async () => {
+    setEmailMsg(null)
+    const list = splitEmails(s.hiring_email)
+    const bad = list.filter(e => !isEmail(e))
+    if (bad.length) { setEmailMsg({ ok: false, text: `Please check: ${bad.join(', ')}` }); return }
+    if (list.length > MAX_EMAILS) { setEmailMsg({ ok: false, text: `Please use ${MAX_EMAILS} addresses or fewer.` }); return }
+    if (await save({ hiring_email: list.join(', ') || null })) {
+      setEmailMsg({ ok: true, text: list.length ? `Saved. New applications go to ${list.length} ${list.length === 1 ? 'address' : 'addresses'}.` : 'Saved. No email will be sent.' })
+    }
   }
 
   if (loading) return <div className="text-center py-16 text-slate-400">Loading…</div>
+  if (loadError && !s) return (
+    <div className={`${card} p-6 max-w-xl`}>
+      <p className="text-slate-600 dark:text-slate-300 mb-4">The website settings couldn't be loaded. Your website isn't affected. Try again, or sign out and back in.</p>
+      <button onClick={load} className={btnPrimary}>Try again</button>
+    </div>
+  )
   if (!s?.site_key) return (
     <div className={`${card} p-6 max-w-xl`}>
       <p className="text-slate-600 dark:text-slate-300 mb-4">Connect your community's website to ElderLoop to show open jobs, take applications, show chapel services and events, and add people to the waiting list in Marketing.</p>
@@ -96,11 +125,12 @@ export default function WebsiteSettings({ orgId, canEdit, hiringOn = true }) {
       </div>
       <div className={`${card} p-6`}>
         <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">New application email</h3>
-        <p className="text-sm text-slate-500 mb-3">When someone applies, we email this address the job and the person's name. Their answers stay in ElderLoop.</p>
+        <p className="text-sm text-slate-500 mb-3">When someone applies, we email these addresses the job and the person's name. Their answers stay in ElderLoop. For more than one address, put a comma between them.</p>
         <div className="flex gap-2">
-          <input type="email" className={input} disabled={!canEdit} value={s.hiring_email || ''} onChange={e => setS(x => ({ ...x, hiring_email: e.target.value }))} placeholder="hr@yourcommunity.org" />
-          {canEdit && <button disabled={busy} onClick={() => save({ hiring_email: (s.hiring_email || '').trim() || null })} className={btnPrimary}>Save</button>}
+          <input type="text" inputMode="email" autoComplete="off" aria-label="New application email addresses" className={input} disabled={!canEdit} value={s.hiring_email || ''} onChange={e => { setEmailMsg(null); setS(x => ({ ...x, hiring_email: e.target.value })) }} placeholder="hr@yourcommunity.org, office@yourcommunity.org" />
+          {canEdit && <button disabled={busy} onClick={saveEmails} className={btnPrimary}>Save</button>}
         </div>
+        {emailMsg && <p className={`text-sm mt-2 ${emailMsg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600'}`}>{emailMsg.text}</p>}
       </div>
       <div className={`${card} p-6`}>
         <h3 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Site key</h3>

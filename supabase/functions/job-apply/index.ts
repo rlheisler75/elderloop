@@ -2,7 +2,7 @@
 // The website posts a multipart form with its site key, the answers and an optional
 // resume file. We check the key, the job and the answers, store the resume in the
 // private job-resumes bucket (<org>/<application>/<file>), save the application, and
-// email the community's hiring address (website_settings.hiring_email) a short notice
+// email the community's hiring addresses (website_settings.hiring_email, comma separated) a short notice
 // with no personal details beyond the name and job. Never asks for an SSN or birth date.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 
@@ -114,10 +114,10 @@ Deno.serve(async (req) => {
     else await admin.from('job_applications').update({ resume_path: path, resume_name: file.name }).eq('id', id)
   }
 
-  // Notice to the community's hiring address
-  const to = (site.hiring_email ?? '').trim()
+  // Notice to the community's hiring addresses (one or more; WebsiteSettings.jsx saves them comma separated)
+  const to = [...new Set((site.hiring_email ?? '').split(/[\s,;]+/).filter((e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))].slice(0, 10)
   const key = Deno.env.get('RESEND_API_KEY')
-  if (to && key) {
+  if (to.length && key) {
     const { data: o } = await admin.from('organizations').select('name').eq('id', org).single()
     const html = `<div style="font-family:Arial,sans-serif;max-width:560px;color:#0c2340">
   <p style="font-size:14px;color:#5b6b79;margin:0 0 8px">${esc(o?.name ?? '')} · Hiring</p>
@@ -125,10 +125,11 @@ Deno.serve(async (req) => {
   <p style="font-size:16px;margin:0 0 18px">${esc(first)} ${esc(last.charAt(0))}. applied on your website${file ? ' and attached a resume' : ''}.</p>
   <a href="${SITE_URL}/app/hiring?app=${id}" style="display:inline-block;background:#0072bf;color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:8px">Open in ElderLoop</a>
 </div>`
-    await fetch('https://api.resend.com/emails', {
+    const sent = await fetch('https://api.resend.com/emails', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: FROM, to: [to], subject: `New application: ${position}`, html }),
-    }).catch(e => console.error(e))
+      body: JSON.stringify({ from: FROM, to, subject: `New application: ${position}`, html }),
+    }).catch(e => { console.error(e); return null })
+    if (sent && !sent.ok) console.error('Application email failed:', sent.status, await sent.text())
   }
 
   return respond({ ok: true })

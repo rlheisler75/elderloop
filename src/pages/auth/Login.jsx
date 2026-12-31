@@ -57,6 +57,10 @@ export default function Login() {
   const [timeoutFlag] = useState(() => {
     try { return sessionStorage.getItem('elderloop_timed_out') || '' } catch { return '' }
   })
+  // The browser's saved sign-in was cleared (history / cookies) while the app was open.
+  const [signInCleared] = useState(() => {
+    try { return Date.now() - Number(localStorage.getItem('elderloop_signin_cleared') || 0) < 60000 } catch { return false }
+  })
   useEffect(() => { try { sessionStorage.removeItem('elderloop_timed_out') } catch { /* blocked */ } }, [])
   const timedOut = timeoutFlag || searchParams.get('reason') === 'timeout'
 
@@ -160,6 +164,12 @@ export default function Login() {
             {timedOut && !error && (
               <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
                 Your session expired after {timeoutFlag && timeoutFlag !== '1' ? timeoutFlag : '30 minutes'} of inactivity. Please sign in again.
+              </div>
+            )}
+
+            {signInCleared && !timedOut && !error && (
+              <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-700 text-sm">
+                This browser's saved sign-in was cleared, so you were signed out. This happens when browsing history or cookies are deleted. Please sign in again.
               </div>
             )}
 
