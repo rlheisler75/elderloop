@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { activeWeeks, DEFAULT_CELEBRATION_MESSAGE } from '../../lib/appreciationWeeks'
 import { accentSwatch } from '../../lib/accentColors'
+import { withoutUpcomingRecurring } from '../../lib/upcomingWork'
 
 // ── Celebration banner ─────────────────────────────────────────
 // Shown while one of the community's celebrations (Admin Panel → Celebrations)
@@ -164,7 +165,7 @@ export default function Dashboard() {
 
     if (hasModule('work_orders')) {
       queries.push(
-        supabase.from('work_orders').select('id,status,priority,created_at,title,wo_number').eq('organization_id', orgId).neq('status','closed').neq('status','cancelled'),
+        withoutUpcomingRecurring(supabase.from('work_orders').select('id,status,priority,created_at,title,wo_number').eq('organization_id', orgId).neq('status','closed').neq('status','cancelled')),
       )
     } else queries.push(Promise.resolve({ data: [] }))
 

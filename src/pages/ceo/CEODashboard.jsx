@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { withoutUpcomingRecurring } from '../../lib/upcomingWork'
 import { useAuth } from '../../context/AuthContext'
 import { activitiesInRange, activityOccurrences } from '../../lib/activityDates'
 import {
@@ -75,9 +76,9 @@ export default function CEODashboard() {
       // Residents
       supabase.from('residents').select('id,care_level').eq('organization_id', orgId).eq('is_active', true),
       // Work orders — open statuses
-      supabase.from('work_orders').select('id,status,priority')
+      withoutUpcomingRecurring(supabase.from('work_orders').select('id,status,priority')
         .eq('organization_id', orgId)
-        .in('status', ['open','pending_approval','assigned','in_progress','awaiting_vendor','on_hold']),
+        .in('status', ['open','pending_approval','assigned','in_progress','awaiting_vendor','on_hold'])),
       // Incidents
       supabase.from('incident_reports').select('id,severity,status,created_at')
         .eq('organization_id', orgId).eq('is_active', true),

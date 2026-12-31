@@ -48,6 +48,7 @@ import LocationPickerButton from '../../components/ui/LocationPickerButton'
 import BroadcastPanel from '../communication/BroadcastPanel'
 import { fetchWOCategories, topLevelCategories, subcategoriesOf } from '../../lib/workOrderCategories'
 import { daysUntil, parseDay } from '../../lib/dates'
+import { isUpcomingRecurring } from '../../lib/upcomingWork'
 
 // Closed/cancelled work orders loaded with the list; older ones are found by search
 const RECENT_CLOSED = 500
@@ -1333,6 +1334,11 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                 <RefreshCw size={14} className="text-brand-500" /> Repeats: {recurLabel(wo)}
               </p>
             )}
+            {showMaintFields && !editing && isUpcomingRecurring(wo) && (
+              <p className="text-sm text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-xl px-3 py-2">
+                Not due yet. This shows up in the work order list on {parseDay(wo.due_date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}. Completing or cancelling it now skips that date.
+              </p>
+            )}
             {showMaintFields && editing && isPmJob(form) && (
               <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <RefreshCw size={12} /> This job comes from a PM Schedule, which makes the next one. Change how often it repeats in Maintenance → PM Schedules.
@@ -1412,7 +1418,7 @@ function WOModal({ wo, initialAsset = null, onClose, onSave, staffList, resident
                       </div>
                     )}
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {recurLabel({ ...form, recur_month: form.recur_month ? Number(form.recur_month) : null })}. When this job is completed or cancelled, the next one opens on its next date. Untick Recurring Task to stop the series.
+                      {recurLabel({ ...form, recur_month: form.recur_month ? Number(form.recur_month) : null })}. When this job is completed or cancelled, the next one shows up in the list on its next date. Untick Recurring Task to stop the series.
                     </p>
                   </div>
                 )}
@@ -1757,7 +1763,10 @@ export default function WorkOrders() {
   // start on their own jobs, supervisors and managers on all jobs.
   const showJobTabs = hasDepartmentAccess('maintenance', 'employee')
   const [jobView, setJobView]         = useState(tieredEmployee ? 'mine' : 'all')
-  const [workOrders, setWorkOrders]   = useState([])
+  const [allOrders, setAllOrders]     = useState([])
+  // Next jobs in a recurring series wait off the lists and counts until their day
+  const workOrders = allOrders.filter(w => !isUpcomingRecurring(w))
+  const upcoming   = allOrders.filter(isUpcomingRecurring)
   const [staffList, setStaffList]     = useState([])
   const [residentList, setResidentList] = useState([])
   const [locationPaths, setLocationPaths] = useState({})
@@ -1850,7 +1859,7 @@ export default function WorkOrders() {
       paths[l.id] = parts.join(' > ')
     })
     setLocationPaths(paths)
-    setWorkOrders([...(openRes.data || []), ...(doneRes.data || [])])
+    setAllOrders([...(openRes.data || []), ...(doneRes.data || [])])
     setStaffList(staffRes.data || [])
     setResidentList(resRes.data || [])
     setCategories(cats)
@@ -1902,8 +1911,9 @@ export default function WorkOrders() {
   const isMyIncompleteWO = (w) => isOnJob(w, profile.id) && !['closed','cancelled'].includes(w.status)
 
   // Filter + search
-  const loadedIds = new Set(workOrders.map(w => w.id))
-  const searchPool = search ? [...workOrders, ...historyHits.filter(w => !loadedIds.has(w.id))] : workOrders
+  const loadedIds = new Set(allOrders.map(w => w.id))
+  const searchPool = search ? [...allOrders, ...historyHits.filter(w => !loadedIds.has(w.id))]
+    : filterStatus === 'upcoming' ? upcoming : workOrders
   const filtered = searchPool.filter(wo => {
     const matchSearch = !search || [wo.title, wo.unit, wo.building, wo.location_detail, wo.location_path,
       wo.submitted_by_name, wo.wo_number != null ? String(wo.wo_number) : null,
@@ -1912,6 +1922,7 @@ export default function WorkOrders() {
     const matchStatus   = filterStatus === 'all'
       || (filterStatus === 'overdue'    ? isOverdueWO(wo)
         : filterStatus === 'incomplete' ? !['closed','cancelled'].includes(wo.status)
+        : filterStatus === 'upcoming'   ? isUpcomingRecurring(wo)
         : wo.status === filterStatus)
     const matchAssignee = filterAssignee === 'all'
       || (filterAssignee === 'unassigned' ? !wo.assigned_to : isOnJob(wo, filterAssignee))
@@ -1940,6 +1951,8 @@ export default function WorkOrders() {
   if (completedView) filtered.sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''))
   // Overdue view: most overdue first
   if (filterStatus === 'overdue') filtered.sort((a, b) => (a.due_date || a.sla_completion_due || '').localeCompare(b.due_date || b.sla_completion_due || ''))
+  // Upcoming recurring: soonest first
+  if (filterStatus === 'upcoming') filtered.sort((a, b) => a.due_date.localeCompare(b.due_date))
   // Column headers sort on top of the view order above
   const woSort = useSortable(filtered, {
     num:      w => w.wo_number,
@@ -2114,6 +2127,7 @@ export default function WorkOrders() {
           <option value="all">All Statuses</option>
           <option value="incomplete">Incomplete (not closed)</option>
           <option value="overdue">Overdue (past due or SLA)</option>
+          <option value="upcoming">Upcoming recurring ({upcoming.length})</option>
           {STATUSES.map(s => <option key={s.key} value={s.key}>{s.key === 'closed' ? 'Closed (newest completed first)' : s.label}</option>)}
         </select>
         <select value={filterCat} onChange={e => setFilterCat(e.target.value)}
@@ -2142,6 +2156,7 @@ export default function WorkOrders() {
               filterStatus === 'all' ? 'All statuses'
                 : filterStatus === 'incomplete' ? 'Incomplete'
                 : filterStatus === 'overdue' ? 'Overdue'
+                : filterStatus === 'upcoming' ? 'Upcoming recurring'
                 : getStatus(filterStatus).label,
               filterCat !== 'all' && (categories.find(c => c.key === filterCat)?.label || filterCat),
               filterPriority !== 'all' && `${getPriority(filterPriority).label} priority`,
